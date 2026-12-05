@@ -162,7 +162,7 @@
     const menuHas = (label) => rowMenuItems().some((item) => item !== "-" && item.label === label);
     check("Rename is offered for one selection", menuHas("Rename"));
     click("a.txt", { ctrlKey: true });
-    check("Rename is not offered for two, Delete is", !menuHas("Rename") && menuHas("Delete"));
+    check("Rename is not offered for two, Move to Trash is", !menuHas("Rename") && menuHas("Move to Trash"));
 
     // ---- rubber band on the empty area below the rows
     key("Escape");
@@ -289,26 +289,58 @@
     await sleep(150);
     check("finished transfer refreshes the open folder", callsOf("list_dir").length > n2 && S.shown.length > 0);
 
-    // ---- delete multiple, one fails → only that one comes back
+    // ---- Del moves to the Trash at once (no question); one fails → only that one comes back
     selectPlace("/sdcard");
     await until(() => S.cwd === "/sdcard" && FM.status === "ready");
     click("Music"); click("Renamed.txt", { ctrlKey: true });
     H.fail.deleteOne = "/sdcard/Music";
-    H.latency.delete_paths = 300;
+    H.latency.trash_paths = 300;
     key("Delete");
-    await until(() => S.modalOpen);
-    check("delete asks with item count", $("#modal-box h2").textContent.includes("2 items"), $("#modal-box h2").textContent);
-    [...document.querySelectorAll("#modal-box button")].find((b) => b.textContent === "Delete").click();
     await sleep(20);
-    check("deleted rows vanish at once", !names().includes("Music") && !names().includes("Renamed.txt"));
+    check("Del doesn't ask (the Trash can restore)", !S.modalOpen);
+    check("trashed rows vanish at once", !names().includes("Music") && !names().includes("Renamed.txt"));
     await sleep(400);
-    check("failed delete is rolled back, the other stays deleted", names().includes("Music") && !names().includes("Renamed.txt"), names().join());
-    H.fail.deleteOne = undefined; H.latency.delete_paths = undefined;
+    check("failed move to the Trash is rolled back, the other stays gone", names().includes("Music") && !names().includes("Renamed.txt"), names().join());
+    check("Del uses trash_paths, not delete_paths", callsOf("trash_paths").length === 1 && callsOf("delete_paths").length === 0);
+    check("the item is in the Trash folder of its storage", H.fs.has("/sdcard/ThorBro/trash/files/Renamed.txt"));
+    H.fail.deleteOne = undefined; H.latency.trash_paths = undefined;
+
+    // ---- the Trash dialog: list, restore, delete for good
+    check("sidebar has a Trash button", !$("#side-trash").classList.contains("hidden"));
+    $("#side-trash").click();
+    await until(() => S.modalOpen && document.querySelector(".trash-row"));
+    const trashRows = () => [...document.querySelectorAll(".trash-row")];
+    check("Trash lists the item with its origin", trashRows().length === 1 && $(".trash-row .nm").textContent === "Renamed.txt" && $(".trash-row .why").textContent === "from /sdcard",
+      trashRows().map((r) => r.textContent).join("|"));
+    check("Restore and Delete for good need a selection", $("#trash-restore").disabled && $("#trash-delete").disabled && !$("#trash-empty").disabled);
+    $(".trash-row input").click();
+    $("#trash-restore").click();
+    await until(() => !document.querySelector(".trash-row"));
+    check("Restore puts it back where it came from", H.fs.has("/sdcard/Renamed.txt") && !H.fs.has("/sdcard/ThorBro/trash/files/Renamed.txt"));
+    check("Trash shows empty after restoring the only item", !!document.querySelector(".trash-empty"));
+    $("#trash-close").click();
+    await until(() => !S.modalOpen);
+    await until(() => names().includes("Renamed.txt"));
+    check("the restored entry shows in the open folder", names().includes("Renamed.txt"), names().join());
+    click("Renamed.txt");
+    key("Delete");
+    await until(() => !names().includes("Renamed.txt"));
+    $("#side-trash").click();
+    await until(() => S.modalOpen && document.querySelector(".trash-row"));
+    $("#trash-empty").click();
+    await until(() => S.modalOpen && $("#modal-box h2").textContent === "Empty the Trash?");
+    check("Empty Trash asks first", !!$("#modal-box h2") && H.fs.has("/sdcard/ThorBro/trash/files/Renamed.txt"));
+    [...document.querySelectorAll("#modal-box button")].find((b) => b.textContent === "Empty Trash" && b.classList.contains("solid")).click();
+    await until(() => !H.fs.has("/sdcard/ThorBro/trash/files/Renamed.txt"));
+    await until(() => S.modalOpen && document.querySelector(".trash-empty"));
+    check("Empty Trash deletes for good and the Trash is empty", !H.fs.has("/sdcard/ThorBro/trash/files/Renamed.txt") && !!document.querySelector(".trash-empty"));
+    $("#trash-close").click();
+    await until(() => !S.modalOpen);
 
     // ---- context menu
     rowByName("Download").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 }));
     const items = [...document.querySelectorAll(".ctx .ctx-item span")].map((s) => s.textContent);
-    check("row context menu has the actions", ["Add to file pool", "Cut", "Copy", "Paste", "Rename", "Delete"].every((x) => items.includes(x)), items.join("|"));
+    check("row context menu has the actions", ["Add to file pool", "Cut", "Copy", "Paste", "Rename", "Move to Trash"].every((x) => items.includes(x)), items.join("|"));
     key("Escape");
     check("Escape closes the menu", !document.querySelector(".ctx"));
     list.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: lbox.top + 7 * ROW_HEIGHT_PX + 10 }));
@@ -410,7 +442,7 @@
     check("Escape closes the panel and leaves the selection alone", keysPanel.classList.contains("hidden") && FM.picked.has(fileA));
     const listedKeys = [...keysPanel.querySelectorAll("dt")].map((d) => d.textContent);
     check("panel lists only shortcuts the file list handles (each one is tested in this file)",
-      listedKeys.join("|") === ["Add files from the PC", "Open", "Up one folder", "Back / forward", "Refresh", "Select all", "Copy", "Cut", "Paste here", "Rename", "Delete", "New folder", "Pin / unpin folder", "Menu for the selection"].join("|"),
+      listedKeys.join("|") === ["Add files from the PC", "Open", "Up one folder", "Back / forward", "Refresh", "Select all", "Copy", "Cut", "Paste here", "Rename", "Move to Trash", "New folder", "Pin / unpin folder", "Menu for the selection"].join("|"),
       listedKeys.join("|"));
 
     // ---- transfer strip: real "transfer" events (files::Progress)
@@ -874,22 +906,22 @@
     const rightClickEmpty = () => { const b = $("#filelist").getBoundingClientRect(); $("#filelist").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 100, clientY: b.top + (S.shown.length + 0.5) * ROW_HEIGHT_PX })); };
     FM.clip = null;
     selectOnly("p1.bin"); rightClickRow("p1.bin");
-    check("row menu, one file: Add to file pool | Cut, Copy, Paste | Rename, Delete", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Rename|Delete", menuSeq());
+    check("row menu, one file: Add to file pool | Cut, Copy, Paste | Rename, Move to Trash", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Rename|Move to Trash", menuSeq());
     const ctxButton = (label) => [...document.querySelectorAll(".ctx .ctx-item")].find((b) => b.children[0].textContent === label);
-    check("row menu: shortcuts shown, Paste disabled with an empty clipboard, Delete in danger color",
+    check("row menu: shortcuts shown, Paste disabled with an empty clipboard, Move to Trash in danger color",
       ctxButton("Cut").children[1].textContent === "Ctrl+X" && ctxButton("Copy").children[1].textContent === "Ctrl+C" && ctxButton("Paste").children[1].textContent === "Ctrl+V" &&
-      ctxButton("Rename").children[1].textContent === "F2" && ctxButton("Delete").children[1].textContent === "Del" && ctxButton("Paste").disabled && ctxButton("Delete").classList.contains("danger"));
+      ctxButton("Rename").children[1].textContent === "F2" && ctxButton("Move to Trash").children[1].textContent === "Del" && ctxButton("Paste").disabled && ctxButton("Move to Trash").classList.contains("danger"));
     ctxButton("Add to file pool").click();
     check("row menu: 'Add to file pool' adds the selection", POOL.items.map((i) => i.name).join() === "p1.bin" && !document.querySelector(".ctx"));
     clearPool();
     selectOnly("p1.bin"); toggleSelect("p2.bin"); rightClickRow("p2.bin");
-    check("row menu, two items: no Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Delete", menuSeq());
+    check("row menu, two items: no Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("pdir"); rightClickRow("pdir");
-    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Use as games folder …|-|Rename|Delete", menuSeq());
+    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Use as games folder …|-|Rename|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("arch.zip"); rightClickRow("arch.zip");
-    check("row menu, one archive: 'Extract here' (from More)", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Extract here|-|Rename|Delete", menuSeq());
+    check("row menu, one archive: 'Extract here' (from More)", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Extract here|-|Rename|Move to Trash", menuSeq());
     closeMenu();
     rightClickEmpty();
     check("empty space menu, empty clipboard: Add files …, Add folder …, New folder", menuSeq() === "Add files …|Add folder …|New folder", menuSeq());

@@ -285,13 +285,43 @@ function submitName(oldName, value, isNew) {
   else renameEntry(oldName, value);
 }
 
-/** Del: deletes the selected entries after asking (there is no recycle bin). */
+/**
+ * Del: moves the selected entries into the Trash of their storage (trash.rs, shared with the Thor
+ * app), at once and without asking: they can be restored from the Trash. Only folders outside the
+ * storages (no Trash there) are deleted for good, after asking.
+ */
 async function deleteSelected() {
   const entries = selectedOrHint().filter((entry) => !entry.pending);
   if (!entries.length) return;
+  if (!storageOf(S.cwd)) return deleteForGood(entries);
+  const dir = S.cwd;
+  const names = new Set(entries.map((entry) => entry.name));
+  const paths = entries.map((entry) => joinPath(dir, entry.name));
+  mutateListing(dir, (list) => list.filter((entry) => !names.has(entry.name)));
+  beginOp([dir]);
+  try {
+    const results = await invoke("trash_paths", { paths }); // → commands::trash_paths → trash::move_in
+    const errors = results.filter((result) => result.error);
+    const failedNames = new Set(errors.map((result) => basename(result.path)));
+    if (errors.length) mutateListing(dir, (list) => [...list, ...entries.filter((entry) => failedNames.has(entry.name))]);
+    toastErrors(errors.map((result) => result.error));
+    const trashed = entries.filter((entry) => !failedNames.has(entry.name));
+    if (trashed.length) toast(`${itemsLabel(trashed)} moved to the Trash`);
+    forgetClipPaths(trashed.map((entry) => joinPath(dir, entry.name)));
+  } catch (e) {
+    mutateListing(dir, (list) => [...list, ...entries]);
+    toast(`Couldn't move to the Trash: ${e}`, true);
+  } finally {
+    endOp([dir]);
+    afterChange([dir]);
+  }
+}
+
+/** Deletes entries outside the storages for good, after asking (there is no Trash there). */
+async function deleteForGood(entries) {
   const choice = await dialog({
     title: entries.length === 1 ? `Really delete “${entries[0].name}”?` : `Really delete ${entries.length} items?`,
-    body: "There is no recycle bin – this can't be undone.",
+    body: "This folder has no Trash – this can't be undone.",
     buttons: [["Cancel", null, ""], ["Delete", "rm", "danger solid"]],
     defaultValue: null,
   });
@@ -385,7 +415,7 @@ $("#filelist").addEventListener("scroll", closeMenu, { passive: true });
 
 /**
  * Menu for the selected rows (DESIGN-UPDATE-5): Add to file pool | Cut, Copy, Paste | Rename,
- * Delete. Two entries that used to be in the toolbar's "More" menu are added only where they
+ * Move to Trash (Delete outside the storages). Two entries that used to be in the toolbar's "More" menu are added only where they
  * apply: "Extract here" for one archive, "Use as games folder …" for one folder.
  */
 function rowMenuItems() {
@@ -408,7 +438,7 @@ function rowMenuItems() {
   }
   items.push("-");
   if (one) items.push({ label: "Rename", kbd: "F2", run: renameFocused });
-  items.push({ label: "Delete", kbd: "Del", run: deleteSelected, danger: true, disabled: !entries.length });
+  items.push({ label: storageOf(S.cwd) ? "Move to Trash" : "Delete", kbd: "Del", run: deleteSelected, danger: true, disabled: !entries.length });
   return items;
 }
 

@@ -39,6 +39,7 @@ Für die Bildschirmspiegelung startet es `scrcpy`.
 | `files.rs` | Dateimanager (auflisten, umbenennen, löschen, Größen), Kopier-Warteschlange mit Fortschritt und Abbrechen: PC → Thor, innerhalb des Thor (geprüftes Verschieben), Thor → PC („Copy to PC…“ aus dem File Pool). |
 | `library.rs` | ES-DE-`ROMs`-Ordner finden und gedroppte Dateien einem System zuordnen (Switch-Title-ID, Header-Bytes, Dateiendung). |
 | `protection.rs` | Ordner, die die Dateiansicht nicht ausschneiden/verschieben/löschen/umbenennen oder in die sie nichts einfügen darf (Speicher-Wurzeln, `Android/`, `ThorBro/`, Library- und Systemordner, Azahar-Daten); gleiche Regeln wie `Protection.kt` der Android-App. Geprüft in `commands.rs` vor Verschieben, Löschen, Umbenennen, Neuer Ordner und Kopier-Jobs auf dem Thor. |
+| `trash.rs` | Der Papierkorb, gemeinsam mit `Trash.kt` der Android-App: `<Speicher>/ThorBro/trash/files` + `info/<Name>.json`. Hineinlegen (erst json, dann ein `mv`), auflisten (räumt Reste auf), wiederherstellen (an den Ursprung oder in einen gewählten Ordner), endgültig löschen. UI: `ui/js/trash.js`. |
 | `emulators/` | Emulator-Profile (Update 9): deklarative JSON-Profile laden und prüfen (eingebaut aus `profiles/*.json`, eigene aus `<Config-Ordner>/thorBro/profiles`), Title-IDs, `profiles.dat`, ini-Werte parsen, Profile auf dem Thor auflösen. Format: `profiles/README.md`. |
 | `catalog.rs` | Spielekatalog für Start und „Add a game save“: Spiele der Bibliotheken, Emulatoren, Saves, Cover. |
 | `art.rs` | Cover aus den iiSU-Icons auf dem Thor: Index, PC-Cache, `thorart://`-Protokoll. |
@@ -71,6 +72,7 @@ Für die Bildschirmspiegelung startet es `scrcpy`.
 | `js/files-actions.js` | Dateimanager-Tab, Teil 2: Ausschneiden/Kopieren/Einfügen, Umbenennen in der Zeile, Verschieben, Löschen, Kontextmenüs, Ziehen von Zeilen (in Ordner oder in den File Pool). |
 | `js/transfer.js` | Senden an den Thor: Drag & Drop mit Drop-Karte, Ctrl+O / „Add files …“, Einsortier-Dialog, Kopier-Warteschlange, Fortschrittsleiste (zeigt die „transfer“-Events, auch „file X of Y“). |
 | `js/pool.js` | Der File Pool in der Seitenleiste (Thor-Dateien sammeln, „Copy to PC…“), die Rückfrage bei großen Mengen für Drops und Einfügen. |
+| `js/trash.js` | Der Papierkorb-Dialog (Seitenleiste „Trash“): Inhalt aller Speicher, Wiederherstellen, Endgültig löschen, Papierkorb leeren. |
 | `js/catalog.js` | Spielekatalog, Emulator-Profile, Cover. |
 | `js/saves.js` | Save-Karten (eine pro Spiel und Emulator), Kartenmenü, Sync-Ablauf. |
 | `js/saves-add.js` | „+ Add a game save“ in zwei Schritten, „Wrong folder? Browse“. |

@@ -20,7 +20,7 @@
     .filter(([p]) => p !== dir && p.startsWith(dir + "/") && !p.slice(dir.length + 1).includes("/"))
     .map(([p, e]) => ({ name: p.slice(dir.length + 1), dir: e.dir, size: e.size, mtime: e.mtime }));
 
-  const H = (window.HARNESS = { calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], maxPins: 12, bigSize: {} });
+  const H = (window.HARNESS = { calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], maxPins: 12, bigSize: {}, trash: [] });
   // Answer of the "device" command (adb::Device). Tests flip it to fake plugging the Thor in or out.
   H.device = { connected: true, message: "Thor (fake)" };
   // Answer of "thor_status" (status::ThorStatus). Fake values with an SD card; tests replace it.
@@ -121,6 +121,34 @@
       const to = dest + "/" + free;
       for (const [p, v] of [...fs]) if (p === src || p.startsWith(src + "/")) { fs.delete(p); fs.set(to + p.slice(src.length), v); }
       return { path: src, error: null, target: to };
+    }),
+    // Trash (trash.rs): items move under <storage>/ThorBro/trash/files, H.trash keeps their info.
+    trash_paths: ({ paths }) => paths.map((p) => {
+      const name = p.split("/").pop();
+      if (H.fail.deleteOne === p) return { path: p, error: `${name}: Permission denied` };
+      const root = p.startsWith("/storage/1A2B-3C4D") ? "/storage/1A2B-3C4D" : "/sdcard";
+      let free = name;
+      for (let n = 2; fs.has(`${root}/ThorBro/trash/files/${free}`); n++) free = `${name} (${n})`;
+      const to = `${root}/ThorBro/trash/files/${free}`;
+      const isDir = !!fs.get(p)?.dir;
+      for (const [k, v] of [...fs]) if (k === p || k.startsWith(p + "/")) { fs.delete(k); fs.set(to + k.slice(p.length), v); }
+      H.trash.push({ root, path: to, name, origin: p, deleted_at: Date.now(), size: 1, dir: isDir });
+      return { path: p, error: null, target: to };
+    }),
+    trash_list: () => H.trash.filter((item) => fs.has(item.path)).map((item) => ({ ...item })).reverse(),
+    trash_restore: ({ path, to }) => {
+      const item = H.trash.find((i) => i.path === path);
+      if (!item) throw { reason: "Not in the Trash", needs_location: false };
+      if (!to && H.fail.restoreNeedsLocation === path) throw { reason: "It came from another storage", needs_location: true };
+      const target = to ? `${to}/${item.name}` : item.origin;
+      for (const [k, v] of [...fs]) if (k === path || k.startsWith(path + "/")) { fs.delete(k); fs.set(target + k.slice(path.length), v); }
+      H.trash = H.trash.filter((i) => i !== item);
+      return target;
+    },
+    trash_delete: ({ paths }) => paths.map((p) => {
+      for (const k of [...fs.keys()]) if (k === p || k.startsWith(p + "/")) fs.delete(k);
+      H.trash = H.trash.filter((i) => i.path !== p);
+      return { path: p, error: null };
     }),
     delete_paths: ({ paths }) => paths.map((p) => {
       if (H.fail.deleteOne === p) return { path: p, error: `${p.split("/").pop()}: Permission denied` };

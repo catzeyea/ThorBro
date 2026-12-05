@@ -50,7 +50,7 @@ enum Area {
 
 /// Splits `path` into its storage root and the parts below it.
 /// `None` for paths on no known storage (e.g. `/data/...`).
-fn split_storage(path: &str) -> Option<(String, Vec<String>)> {
+pub(crate) fn split_storage(path: &str) -> Option<(String, Vec<String>)> {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
     let root_len = match parts.as_slice() {
         ["sdcard", ..] => 1,
@@ -61,6 +61,13 @@ fn split_storage(path: &str) -> Option<(String, Vec<String>)> {
     };
     let root = format!("/{}", parts[..root_len].join("/"));
     Some((root, parts[root_len..].iter().map(|part| part.to_string()).collect()))
+}
+
+/// The storage root as the PC app names it: internal storage is `/sdcard` however it is spelled
+/// (`/storage/emulated/0`, `/storage/self/primary`), SD cards stay `/storage/<id>`.
+pub(crate) fn canonical_root(root: &str) -> String {
+    let root = root.trim_end_matches('/');
+    if root == "/storage/emulated/0" || root == "/storage/self/primary" { "/sdcard".into() } else { root.into() }
 }
 
 /// Lowercase path without trailing slash, for comparing library paths.

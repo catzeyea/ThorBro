@@ -748,6 +748,17 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   .sort-row select { grid-column: 1 / -1; }
 }
 
+/* Trash dialog (js/trash.js) */
+.trash-row {
+  display: grid; grid-template-columns: 18px 22px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 8px 12px; border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-1); cursor: pointer;
+}
+.trash-row input { margin: 0; }
+.trash-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-row .why { font-size: 12px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-meta { font-size: 12px; white-space: nowrap; }
+#side-trash { margin-top: 6px; }
+
 .pick-list { display: flex; flex-direction: column; border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-3); overflow: auto; max-height: 50vh; }
 .pick-item { padding: 9px 12px; border-bottom: 1px solid var(--ink-faint); cursor: pointer; }
 .pick-item:last-child { border-bottom: none; }

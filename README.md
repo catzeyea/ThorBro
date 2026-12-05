@@ -183,6 +183,7 @@ Click it to reconnect.
 - **Organize:** select with click, Ctrl+click, Shift+click, Ctrl+A or by dragging a frame.
   Drag entries onto a folder or a part of the path bar to move them. Hold Ctrl to copy.
   Moves inside one storage are instant. Copies, and moves between internal storage and SD card, run in the copy queue with progress and *Cancel*.
+- **Trash:** *Del* moves entries into the Trash of their storage (`ThorBro/trash`, the same Trash as the Thor app). *Trash* in the sidebar restores them where they came from, or deletes them for good after asking. Emptying the Trash is the only way to delete for good.
 - **Protected folders:** storage roots, `Android/`, `ThorBro/`, the games folder with its system folders, and Azahar's data in the 3DS folder (apart from `load` and `cheats`) can't be cut, moved, renamed or deleted, and nothing can be pasted into `Android/`, `ThorBro/` or Azahar's data. Copying out always works, and so do drops from the PC. Dragging a folder to move it asks first. Same rules as the Thor app.
 - **Never overwrites:** if a name is taken (uploads, paste, moves, sorted drops), the new entry gets a counter: `a.txt` → `a (2).txt`. Same rule as the Thor app.
 - **Pinned folders:** press the pin button in the path bar (or Ctrl+D). Pins show in the Files sidebar and on Start.
