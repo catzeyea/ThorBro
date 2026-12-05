@@ -10,3 +10,6 @@ __pycache__/
 # UI test harness output
 /tests/ui/test.html
 /tests/ui/*.png
+
+# CodeGraph index and local daemon files
+/.codegraph/
