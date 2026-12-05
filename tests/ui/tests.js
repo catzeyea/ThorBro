@@ -327,7 +327,12 @@
     document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, button: 0, clientX: db.left + 60, clientY: db.top + 10 }));
     check("drag highlights the folder under the mouse", dst.classList.contains("drop") && !$("#drag-ghost").classList.contains("hidden"), $("#drag-ghost").textContent);
     document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: db.left + 60, clientY: db.top + 10 }));
-    check("drop moves at once", !names().includes("Music"));
+    // A folder moved by dragging is confirmed first (a stray drag must not move a big folder away).
+    await until(() => S.modalOpen);
+    check("dragging a folder asks first and moves nothing yet", S.modalOpen && $("#modal-box h2").textContent.startsWith("Move “Music”") && names().includes("Music"), $("#modal-box h2")?.textContent);
+    [...document.querySelectorAll("#modal-box button")].find((b) => b.textContent === "Move").click();
+    await until(() => !names().includes("Music"));
+    check("drop moves at once after Move", !names().includes("Music"));
     await sleep(100);
     const mv2 = callsOf("move_paths").pop();
     check("drop uses move_paths into the folder", mv2.args.dest === "/sdcard/Download" && mv2.args.sources[0] === "/sdcard/Music", JSON.stringify(mv2.args));

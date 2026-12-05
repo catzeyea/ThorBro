@@ -20,6 +20,7 @@ mod emulators;
 mod esde_import;
 mod files;
 mod library;
+mod protection;
 mod pcstream;
 mod saves;
 mod settings;
