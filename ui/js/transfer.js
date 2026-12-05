@@ -32,8 +32,8 @@ async function pickFoldersToSend() {
 }
 
 /**
- * Local paths that should go to the Thor. Games are sorted via the dialog, anything
- * else goes straight into the current folder.
+ * Local paths that should go to the Thor. Always shows the "Where should it go?" dialog, so
+ * nothing lands in a wrong folder by accident (games and other files alike).
  */
 async function incoming(paths) {
   paths = paths.filter(Boolean);
@@ -43,10 +43,8 @@ async function incoming(paths) {
     if (!S.connected) return toast("Thor is not connected", true);
   }
   if (!S.libs.length) return askCopyWithoutLibrary(paths);
-  // → commands::classify → library::classify per file (empty list = no game among them)
-  const items = await call("classify", { paths, cwd: S.cwd, lib: 0, force: false });
-  // Nothing game-like: copy straight into the current folder, as before.
-  if (!items.length) return enqueue(paths.map((path) => job(path, S.cwd)));
+  // → commands::classify with force: true returns one item per path, also for non-games
+  const items = await call("classify", { paths, cwd: S.cwd, lib: 0, force: true });
   sortDialog(paths, items);
 }
 
