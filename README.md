@@ -183,6 +183,7 @@ Click it to reconnect.
 - **Organize:** select with click, Ctrl+click, Shift+click, Ctrl+A or by dragging a frame.
   Drag entries onto a folder or a part of the path bar to move them. Hold Ctrl to copy.
   Moves inside one storage are instant. Copies, and moves between internal storage and SD card, run in the copy queue with progress and *Cancel*.
+- **Never overwrites:** if a name is taken (uploads, paste, moves, sorted drops), the new entry gets a counter: `a.txt` → `a (2).txt`. Same rule as the Thor app.
 - **Pinned folders:** press the pin button in the path bar (or Ctrl+D). Pins show in the Files sidebar and on Start.
   Up to 12 pins. A folder that is gone shows as "not found". Remove it with × or right-click.
 - **Keys:** Ctrl+O add files · Backspace or Alt+Up up · Alt+Left/Right back/forward · F2 rename · Del delete ·
@@ -195,7 +196,7 @@ The file pool sits at the bottom of the Files sidebar. It is the way to copy fil
 1. Drag entries into the pool, or right-click → *Add to file pool*. Entries can come from different folders.
 2. Press **Copy to PC…** and pick a folder on the PC.
 
-The copy runs in the copy queue with progress and *Cancel*. It never overwrites files on the PC. The Thor stays untouched.
+The copy runs in the copy queue with progress and *Cancel*. It never overwrites files on the PC: a taken name gets a counter (`a (2).txt`). The Thor stays untouched.
 The pool is cleared when you close ThorBro.
 
 ### Import ES-DE info

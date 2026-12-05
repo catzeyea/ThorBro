@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Output, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
@@ -157,6 +157,9 @@ pub fn delete(path: &str) -> Result<(), String> {
 pub struct ItemResult {
     pub path: String,
     pub error: Option<String>,
+    /// Where the entry is now, if it moved (its name gets a counter when the name was taken,
+    /// see `keep_both`). `None` for deletes, failures and entries that were already there.
+    pub target: Option<String>,
 }
 
 /// What to do for one entry of a batch.
@@ -185,8 +188,10 @@ fn is_inside(dir: &str, src: &str) -> bool {
     dir == src || dir.starts_with(&format!("{src}/"))
 }
 
-/// How `src` is moved into the folder `dest_dir`.
-fn plan_move(src: &str, dest_dir: &str) -> Step {
+/// How `src` is moved into the folder `dest_dir`. A name that is taken there (`taken`, lowercase,
+/// because shared storage ignores case) gets a counter (`keep_both`); the chosen name is added to
+/// `taken`, so two sources with the same name don't pick the same target.
+fn plan_move(src: &str, dest_dir: &str, is_dir: bool, taken: &mut BTreeSet<String>) -> Step {
     let src = src.trim_end_matches('/');
     let dest_dir = clean_dir(dest_dir);
     let name = adb::posix_basename(src);
@@ -199,7 +204,9 @@ fn plan_move(src: &str, dest_dir: &str) -> Step {
     if is_inside(dest_dir, src) {
         return Step::Done(Some(format!("{name}: can't move a folder into itself")));
     }
-    let target = join_remote(dest_dir, name);
+    let free = keep_both(name, is_dir, |candidate| taken.contains(&candidate.to_lowercase()));
+    taken.insert(free.to_lowercase());
+    let target = join_remote(dest_dir, &free);
     Step::Run { command: format!("mv -- {} {}", shell_quote(src), shell_quote(&target)), target: Some(target) }
 }
 
@@ -250,12 +257,12 @@ fn run_batch(paths: &[String], steps: Vec<Step>) -> Vec<ItemResult> {
     let answers = output.as_ref().map(|out| parse_batch_output(&out.stdout, steps.len())).unwrap_or_default();
     paths
         .iter()
-        .zip(steps)
+        .zip(&steps)
         .enumerate()
         .map(|(index, (path, step))| {
             let name = adb::posix_basename(path);
             let error = match step {
-                Step::Done(error) => error,
+                Step::Done(error) => error.clone(),
                 Step::Run { .. } => match answers.get(index).cloned().flatten() {
                     Some(Ok(())) => None,
                     Some(Err(e)) if e.is_empty() => Some(format!("{name}: failed")),
@@ -266,17 +273,44 @@ fn run_batch(paths: &[String], steps: Vec<Step>) -> Vec<ItemResult> {
                     }
                 },
             };
-            ItemResult { path: path.clone(), error }
+            let target = match (&error, &step) {
+                (None, Step::Run { target, .. }) => target.clone(),
+                _ => None,
+            };
+            ItemResult { path: path.clone(), error, target }
         })
         .collect()
 }
 
-/// Moves entries into the folder `dest_dir` on the Thor (one `mv` each, no overwriting).
+/// Moves entries into the folder `dest_dir` on the Thor (one `mv` each, never overwriting: a
+/// taken name gets a counter, `a.txt` -> `a (2).txt`, see `ItemResult::target`).
 /// Inside one storage this is instant; the UI only uses it there (across storages it queues a
 /// copy job with progress instead, see `thor_copy_one`).
 pub fn move_paths(sources: &[String], dest_dir: &str) -> Vec<ItemResult> {
-    let steps = sources.iter().map(|src| plan_move(src, dest_dir)).collect();
+    // One listing of the target folder for all names. If it can't be read, nothing is taken and
+    // the batch script still refuses an existing target (`Step::Run::target`).
+    let listing = listdir(dest_dir).unwrap_or_default();
+    let mut taken: BTreeSet<String> = listing.iter().map(|entry| entry.name.to_lowercase()).collect();
+    let dirs = source_dirs(sources);
+    let steps = sources
+        .iter()
+        .zip(dirs)
+        .map(|(src, is_dir)| plan_move(src, dest_dir, is_dir, &mut taken))
+        .collect();
     run_batch(sources, steps)
+}
+
+/// Which of `sources` on the Thor are folders (one adb call). A folder keeps its whole name in
+/// `keep_both` (`My.Game` -> `My.Game (2)`), a file its extension. Unknown counts as a file.
+fn source_dirs(sources: &[String]) -> Vec<bool> {
+    let script: String = sources.iter().map(|src| format!("[ -d {} ] && echo d || echo f\n", shell_quote(src.trim_end_matches('/')))).collect();
+    if script.is_empty() {
+        return vec![];
+    }
+    let output = adb::sh_script(&script);
+    let mut answers: Vec<bool> = output.stdout.lines().map(|line| line.trim() == "d").collect();
+    answers.resize(sources.len(), false);
+    answers
 }
 
 /// Deletes entries on the Thor (recursively, no recycle bin).
@@ -658,13 +692,13 @@ fn push_one(app: &AppHandle, queue: &SharedQueue, src: &Path, dest: &str, more: 
         return Err(JobError::Cancelled(String::new()));
     }
     let name = local_name(src);
-    let target_name = unpack::safe_name(&name);
     let total = size_of(src).max(1);
     let dest_trimmed = dest.trim_end_matches('/');
+    let _ = sh(&format!("mkdir -p {}", shell_quote(dest)));
+    // Never write into or over an existing entry: a taken name gets a counter (`keep_both`).
+    let target_name = remote_keep_both(dest_trimmed, &unpack::safe_name(&name), src.is_dir())?;
     let target = format!("{dest_trimmed}/{target_name}");
     report_busy(app, format!("Copying {target_name} ({})", human(total)), format!("to {dest}{more}"), 0.0);
-    let _ = sh(&format!("mkdir -p {}", shell_quote(dest)));
-    let existed_before = remote_exists(&target);
 
     // A folder is pushed *into* dest/, a file directly to its target path.
     let push_to = if src.is_dir() { format!("{dest_trimmed}/") } else { target.clone() };
@@ -682,7 +716,7 @@ fn push_one(app: &AppHandle, queue: &SharedQueue, src: &Path, dest: &str, more: 
         report_busy(app, format!("Copying {target_name}"), format!("{detail}{more}"), fraction);
     });
     if cancelled {
-        return Err(JobError::Cancelled(clean_up_partial(&target, &target_name, existed_before)));
+        return Err(JobError::Cancelled(clean_up_partial(&target)));
     }
 
     match child.wait_with_output() {
@@ -692,14 +726,9 @@ fn push_one(app: &AppHandle, queue: &SharedQueue, src: &Path, dest: &str, more: 
     }
 }
 
-/// Removes a half-pushed file/folder after a cancel and says what happened.
-///
-/// If the target existed before the push, it is left alone: adb merges a folder into an existing
-/// one (and overwrites files in place), so deleting it would also delete what was there before.
-fn clean_up_partial(target: &str, target_name: &str, existed_before: bool) -> String {
-    if existed_before {
-        return format!("{target_name} existed before and was left as it is – check it, it may be incomplete");
-    }
+/// Removes a half-pushed file/folder after a cancel and says what happened. The target is always
+/// ours: uploads and copies pick a free name first (`remote_keep_both`).
+fn clean_up_partial(target: &str) -> String {
     match delete(target) {
         Ok(()) => "Partial copy removed".into(),
         Err(e) => format!("Couldn't remove the partial copy {target}: {e}"),
@@ -802,26 +831,48 @@ fn extract_job(app: &AppHandle, job: &Job, more: &str) -> Result<(tempfile::Temp
 /// PID file of the running Thor-side `cp`, so a cancel can stop it on the device.
 const THOR_COPY_PID_FILE: &str = "/data/local/tmp/thorbro-copy.pid";
 
-/// Most "name (copy N)" variants tried before giving up.
-const MAX_COPY_NAMES: u32 = 99;
-
-/// Name for the n-th duplicate of `name` in the same folder:
-/// `a.txt` -> `a (copy).txt`, `a (copy 2).txt`, …; names without extension (or dot files) get the
-/// suffix at the end.
-fn copy_name(name: &str, n: u32) -> String {
-    let suffix = if n <= 1 { " (copy)".to_string() } else { format!(" (copy {n})") };
-    match name.rfind('.') {
-        Some(dot) if dot > 0 => format!("{}{suffix}{}", &name[..dot], &name[dot..]),
-        _ => format!("{name}{suffix}"),
+/// A free name for `name` next to existing ones (`taken` says whether a name is in use), same
+/// rule as the Android app's `FileNames.keepBoth`: `a.txt` -> `a (2).txt`, `a (2).txt` ->
+/// `a (3).txt`. Files keep their extension; folders and dot files count up at the end.
+/// Returns `name` itself if it is free.
+pub fn keep_both(name: &str, is_dir: bool, taken: impl Fn(&str) -> bool) -> String {
+    if !taken(name) {
+        return name.to_string();
+    }
+    static COUNTER: OnceLock<regex::Regex> = OnceLock::new();
+    let counter = COUNTER.get_or_init(|| regex::Regex::new(r"^(.+) \((\d{1,6})\)$").unwrap());
+    let dot = if is_dir { None } else { name.rfind('.').filter(|&dot| dot > 0) };
+    let (stem, ext) = match dot {
+        Some(dot) => (&name[..dot], &name[dot..]),
+        None => (name, ""),
+    };
+    let (base, mut n) = match counter.captures(stem) {
+        Some(captures) => (captures.get(1).unwrap().as_str().to_string(), captures[2].parse::<u32>().unwrap_or(1) + 1),
+        None => (stem.to_string(), 2),
+    };
+    loop {
+        let candidate = format!("{base} ({n}){ext}");
+        if !taken(&candidate) {
+            return candidate;
+        }
+        n += 1;
     }
 }
 
-/// First `copy_name` that doesn't exist in `dir` yet.
-fn free_copy_name(dir: &str, name: &str) -> Result<String, String> {
-    (1..=MAX_COPY_NAMES)
-        .map(|n| copy_name(name, n))
-        .find(|candidate| !remote_exists(&join_remote(dir, candidate)))
-        .ok_or_else(|| format!("{name}: no free name for the copy"))
+/// Most names `remote_keep_both` tries on the Thor (one adb call each) before giving up.
+const MAX_FREE_NAME_TRIES: u32 = 99;
+
+/// `keep_both` for the folder `dir` on the Thor. Errors if no free name was found.
+fn remote_keep_both(dir: &str, name: &str, is_dir: bool) -> Result<String, String> {
+    let tries = std::cell::Cell::new(0u32);
+    let free = keep_both(name, is_dir, |candidate| {
+        tries.set(tries.get() + 1);
+        tries.get() <= MAX_FREE_NAME_TRIES && remote_exists(&join_remote(dir, candidate))
+    });
+    if tries.get() > MAX_FREE_NAME_TRIES {
+        return Err(format!("{name}: no free name in {dir}"));
+    }
+    Ok(free)
 }
 
 /// Stops the `cp` started by `thor_copy_one` on the Thor and waits (up to 3 s) until it is gone,
@@ -844,8 +895,8 @@ fn thor_copy_command(src: &str, target: &str) -> String {
 /// Copies (or, with `move_after`, moves) `job.src` into the folder `job.dest`, both on the Thor,
 /// with progress and cancel like an upload.
 ///
-/// Pasting into the folder the source is in makes a "name (copy)". Otherwise an existing target
-/// is never overwritten. On cancel the partial copy is removed; the source is only deleted after
+/// An existing target is never overwritten: a taken name gets a counter (`a (2).txt`, `keep_both`),
+/// also when pasting into the folder the source is in. On cancel the partial copy is removed; the source is only deleted after
 /// the copy finished without error.
 fn thor_copy_one(app: &AppHandle, queue: &SharedQueue, job: &Job, more: &str) -> Result<(), JobError> {
     if is_cancelled(queue) {
@@ -860,12 +911,13 @@ fn thor_copy_one(app: &AppHandle, queue: &SharedQueue, job: &Job, more: &str) ->
     if !remote_exists(src) {
         return Err(JobError::Failed(format!("{name} doesn't exist on the Thor (anymore).")));
     }
-    let same_folder = adb::posix_dirname(src) == dest;
-    let target_name = if same_folder && !job.move_after { free_copy_name(dest, &name)? } else { name.clone() };
-    let target = join_remote(dest, &target_name);
-    if remote_exists(&target) {
-        return Err(JobError::Failed(format!("{target_name} already exists in {dest}")));
+    if job.move_after && adb::posix_dirname(src) == dest {
+        return Ok(()); // already there
     }
+    // A taken name (also when pasting into the source's own folder) gets a counter: never overwrite.
+    let src_is_dir = sh(&format!("test -d {}", shell_quote(src))).ok;
+    let target_name = remote_keep_both(dest, &name, src_is_dir)?;
+    let target = join_remote(dest, &target_name);
 
     let verb = if job.move_after { "Moving" } else { "Copying" };
     let total = remote_size(src).max(1);
@@ -881,7 +933,7 @@ fn thor_copy_one(app: &AppHandle, queue: &SharedQueue, job: &Job, more: &str) ->
     });
     if cancelled {
         kill_thor_copy();
-        return Err(JobError::Cancelled(clean_up_partial(&target, &target_name, false)));
+        return Err(JobError::Cancelled(clean_up_partial(&target)));
     }
     match child.wait_with_output() {
         Ok(output) if output.status.success() => {}
@@ -962,7 +1014,7 @@ fn remove_source_after_move(
         )));
     }
     if is_cancelled(queue) {
-        return Err(JobError::Cancelled(clean_up_partial(target, target_name, false)));
+        return Err(JobError::Cancelled(clean_up_partial(target)));
     }
     emit_progress(app, busy_progress(format!("Removing the original of {target_name}"), format!("the copy in {dest} is verified{more}"), 0.0, false));
     delete(src).map_err(|e| format!("{target_name} was copied to {dest}, but the original couldn't be removed: {e}"))?;
@@ -980,19 +1032,19 @@ fn pull_one(app: &AppHandle, queue: &SharedQueue, job: &Job, more: &str) -> Resu
         return Err(JobError::Cancelled(String::new()));
     }
     let src = job.src.trim_end_matches('/');
-    let name = adb::posix_basename(src).to_string();
+    let original = adb::posix_basename(src).to_string();
     let dest = PathBuf::from(&job.dest);
-    let target = dest.join(&name);
-    if let Some(clash) = pull_clash(&dest, &name) {
-        return Err(JobError::Failed(clash));
-    }
     if !remote_exists(src) {
-        return Err(JobError::Failed(format!("{name} doesn't exist on the Thor (anymore).")));
+        return Err(JobError::Failed(format!("{original} doesn't exist on the Thor (anymore).")));
     }
-    std::fs::create_dir_all(&dest).map_err(|e| format!("{name}: {e}"))?;
+    std::fs::create_dir_all(&dest).map_err(|e| format!("{original}: {e}"))?;
+    // adb pull would overwrite silently: a taken name gets a counter instead (`keep_both`).
+    let src_is_dir = sh(&format!("test -d {}", shell_quote(src))).ok;
+    let name = pull_name(&dest, &original, src_is_dir);
+    let target = dest.join(&name);
     let total = remote_size(src).max(1);
     report_busy(app, format!("Saving {name} to the PC ({})", human(total)), format!("to {}{more}", dest.display()), 0.0);
-    let mut child = spawn_adb(&["pull", src, &dest.to_string_lossy()]).map_err(|e| format!("{name}: {e}"))?;
+    let mut child = spawn_adb(&["pull", src, &target.to_string_lossy()]).map_err(|e| format!("{name}: {e}"))?;
     let started = Instant::now();
     let cancelled = wait_with_polling(&mut child, FETCH_SLEEP, FETCH_POLL_INTERVAL, || is_cancelled(queue), || {
         let (detail, fraction) = transfer_detail(size_of(&target).min(total), total, started);
@@ -1012,9 +1064,9 @@ fn pull_one(app: &AppHandle, queue: &SharedQueue, job: &Job, more: &str) -> Resu
     }
 }
 
-/// Error text if `<dest>/<name>` already exists on the PC (adb pull would overwrite it silently).
-fn pull_clash(dest: &Path, name: &str) -> Option<String> {
-    dest.join(name).exists().then(|| format!("{name} already exists in {}", dest.display()))
+/// Name for a pull of `name` into the PC folder `dest`: `name`, or `name (2)` etc. if it is taken.
+fn pull_name(dest: &Path, name: &str, is_dir: bool) -> String {
+    keep_both(name, is_dir, |candidate| dest.join(candidate).exists())
 }
 
 /// Removes a half-saved local file/folder and says what happened.
@@ -1171,15 +1223,16 @@ mod tests {
 
     #[test]
     fn moves_are_planned() {
+        let mut taken = BTreeSet::new();
         assert_eq!(
-            plan_move("/sdcard/a/x.iso", "/sdcard/b/"),
+            plan_move("/sdcard/a/x.iso", "/sdcard/b/", false, &mut taken),
             Step::Run { command: "mv -- /sdcard/a/x.iso /sdcard/b/x.iso".into(), target: Some("/sdcard/b/x.iso".into()) }
         );
-        assert_eq!(plan_move("/sdcard/a/x.iso", "/sdcard/a"), Step::Done(None));
-        assert!(matches!(plan_move("/sdcard/a", "/sdcard/a/sub"), Step::Done(Some(_))));
-        assert!(matches!(plan_move("/sdcard/a", "/sdcard/a"), Step::Done(Some(_))));
+        assert_eq!(plan_move("/sdcard/a/x.iso", "/sdcard/a", false, &mut taken), Step::Done(None));
+        assert!(matches!(plan_move("/sdcard/a", "/sdcard/a/sub", true, &mut taken), Step::Done(Some(_))));
+        assert!(matches!(plan_move("/sdcard/a", "/sdcard/a", true, &mut taken), Step::Done(Some(_))));
         // "/sdcard/ab" is not inside "/sdcard/a".
-        assert!(matches!(plan_move("/sdcard/a", "/sdcard/ab"), Step::Run { .. }));
+        assert!(matches!(plan_move("/sdcard/a", "/sdcard/ab", true, &mut taken), Step::Run { .. }));
         assert!(matches!(plan_delete("/sdcard"), Step::Done(Some(_))));
         assert!(matches!(plan_delete("/sdcard/a"), Step::Run { .. }));
     }
@@ -1202,11 +1255,26 @@ mod tests {
     }
 
     #[test]
-    fn copy_names() {
-        assert_eq!(copy_name("game.iso", 1), "game (copy).iso");
-        assert_eq!(copy_name("game.iso", 3), "game (copy 3).iso");
-        assert_eq!(copy_name("Roms", 1), "Roms (copy)");
-        assert_eq!(copy_name(".nomedia", 2), ".nomedia (copy 2)");
+    fn keep_both_counts_up_like_the_android_app() {
+        let taken = |names: &'static [&'static str]| move |name: &str| names.contains(&name);
+        assert_eq!(keep_both("a.txt", false, taken(&[])), "a.txt");
+        assert_eq!(keep_both("a.txt", false, taken(&["a.txt"])), "a (2).txt");
+        assert_eq!(keep_both("a.txt", false, taken(&["a.txt", "a (2).txt"])), "a (3).txt");
+        assert_eq!(keep_both("a (2).txt", false, taken(&["a (2).txt"])), "a (3).txt");
+        // Folders and dot files count up at the end.
+        assert_eq!(keep_both("My.Game", true, taken(&["My.Game"])), "My.Game (2)");
+        assert_eq!(keep_both(".nomedia", false, taken(&[".nomedia"])), ".nomedia (2)");
+        assert_eq!(keep_both("Roms", true, taken(&["Roms"])), "Roms (2)");
+    }
+
+    #[test]
+    fn a_move_onto_a_taken_name_gets_a_counter_ignoring_case() {
+        let mut taken: BTreeSet<String> = ["clash.txt".to_string()].into();
+        let step = plan_move("/sdcard/a/Clash.txt", "/sdcard/b", false, &mut taken);
+        assert_eq!(step, Step::Run { command: "mv -- /sdcard/a/Clash.txt '/sdcard/b/Clash (2).txt'".into(), target: Some("/sdcard/b/Clash (2).txt".into()) });
+        // A second source with the same name doesn't pick the same target.
+        let step = plan_move("/sdcard/c/clash.txt", "/sdcard/b", false, &mut taken);
+        assert!(matches!(step, Step::Run { target: Some(ref t), .. } if t == "/sdcard/b/clash (3).txt"), "{step:?}");
     }
 
 
@@ -1257,12 +1325,11 @@ mod tests {
     }
 
     #[test]
-    fn save_to_pc_refuses_to_overwrite() {
+    fn save_to_pc_never_overwrites_it_keeps_both() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("game.iso"), b"mine").unwrap();
-        let clash = pull_clash(dir.path(), "game.iso").expect("existing file must be refused");
-        assert!(clash.contains("already exists"), "{clash}");
-        assert_eq!(pull_clash(dir.path(), "other.iso"), None);
+        assert_eq!(pull_name(dir.path(), "game.iso", false), "game (2).iso");
+        assert_eq!(pull_name(dir.path(), "other.iso", false), "other.iso");
         assert_eq!(std::fs::read(dir.path().join("game.iso")).unwrap(), b"mine");
     }
 
@@ -1357,18 +1424,19 @@ mod device_tests {
         let results = move_paths(&sources, &dest);
         assert_eq!(results[0].error, None);
         assert_eq!(results[1].error, None);
-        // Shared storage ignores case: "Clash.txt" collides with "clash.txt" and must not overwrite it.
-        assert!(results[2].error.as_deref().unwrap_or("").contains("already exists"), "{:?}", results[2]);
+        // Shared storage ignores case: "Clash.txt" collides with "clash.txt" and keeps both.
+        assert_eq!(results[2].error, None);
+        assert_eq!(results[2].target.as_deref(), Some(join_remote(&dest, "Clash (2).txt").as_str()));
         assert!(results[3].error.as_deref().unwrap_or("").contains("into itself"), "{:?}", results[3]);
         let mut moved = names(&dest);
         moved.sort();
-        assert_eq!(moved, ["clash.txt", "it's two.bin", "one.bin"]);
+        assert_eq!(moved, ["Clash (2).txt", "clash.txt", "it's two.bin", "one.bin"]);
 
         rename(&dest, &sandbox.path("DEST")).expect("case-only rename");
         assert!(names(&sandbox.0).contains(&"DEST".to_string()));
 
         // (The "too high up" safety net is covered by `moves_are_planned` without touching a device.)
-        let doomed = vec![sandbox.path("DEST/one.bin"), sandbox.path("Clash.txt")];
+        let doomed = vec![sandbox.path("DEST/one.bin"), sandbox.path("DEST/Clash (2).txt")];
         let results = delete_paths(&doomed);
         assert_eq!(results[0].error, None);
         assert_eq!(results[1].error, None);
@@ -1450,7 +1518,7 @@ mod device_tests {
         let copied = sh(&format!("ls {} | wc -l", shell_quote(&target))).stdout.trim().parse::<u32>().unwrap_or(0);
         eprintln!("files copied before the cancel: {copied} of 3000");
         assert!(copied < 3000, "copy was not interrupted");
-        clean_up_partial(&target, "many", false);
+        clean_up_partial(&target);
         assert!(!remote_exists(&target));
         let _ = sh(&format!("rm -f {THOR_COPY_PID_FILE}"));
     }
