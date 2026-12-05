@@ -1,0 +1,273 @@
+//! Places on the Thor the Files view must not take things away from (cut, move, delete, rename)
+//! or put things into (paste, move, new folder). Same rules as the Android app's `Protection.kt`
+//! and `AzaharData.kt`, so both apps protect the same folders:
+//!
+//! - Storage roots (`/sdcard`, `/storage/emulated/0`, `/storage/<SD card>`) can't be cut.
+//! - `Android/` and `ThorBro/` (the Thor app's logs, save backups and Trash) and everything in them
+//!   can't be cut, and nothing can be pasted into them.
+//! - A game library: the library folder itself (`ROMs`, or a library the user added), its system
+//!   folders and loose files directly in it can't be cut. Games deeper down (`ROMs/switch/x.nsp`)
+//!   can.
+//! - Azahar's user folder in the 3DS system folder (it holds `nand` and `sdmc`): nothing in it can be
+//!   cut or pasted into, apart from its `load` and `cheats` folders (mods, textures, cheats), whose
+//!   contents are free. The 3DS folder can be the user folder itself, with the games next to
+//!   Azahar's folders, or have one directly inside.
+//!
+//! Copying *from* anywhere stays allowed. Uploads from the PC are not refused here (a drop into
+//! `Android/data/<emulator>` for keys or firmware is a normal thing to do on the PC).
+//! Names are compared ignoring case, like the Thor's shared storage does.
+//!
+//! Used by `commands.rs` before `files::move_paths`, `delete_paths`, `rename`, `mkdir` and Thor-side
+//! copy jobs.
+
+use crate::adb::{sh, shell_quote};
+use crate::systems;
+
+const ANDROID: &str = "Android";
+const THORBRO: &str = "ThorBro";
+const ROMS: &str = "ROMs";
+
+/// Folders Azahar keeps in its user folder (`src/common/common_paths.h` in the Azahar sources,
+/// `gpu_drivers` from the Android `GpuDriverHelper.kt`), apart from `OPEN_FOLDERS`.
+const AZAHAR_LOCKED: &[&str] = &["config", "nand", "sdmc", "sysdata", "shaders", "log", "gpu_drivers", "dump", "states"];
+/// Folders in Azahar's user folder whose contents belong to the user.
+const AZAHAR_OPEN: &[&str] = &["load", "cheats"];
+
+const AZAHAR_CUT: &str = "Azahar data is protected";
+const AZAHAR_PASTE: &str = "Nothing can be put into Azahar data";
+
+/// Where a path is, seen from Azahar's data (see `AzaharData.Area` in the Android app).
+#[derive(Debug, PartialEq, Clone, Copy)]
+enum Area {
+    Outside,
+    /// Stays as it is: only looking and copying out.
+    Locked,
+    /// `load` or `cheats` itself: stays where it is, but things can be put into it.
+    OpenFolder,
+    /// Inside `load` or `cheats`: free to change.
+    InOpenFolder,
+}
+
+/// Splits `path` into its storage root and the parts below it.
+/// `None` for paths on no known storage (e.g. `/data/...`).
+fn split_storage(path: &str) -> Option<(String, Vec<String>)> {
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
+    let root_len = match parts.as_slice() {
+        ["sdcard", ..] => 1,
+        ["storage", "emulated", user, ..] if user.chars().all(|c| c.is_ascii_digit()) => 3,
+        ["storage", "self", "primary", ..] => 3,
+        ["storage", volume, ..] if crate::adb::is_volume_id(volume) => 2,
+        _ => return None,
+    };
+    let root = format!("/{}", parts[..root_len].join("/"));
+    Some((root, parts[root_len..].iter().map(|part| part.to_string()).collect()))
+}
+
+/// Lowercase path without trailing slash, for comparing library paths.
+fn normalized(path: &str) -> String {
+    let trimmed = path.trim_end_matches('/');
+    trimmed.to_lowercase()
+}
+
+/// The rules, with the libraries the app found and a way to check folders on the Thor.
+pub struct Guard<'a> {
+    /// Paths of the game libraries (`ROMs` folders and the user's own library folders).
+    libraries: Vec<String>,
+    /// True if the folder holds both `nand` and `sdmc` (Azahar's user folder). Asks the Thor.
+    is_azahar_user_folder: Box<dyn Fn(&str) -> bool + Send + 'a>,
+}
+
+impl<'a> Guard<'a> {
+    /// A guard that checks Azahar's folders on the connected Thor.
+    pub fn on_thor(libraries: Vec<String>) -> Guard<'static> {
+        Guard {
+            libraries,
+            is_azahar_user_folder: Box::new(|dir: &str| {
+                let d = shell_quote(dir.trim_end_matches('/'));
+                sh(&format!("[ -d {d}/nand ] && [ -d {d}/sdmc ]")).ok
+            }),
+        }
+    }
+
+    #[cfg(test)]
+    fn with(libraries: &[&str], azahar_user_folders: &'a [&'a str]) -> Guard<'a> {
+        Guard {
+            libraries: libraries.iter().map(|lib| lib.to_string()).collect(),
+            is_azahar_user_folder: Box::new(move |dir: &str| azahar_user_folders.iter().any(|known| normalized(known) == normalized(dir))),
+        }
+    }
+
+    /// The library folder `path` is in or is, and the parts below it.
+    fn library_parts(&self, root: &str, parts: &[String]) -> Option<(String, Vec<String>)> {
+        let full = format!("{root}/{}", parts.join("/"));
+        let full_norm = normalized(&full);
+        let mut libraries: Vec<String> = self.libraries.clone();
+        libraries.push(format!("{root}/{ROMS}"));
+        libraries
+            .iter()
+            .filter(|lib| {
+                let lib = normalized(lib);
+                full_norm == lib || full_norm.starts_with(&format!("{lib}/"))
+            })
+            .max_by_key(|lib| lib.len())
+            .map(|lib| {
+                let below = full[lib.trim_end_matches('/').len()..].split('/').filter(|part| !part.is_empty()).map(String::from).collect();
+                (lib.trim_end_matches('/').to_string(), below)
+            })
+    }
+
+    /// The `Area` of `path` in Azahar's data (only inside a 3DS system folder of a library).
+    fn azahar_area(&self, root: &str, parts: &[String]) -> Area {
+        let Some((library, below)) = self.library_parts(root, parts) else { return Area::Outside };
+        if below.len() < 2 || systems::by_folder_name(&below[0]).is_none_or(|system| system.id != "n3ds") {
+            return Area::Outside;
+        }
+        let system_dir = format!("{library}/{}", below[0]);
+        let open_area = |depth: usize| if depth == 1 { Area::OpenFolder } else { Area::InOpenFolder };
+        let is_open = |name: &str| AZAHAR_OPEN.contains(&name.to_lowercase().as_str());
+        // A user folder of its own: all of it is locked, apart from its load and cheats.
+        if (self.is_azahar_user_folder)(&format!("{system_dir}/{}", below[1])) {
+            return match below.get(2) {
+                Some(name) if is_open(name) => open_area(below.len() - 2),
+                _ => Area::Locked,
+            };
+        }
+        // The 3DS folder is the user folder: only Azahar's folders, the games stay free.
+        let name = below[1].to_lowercase();
+        if !AZAHAR_LOCKED.contains(&name.as_str()) && !is_open(&name) {
+            return Area::Outside;
+        }
+        if !(self.is_azahar_user_folder)(&system_dir) {
+            return Area::Outside;
+        }
+        if is_open(&name) { open_area(below.len() - 1) } else { Area::Locked }
+    }
+
+    /// Why `path` can't be cut, moved away, deleted or renamed. `None` if it can.
+    pub fn cut_refusal(&self, path: &str) -> Option<String> {
+        let (root, parts) = split_storage(path)?;
+        let Some(top) = parts.first() else { return Some("A storage can't be moved".into()) };
+        if top.eq_ignore_ascii_case(ANDROID) {
+            return Some("Android/ is protected".into());
+        }
+        if top.eq_ignore_ascii_case(THORBRO) {
+            return Some("ThorBro/ is protected".into());
+        }
+        if let Some((_, below)) = self.library_parts(&root, &parts) {
+            match below.len() {
+                0 => return Some("The games folder is protected".into()),
+                1 => return Some("Things directly in the games folder are protected".into()),
+                _ => {}
+            }
+        }
+        match self.azahar_area(&root, &parts) {
+            Area::Locked | Area::OpenFolder => Some(AZAHAR_CUT.into()),
+            _ => None,
+        }
+    }
+
+    /// Why nothing can be put into the folder `dir` (paste, move, new folder). `None` if it can.
+    pub fn paste_refusal(&self, dir: &str) -> Option<String> {
+        let (root, parts) = split_storage(dir)?;
+        let top = parts.first()?;
+        if top.eq_ignore_ascii_case(ANDROID) {
+            return Some("Nothing can be put into Android/".into());
+        }
+        if top.eq_ignore_ascii_case(THORBRO) {
+            return Some("Nothing can be put into ThorBro/".into());
+        }
+        (self.azahar_area(&root, &parts) == Area::Locked).then(|| AZAHAR_PASTE.into())
+    }
+
+    /// Why `src` can't be moved into `dest`: the source can't be cut or the target takes nothing.
+    pub fn move_refusal(&self, src: &str, dest: &str) -> Option<String> {
+        self.cut_refusal(src).or_else(|| self.paste_refusal(dest))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NO_AZAHAR: &[&str] = &[];
+
+    #[test]
+    fn storage_roots_android_and_thorbro_are_protected() {
+        let guard = Guard::with(&[], NO_AZAHAR);
+        assert!(guard.cut_refusal("/sdcard").is_some());
+        assert!(guard.cut_refusal("/storage/1A2B-3C4D/").is_some());
+        assert!(guard.cut_refusal("/storage/emulated/0").is_some());
+        assert!(guard.cut_refusal("/sdcard/Android").is_some());
+        assert!(guard.cut_refusal("/sdcard/android/data/x").is_some());
+        assert!(guard.cut_refusal("/storage/1A2B-3C4D/ThorBro/logs/a.jsonl").is_some());
+        assert_eq!(guard.cut_refusal("/sdcard/Download/game.nsp"), None);
+        assert_eq!(guard.cut_refusal("/sdcard/Download"), None);
+        assert!(guard.paste_refusal("/sdcard/Android/data").is_some());
+        assert!(guard.paste_refusal("/sdcard/thorbro").is_some());
+        assert_eq!(guard.paste_refusal("/sdcard"), None);
+        assert_eq!(guard.paste_refusal("/sdcard/Download"), None);
+        // Paths on no known storage are left to the other safety nets.
+        assert_eq!(guard.cut_refusal("/data/local/tmp/x"), None);
+    }
+
+    #[test]
+    fn library_root_system_folders_and_loose_files_are_protected() {
+        let guard = Guard::with(&["/sdcard/lisu/Roms"], NO_AZAHAR);
+        assert!(guard.cut_refusal("/storage/1A2B-3C4D/ROMs").is_some());
+        assert!(guard.cut_refusal("/storage/1A2B-3C4D/roms/switch").is_some());
+        assert!(guard.cut_refusal("/storage/1A2B-3C4D/ROMs/loose.iso").is_some());
+        assert_eq!(guard.cut_refusal("/storage/1A2B-3C4D/ROMs/switch/x.nsp"), None);
+        // A library the user added counts the same.
+        assert!(guard.cut_refusal("/sdcard/lisu/Roms").is_some());
+        assert!(guard.cut_refusal("/sdcard/lisu/Roms/psx").is_some());
+        assert_eq!(guard.cut_refusal("/sdcard/lisu/Roms/psx/Game.chd"), None);
+        assert_eq!(guard.cut_refusal("/sdcard/lisu"), None);
+        // Things can be put into a library.
+        assert_eq!(guard.paste_refusal("/sdcard/ROMs/switch"), None);
+    }
+
+    #[test]
+    fn azahar_user_folder_as_the_3ds_folder_itself() {
+        let user = ["/sdcard/ROMs/n3ds"];
+        let guard = Guard::with(&[], &user);
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/n3ds/sdmc").as_deref(), Some(AZAHAR_CUT));
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/n3ds/NAND/x").as_deref(), Some(AZAHAR_CUT));
+        assert_eq!(guard.paste_refusal("/sdcard/ROMs/n3ds/config").as_deref(), Some(AZAHAR_PASTE));
+        // load and cheats: the folders stay, their contents are free.
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/n3ds/load").as_deref(), Some(AZAHAR_CUT));
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/n3ds/load/mods/x"), None);
+        assert_eq!(guard.paste_refusal("/sdcard/ROMs/n3ds/load"), None);
+        assert_eq!(guard.paste_refusal("/sdcard/ROMs/n3ds/cheats"), None);
+        // Games next to Azahar's folders stay free.
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/n3ds/Zelda/game.3ds"), None);
+        assert_eq!(guard.paste_refusal("/sdcard/ROMs/n3ds/Zelda"), None);
+    }
+
+    #[test]
+    fn azahar_user_folder_inside_the_3ds_folder() {
+        let user = ["/sdcard/ROMs/3ds/azahar"];
+        let guard = Guard::with(&[], &user);
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/3ds/azahar").as_deref(), Some(AZAHAR_CUT));
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/3ds/azahar/anything").as_deref(), Some(AZAHAR_CUT));
+        assert_eq!(guard.paste_refusal("/sdcard/ROMs/3ds/azahar").as_deref(), Some(AZAHAR_PASTE));
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/3ds/azahar/cheats/c.txt"), None);
+        assert_eq!(guard.paste_refusal("/sdcard/ROMs/3ds/azahar/cheats"), None);
+        // A game in the 3DS folder next to the user folder stays free.
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/3ds/game.3ds"), None);
+    }
+
+    #[test]
+    fn a_3ds_folder_without_nand_and_sdmc_is_just_games() {
+        let guard = Guard::with(&[], NO_AZAHAR);
+        assert_eq!(guard.cut_refusal("/sdcard/ROMs/n3ds/sdmc/x"), None);
+        assert_eq!(guard.paste_refusal("/sdcard/ROMs/n3ds/nand"), None);
+    }
+
+    #[test]
+    fn moving_checks_both_ends() {
+        let guard = Guard::with(&[], NO_AZAHAR);
+        assert!(guard.move_refusal("/sdcard/Download/a", "/sdcard/Android/data").is_some());
+        assert!(guard.move_refusal("/sdcard/ROMs/psx", "/sdcard/Download").is_some());
+        assert_eq!(guard.move_refusal("/sdcard/Download/a.iso", "/sdcard/ROMs/psx"), None);
+    }
+}

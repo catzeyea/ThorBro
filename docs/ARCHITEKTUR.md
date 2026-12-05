@@ -38,6 +38,7 @@ Für die Bildschirmspiegelung startet es `scrcpy`.
 | `adb.rs` | adb finden und aufrufen, Shell-Quoting (`shell_quote`), `run-as` für private App-Ordner, Gerätestatus, Speicherorte. |
 | `files.rs` | Dateimanager (auflisten, umbenennen, löschen, Größen), Kopier-Warteschlange mit Fortschritt und Abbrechen: PC → Thor, innerhalb des Thor (geprüftes Verschieben), Thor → PC („Copy to PC…“ aus dem File Pool). |
 | `library.rs` | ES-DE-`ROMs`-Ordner finden und gedroppte Dateien einem System zuordnen (Switch-Title-ID, Header-Bytes, Dateiendung). |
+| `protection.rs` | Ordner, die die Dateiansicht nicht ausschneiden/verschieben/löschen/umbenennen oder in die sie nichts einfügen darf (Speicher-Wurzeln, `Android/`, `ThorBro/`, Library- und Systemordner, Azahar-Daten); gleiche Regeln wie `Protection.kt` der Android-App. Geprüft in `commands.rs` vor Verschieben, Löschen, Umbenennen, Neuer Ordner und Kopier-Jobs auf dem Thor. |
 | `emulators/` | Emulator-Profile (Update 9): deklarative JSON-Profile laden und prüfen (eingebaut aus `profiles/*.json`, eigene aus `<Config-Ordner>/thorBro/profiles`), Title-IDs, `profiles.dat`, ini-Werte parsen, Profile auf dem Thor auflösen. Format: `profiles/README.md`. |
 | `catalog.rs` | Spielekatalog für Start und „Add a game save“: Spiele der Bibliotheken, Emulatoren, Saves, Cover. |
 | `art.rs` | Cover aus den iiSU-Icons auf dem Thor: Index, PC-Cache, `thorart://`-Protokoll. |

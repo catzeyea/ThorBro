@@ -168,19 +168,22 @@ function splitTransfer(dest, items, move) {
  * one storage is harmless, and measuring a folder first would delay it by an adb round trip –
  * otherwise only the item count is checked.
  */
-async function guardedTransfer(dest, items, move) {
+async function guardedTransfer(dest, items, move, fromDrag = false) {
   const { queued } = splitTransfer(dest, items, move);
   const slow = queued.length > 0;
   const size = slow ? await measureRows(items) : { bytes: 0, unknown: 0 };
-  if (isLargeTransfer(items.length, size, slow)) {
+  // A folder moved by dragging is always confirmed: a stray drag must not move a big folder away.
+  const strayFolder = fromDrag && move && items.some((item) => item.entry && item.entry.dir);
+  if (strayFolder || isLargeTransfer(items.length, size, slow)) {
     const verb = move ? "Move" : "Copy";
     const what = items.length === 1 ? `“${basename(items[0].path)}”` : `${items.length} items`;
     const body = slow
       ? "This can take a while. You can stop it with Cancel in the progress bar. " +
         (move ? "The originals are only removed after the copies are verified." : "The originals are not touched.")
       : "This happens at once, there is no undo. If it was the wrong folder, move the items back by hand.";
+    const sizeNote = slow || size.bytes ? ` (${sizeText(size)})` : "";
     const choice = await dialog({
-      title: `${verb} ${what} (${sizeText(size)}) to “${basename(dest) || dest}”?`,
+      title: `${verb} ${what}${sizeNote} to “${basename(dest) || dest}”?`,
       html: true,
       body: `<p><b>${esc(dest)}</b></p><p class="dim">${esc(body)}</p>`,
       buttons: [["Cancel", null, ""], [verb, "ok", "primary"]],

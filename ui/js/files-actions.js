@@ -689,8 +689,9 @@ function finishInternalDrag(e) {
   endInternalDrag();
   if (!target) return;
   if (target.pool) return reportPoolAdd(addToPool(items), items.length); // collects only
-  // Direct drop onto a folder: asks first if it is a lot (see guardedTransfer in pool.js).
-  guardedTransfer(target.path, items, !(e.ctrlKey || e.metaKey));
+  // Direct drop onto a folder: asks first if it is a lot, or if a folder would be moved
+  // (see guardedTransfer in pool.js).
+  guardedTransfer(target.path, items, !(e.ctrlKey || e.metaKey), true);
 }
 
 // Selecting text or starting a browser drag of text must not happen while rows are pressed, dragged

@@ -9,7 +9,7 @@
 //! `saves/`, `stream.rs`, `pcstream/` and `unpack.rs`.
 
 use crate::library::{self, Library};
-use crate::{adb, art, catalog, emulators, esde_import, files, pcstream, saves, settings, status, stream, systems, unpack, util};
+use crate::{adb, art, catalog, emulators, esde_import, files, pcstream, protection, saves, settings, status, stream, systems, unpack, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -232,29 +232,78 @@ pub fn remember_dir(path: String) {
 
 /// Moves entries into `dest` (one storage, plain `mv`). One result per entry.
 #[tauri::command]
-pub async fn move_paths(sources: Vec<String>, dest: String) -> CmdResult<Vec<files::ItemResult>> {
-    run_blocking(move || Ok(files::move_paths(&sources, &dest))).await
+pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: String) -> CmdResult<Vec<files::ItemResult>> {
+    let guard = guard(&state);
+    run_blocking(move || Ok(guarded_batch(&sources, |src| guard.move_refusal(src, &dest), |allowed| files::move_paths(allowed, &dest)))).await
+}
+
+/// The protection rules (`protection.rs`) with the libraries found so far.
+fn guard(state: &State<'_, AppState>) -> protection::Guard<'static> {
+    let libraries = state.libs.lock().unwrap().iter().map(|lib| lib.path.clone()).collect();
+    protection::Guard::on_thor(libraries)
+}
+
+/// Runs `run` for the paths `refusal` allows and returns one result per path, in order; refused
+/// paths get their reason as error and are not touched.
+fn guarded_batch(
+    paths: &[String],
+    refusal: impl Fn(&str) -> Option<String>,
+    run: impl FnOnce(&[String]) -> Vec<files::ItemResult>,
+) -> Vec<files::ItemResult> {
+    let refusals: Vec<Option<String>> = paths.iter().map(|path| refusal(path)).collect();
+    let allowed: Vec<String> = paths.iter().zip(&refusals).filter(|(_, refused)| refused.is_none()).map(|(path, _)| path.clone()).collect();
+    let mut done = run(&allowed).into_iter();
+    paths
+        .iter()
+        .zip(refusals)
+        .map(|(path, refused)| match refused {
+            Some(why) => files::ItemResult { path: path.clone(), error: Some(format!("{}: {why}", adb::posix_basename(path))), target: None },
+            None => done.next().unwrap_or(files::ItemResult { path: path.clone(), error: Some("no answer".into()), target: None }),
+        })
+        .collect()
 }
 
 /// Deletes entries. One result per entry.
 #[tauri::command]
-pub async fn delete_paths(paths: Vec<String>) -> CmdResult<Vec<files::ItemResult>> {
-    run_blocking(move || Ok(files::delete_paths(&paths))).await
+pub async fn delete_paths(state: State<'_, AppState>, paths: Vec<String>) -> CmdResult<Vec<files::ItemResult>> {
+    let guard = guard(&state);
+    run_blocking(move || Ok(guarded_batch(&paths, |path| guard.cut_refusal(path), files::delete_paths))).await
 }
 
 #[tauri::command]
-pub async fn make_dir(path: String) -> CmdResult<()> {
-    run_blocking(move || files::mkdir(&path)).await
+pub async fn make_dir(state: State<'_, AppState>, path: String) -> CmdResult<()> {
+    let guard = guard(&state);
+    run_blocking(move || {
+        if let Some(why) = guard.paste_refusal(adb::posix_dirname(path.trim_end_matches('/'))) {
+            return Err(why);
+        }
+        files::mkdir(&path)
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn rename(from: String, to: String) -> CmdResult<()> {
-    run_blocking(move || files::rename(&from, &to)).await
+pub async fn rename(state: State<'_, AppState>, from: String, to: String) -> CmdResult<()> {
+    let guard = guard(&state);
+    run_blocking(move || {
+        if let Some(why) = guard.cut_refusal(&from) {
+            return Err(why);
+        }
+        files::rename(&from, &to)
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn delete(path: String) -> CmdResult<()> {
-    run_blocking(move || files::delete(&path)).await
+pub async fn delete(state: State<'_, AppState>, path: String) -> CmdResult<()> {
+    let guard = guard(&state);
+    run_blocking(move || {
+        if let Some(why) = guard.cut_refusal(&path) {
+            return Err(why);
+        }
+        files::delete(&path)
+    })
+    .await
 }
 
 /// Sizes in bytes of Thor files/folders (`null` = unknown), in the order of `paths`.
@@ -387,8 +436,30 @@ pub async fn classify(state: State<'_, AppState>, paths: Vec<String>, cwd: Strin
 
 /// Adds copy jobs to the queue. Progress arrives as `transfer` events.
 #[tauri::command]
-pub fn enqueue(app: AppHandle, state: State<'_, AppState>, jobs: Vec<files::Job>) {
+///
+/// Copies and moves *on* the Thor are checked against the protection rules first (`protection.rs`):
+/// refused jobs are left out and their reasons returned, for the UI to show.
+pub fn enqueue(app: AppHandle, state: State<'_, AppState>, jobs: Vec<files::Job>) -> Vec<String> {
+    let guard = guard(&state);
+    let mut refused = Vec::new();
+    let jobs = jobs
+        .into_iter()
+        .filter(|job| {
+            if !job.thor_copy {
+                return true;
+            }
+            let why = if job.move_after { guard.move_refusal(&job.src, &job.dest) } else { guard.paste_refusal(&job.dest) };
+            match why {
+                Some(why) => {
+                    refused.push(format!("{}: {why}", adb::posix_basename(&job.src)));
+                    false
+                }
+                None => true,
+            }
+        })
+        .collect();
     files::enqueue(app, state.queue.clone(), jobs);
+    refused
 }
 
 /// Cancels the running copy job; `clear_queue` also drops all waiting jobs.
