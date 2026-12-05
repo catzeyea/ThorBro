@@ -27,6 +27,21 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
+      # The asset names come from the version in these files, not from the tag:
+      # stop early if they don't match (v0.3.3 was built as 0.3.2 once).
+      - name: Check version matches tag
+        run: |
+          want="${TAG#v}"
+          cargo_toml=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          cargo_lock=$(awk '/^name = "thorbro"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)
+          tauri_conf=$(jq -r .version tauri.conf.json)
+          echo "tag $want, Cargo.toml $cargo_toml, Cargo.lock $cargo_lock, tauri.conf.json $tauri_conf"
+          for v in "$cargo_toml" "$cargo_lock" "$tauri_conf"; do
+            if [ "$v" != "$want" ]; then
+              echo "::error::Version mismatch: tag $TAG, Cargo.toml $cargo_toml, Cargo.lock $cargo_lock, tauri.conf.json $tauri_conf"
+              exit 1
+            fi
+          done
       - name: Create draft release
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || \
