@@ -108,11 +108,19 @@
       for (const [p, v] of [...fs]) if (p === from || p.startsWith(from + "/")) { fs.delete(p); fs.set(to + p.slice(from.length), v); }
     },
     make_dir: ({ path }) => add(path, true),
+    // Like files::move_paths: a taken name (ignoring case) gets a counter, "a.txt" -> "a (2).txt".
     move_paths: ({ sources, dest }) => sources.map((src) => {
-      const name = src.split("/").pop(); const to = dest + "/" + name;
-      if (fs.has(to)) return { path: src, error: `${name}: already exists there` };
+      const name = src.split("/").pop();
+      const takenName = (n) => [...fs.keys()].some((p) => p.toLowerCase() === (dest + "/" + n).toLowerCase());
+      let free = name;
+      if (takenName(name)) {
+        const dot = fs.get(src)?.dir ? -1 : name.lastIndexOf(".");
+        const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+        for (let n = 2; takenName(free = `${stem} (${n})${ext}`); n++);
+      }
+      const to = dest + "/" + free;
       for (const [p, v] of [...fs]) if (p === src || p.startsWith(src + "/")) { fs.delete(p); fs.set(to + p.slice(src.length), v); }
-      return { path: src, error: null };
+      return { path: src, error: null, target: to };
     }),
     delete_paths: ({ paths }) => paths.map((p) => {
       if (H.fail.deleteOne === p) return { path: p, error: `${p.split("/").pop()}: Permission denied` };

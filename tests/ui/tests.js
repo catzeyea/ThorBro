@@ -251,6 +251,23 @@
     check("source folder cache already updated (no c.zip)", !names().includes("c.zip"), names().join());
     H.latency.move_paths = undefined;
 
+    // ---- moving onto a taken name keeps both (files::keep_both): "C.ZIP" next to "c.zip" becomes "C (2).ZIP"
+    await until(() => FM.status === "ready" && S.cwd === "/sdcard");
+    H.fs.set("/sdcard/C.ZIP", { dir: false, size: 5, mtime: Math.floor(Date.now() / 1000) });
+    await refreshListing("/sdcard");
+    await until(() => names().includes("C.ZIP"));
+    click("C.ZIP");
+    key("x", { ctrlKey: true });
+    go("/sdcard/Games");
+    await until(() => S.cwd === "/sdcard/Games" && FM.status === "ready");
+    key("v", { ctrlKey: true });
+    await until(() => names().includes("C (2).ZIP"));
+    check("move onto a taken name (ignoring case) keeps both with a counter",
+      names().includes("c.zip") && names().includes("C (2).ZIP") && H.fs.has("/sdcard/Games/C (2).ZIP") && H.fs.has("/sdcard/Games/c.zip") && !H.fs.has("/sdcard/C.ZIP"),
+      names().join());
+    check("the clashing entry is not shown twice under its old name", names().filter((n) => n.toLowerCase() === "c.zip").length === 1, names().join());
+    goBack();
+
     // ---- cut + paste across storages = queued copy with move_after
     await until(() => FM.status === "ready" && S.cwd === "/sdcard");
     click("B.iso");
