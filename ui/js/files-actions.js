@@ -111,13 +111,13 @@ async function transferInto(dest, items, move) {
 /** Moves entries (all on dest's storage) into `dest` with one adb call; failed ones are rolled back. */
 async function moveInto(dest, items) {
   items = items.filter((item) => dirname(item.path) !== dest); // already there
-  // Known clashes are refused right away instead of after the round trip.
+  if (!items.length) return;
+  // A taken name is never overwritten: Rust gives the entry a counter ("a (2).txt", files::keep_both)
+  // and reports its new path as `target`. Known clashes are only added to dest once that name is
+  // known; the others appear there right away.
   const destEntries = dest === S.cwd && FM.status === "ready" ? S.entries : DIR_CACHE.get(dest);
   const taken = new Set((destEntries || []).map((entry) => entry.name.toLowerCase()));
-  const clashing = items.filter((item) => taken.has(basename(item.path).toLowerCase()));
-  toastErrors(clashing.map((item) => `${basename(item.path)} already exists in ${dest}`));
-  items = items.filter((item) => !clashing.includes(item));
-  if (!items.length) return;
+  const clashes = (item) => taken.has(basename(item.path).toLowerCase());
 
   const sourceDirs = [...new Set(items.map((item) => dirname(item.path)))];
   const removeFrom = (dir, names) => mutateListing(dir, (list) => list.filter((entry) => !names.has(entry.name)));
@@ -125,7 +125,7 @@ async function moveInto(dest, items) {
   const addTo = (dir, list) => mutateListing(dir, (entries) => [...entries, ...list.map((item) => ({ ...item.entry, name: basename(item.path) }))]);
 
   for (const dir of sourceDirs) removeFrom(dir, namesIn(dir, items));
-  addTo(dest, items);
+  addTo(dest, items.filter((item) => !clashes(item)));
   const dirs = [...sourceDirs, dest];
   beginOp(dirs);
   try {
@@ -133,14 +133,23 @@ async function moveInto(dest, items) {
     const results = await invoke("move_paths", { sources: items.map((item) => item.path), dest });
     const failedPaths = new Set(results.filter((result) => result.error).map((result) => result.path));
     const failed = items.filter((item) => failedPaths.has(item.path));
+    // Entries that got a counter appear under their new name, next to the one that was there.
+    const renamed = results.filter((result) => !result.error && result.target && basename(result.target) !== basename(result.path));
+    if (renamed.length) {
+      const byPath = new Map(items.map((item) => [item.path, item]));
+      const optimistic = new Set(renamed.map((result) => byPath.get(result.path)).filter((item) => item && !clashes(item)).map((item) => basename(item.path)));
+      removeFrom(dest, optimistic);
+      mutateListing(dest, (list) => [...list, ...renamed.map((result) => ({ ...byPath.get(result.path).entry, name: basename(result.target) }))]);
+      toast(renamed.length === 1 ? `Name taken, kept both: ${basename(renamed[0].target)}` : `${renamed.length} names were taken, kept both`);
+    }
     if (failed.length) {
-      removeFrom(dest, new Set(failed.map((item) => basename(item.path))));
+      removeFrom(dest, new Set(failed.filter((item) => !clashes(item)).map((item) => basename(item.path))));
       for (const dir of sourceDirs) addTo(dir, failed.filter((item) => dirname(item.path) === dir));
       toastErrors(results.filter((result) => result.error).map((result) => result.error));
     }
     forgetClipPaths(items.filter((item) => !failedPaths.has(item.path)).map((item) => item.path));
   } catch (e) {
-    removeFrom(dest, new Set(items.map((item) => basename(item.path))));
+    removeFrom(dest, new Set(items.filter((item) => !clashes(item)).map((item) => basename(item.path))));
     for (const dir of sourceDirs) addTo(dir, items.filter((item) => dirname(item.path) === dir));
     toast(`Couldn't move: ${e}`, true);
   } finally {
