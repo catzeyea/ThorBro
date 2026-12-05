@@ -29,7 +29,8 @@ Architecture overview: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Releasing a new version
 
-1. Bump the version in `Cargo.toml` and `tauri.conf.json` and commit.
+1. Bump the version in `Cargo.toml` and `tauri.conf.json`, run `cargo check` so `Cargo.lock` follows, and commit.
+   The release workflow stops if the tag and these three files disagree.
 2. Tag and push the tag:
 
    ```bash

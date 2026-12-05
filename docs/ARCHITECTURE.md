@@ -203,13 +203,18 @@ being dragged from the system onto the window (`transfer.js`).
 3. **Classify.** `incoming` calls `invoke("classify", { paths, cwd, lib: 0, force: false })`.
 4. **Command.** `commands::classify` takes the library from `AppState.libs` and builds an
    `Incoming` for each path with `incoming_item`:
-   - `library::classify` → `classify_inner` tries, in order:
-     1. `guess_switch`: title ID in the name. If it ends in `000`, it's a game. `800` means an
-        update, anything else DLC (both → `switch/update`).
-     2. `guess_by_header`: magic bytes at the start of the file (Switch, 3DS, GameCube, Wii, PSP,
-        PS1/PS2 ISO).
+   - `library::classify` → `classify_inner` tries, in order (same rules as the Android app's
+     `Classifier.kt`):
+     0. A 3DS `.cia` never gets a system (it is installed in Azahar, not loaded from ROMs).
+     1. `guess_switch`: title ID in the name (`[…]`, `(…)` or `_…_`, application range only, see
+        `emulators/ids.rs`). If it ends in `000` or the file is tagged `[BASE]`, it's a game.
+        `800` means an update, anything else DLC (both → `switch/update`). A Switch file without
+        title ID is not taken for a game: `ask_switch` is set and the user picks the target.
+     2. `guess_by_header`: magic bytes at the start of the file (Switch, 3DS, GameCube, Wii,
+        PS1/PS2/PSP ISO). A `CISO` header does not decide (PS2 and PSP both use .cso).
      3. `guess_by_extension`: which systems know the extension according to `systeminfo.txt`,
-        sorted by `rank` (systems that have games first, then the `PREFERRED` list).
+        sorted by `rank` (systems that have games first, then the `PREFERRED` list). Pictures,
+        music, video and documents are never sorted by extension alone; program files are never sure.
 
      For folders the biggest file is examined; for zip/7z the biggest file inside the archive.
    - `targets_for` builds the list of target folders: ★ guessed system, other candidates, current

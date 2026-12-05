@@ -15,11 +15,32 @@ pub enum SwitchKind {
     Dlc,
 }
 
-/// Switch title ID (`0100` + 12 hex digits in `[...]` or `(...)`) from a file name, uppercase.
+/// Application title IDs run from 0x0100000000010000 to 0x01FFFFFFFFFFFFFF (Atmosphère,
+/// `ncm_content_meta_id.hpp`, `ApplicationId::Start` / `End`). Updates and DLC of an application
+/// lie in that range too; lower IDs are system titles.
+const APPLICATION_ID_START: u64 = 0x0100_0000_0001_0000;
+
+/// True if `id` (16 hex digits) is in the application range: games, their updates and DLC.
+pub fn is_application_id(id: &str) -> bool {
+    id.len() == 16 && u64::from_str_radix(id, 16).is_ok_and(|value| value >= APPLICATION_ID_START)
+}
+
+/// Switch title ID from a file name, uppercase: 16 hex digits starting with `01` in `[...]`,
+/// `(...)` or between underscores (`_01007EF00011E800_`, as in some dump names). Only IDs in the
+/// application range count (same rule as the Android app's `Classifier.titleIdIn`).
 pub fn switch_id(name: &str) -> Option<String> {
     static TITLE_ID_RE: OnceLock<Regex> = OnceLock::new();
-    let regex = TITLE_ID_RE.get_or_init(|| Regex::new(r"[\[(](0100[0-9A-Fa-f]{12})[\])]").unwrap());
-    regex.captures(name).map(|captures| captures[1].to_uppercase())
+    let regex = TITLE_ID_RE.get_or_init(|| Regex::new(r"[\[(_](01[0-9A-Fa-f]{14})[\])_]").unwrap());
+    // `find_iter` doesn't overlap, so `_A_B_` would miss B; step one character at a time instead.
+    let mut start = 0;
+    while let Some(captures) = regex.captures_at(name, start) {
+        let id = captures[1].to_uppercase();
+        if is_application_id(&id) {
+            return Some(id);
+        }
+        start = captures.get(0).map_or(name.len(), |whole| whole.start() + 1);
+    }
+    None
 }
 
 /// The base game's title ID and the kind of the file `name`.
@@ -148,6 +169,21 @@ mod tests {
         assert_eq!(base("Super Mario Odyssey[0100000000010000][V0].nsp"), ("0100000000010000".into(), SwitchKind::Base));
         assert_eq!(base("Neon Abyss [0100BAB01113A000]+[v1.0.4].nsp"), ("0100BAB01113A000".into(), SwitchKind::Base));
         assert_eq!(switch_title("SUPER MARIO ODYSSEY.nup"), None);
+    }
+
+    /// Same cases as `ClassifierTest` in ThorBroAndroid.
+    #[test]
+    fn title_ids_in_brackets_parentheses_and_between_underscores() {
+        assert_eq!(switch_id("Cult of the Lamb [01002E7016C46800][v1966080].nsp").as_deref(), Some("01002E7016C46800"));
+        assert_eq!(switch_id("x (0100abcdef012000).xci").as_deref(), Some("0100ABCDEF012000"));
+        assert_eq!(switch_id("The Legend of Zelda (Update 1.6.0)_01007EF00011E800__US__v786432_.zip").as_deref(), Some("01007EF00011E800"));
+        assert_eq!(switch_id("Hades [01002E70].xci"), None);
+        assert_eq!(switch_id("plain 01007EF00011E800 name.nsp"), None);
+        // System titles (below the application range) don't count, a later application ID does.
+        assert_eq!(switch_id("firmware [0100000000000809].nca"), None);
+        assert_eq!(switch_id("x_0100000000000809_0100646009FBE000_.nsp").as_deref(), Some("0100646009FBE000"));
+        assert!(is_application_id("0100000000010000"));
+        assert!(!is_application_id("010000000000FFFF"));
     }
 
     /// Bytes 0x100..0x110 of three ROMs on the Thor; their saves are in Azahar's
