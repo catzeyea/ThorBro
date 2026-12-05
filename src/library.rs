@@ -12,6 +12,7 @@
 //! `classify` for every dropped file. Talks to the Thor through `adb.rs`.
 
 use crate::adb::{sh, shell_quote};
+use crate::emulators::ids::{self, SwitchKind};
 use crate::settings::Settings;
 use crate::systems as known_systems;
 use serde::Serialize;
@@ -19,7 +20,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 /// For ambiguous extensions, systems that already contain games win, then this order.
 const PREFERRED: &[&str] = &[
@@ -35,6 +35,30 @@ const ARCHIVES: &[&str] = &[".zip", ".7z", ".rar"];
 
 /// Extensions of Switch game/update files.
 const SWITCH_EXTS: [&str; 4] = [".nsp", ".xci", ".nsz", ".xcz"];
+
+/// 3DS install files. They are installed in the emulator (Azahar), not loaded from the ROMs
+/// folder, and updates and DLC are `.cia` files too, so they never get a system.
+const CIA: &str = ".cia";
+
+/// Pictures, music, video and documents are never sorted by their extension alone (ES-DE's
+/// pico8 lists .png, so every screenshot would be offered as a PICO-8 game; several tape systems
+/// list .wav). A Switch title ID or a file header still decides first.
+const MEDIA_EXTS: &[&str] = &[
+    ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".heic",
+    ".mp3", ".ogg", ".flac", ".m4a", ".opus", ".wav",
+    ".mp4", ".mkv", ".webm", ".avi", ".mov",
+    ".pdf", ".html", ".htm", ".doc", ".docx",
+];
+
+/// PICO-8 carts are PNG files named `<game>.p8.png`: those are still sorted by extension.
+const PICO8_CART: &str = ".p8.png";
+
+/// Program files can fit a system (DOS, PC ports) but are never a sure guess.
+const PROGRAM_EXTS: &[&str] = &[".exe", ".bat", ".com", ".sh", ".desktop", ".lnk"];
+
+/// Reason of a Switch file without title ID: game, update or DLC can't be told from it, so the
+/// sort dialog asks (same text as the Android app's `Classifier.ASK_REASON`).
+pub const ASK_SWITCH_REASON: &str = "Switch file without title ID: game, update or DLC?";
 
 /// Number of bytes read from the start of a file for header detection.
 const HEADER_SIZE: usize = 0x200;
@@ -343,9 +367,7 @@ fn sniff_console_header(header: &[u8]) -> Option<(&'static str, &'static str)> {
     if bytes_at(header, 0x18, 4) == Some(&[0x5D, 0x1C, 0x9E, 0xA3]) || bytes_at(header, 0, 4) == Some(b"WBFS") {
         return Some(("wii", "Wii header"));
     }
-    if bytes_at(header, 0, 4) == Some(b"CISO") {
-        return Some(("psp", "CSO image (usually PSP)"));
-    }
+    // A `CISO` header does not decide the system: PS2 and PSP both use .cso, so the extension does.
     None
 }
 
@@ -422,6 +444,11 @@ pub struct Guess {
     pub sure: bool,
     /// The archive can stay packed (the system reads .zip/.7z itself, e.g. arcade).
     pub packed_ok: bool,
+    /// Set when a Switch title ID decided: `"game"`, `"update"` or `"dlc"`.
+    pub switch_kind: Option<&'static str>,
+    /// A Switch file without title ID: game, update or DLC can't be told, the user picks the
+    /// target (`switch` or `switch/update`) in the sort dialog.
+    pub ask_switch: bool,
 }
 
 /// Sorts system names: systems with games first, then by `PREFERRED`, then alphabetically.
@@ -440,13 +467,6 @@ fn rank(lib: &Library, names: impl IntoIterator<Item = String>) -> Vec<String> {
         (has_no_games, preference, name.clone())
     });
     ranked
-}
-
-/// Switch title ID (`0100` + 12 hex digits in `[...]` or `(...)`) from a file name, uppercase.
-fn switch_id(name: &str) -> Option<String> {
-    static TITLE_ID_RE: OnceLock<regex::Regex> = OnceLock::new();
-    let regex = TITLE_ID_RE.get_or_init(|| regex::Regex::new(r"[\[(](0100[0-9A-Fa-f]{12})[\])]").unwrap());
-    regex.captures(name).map(|captures| captures[1].to_uppercase())
 }
 
 /// Guesses the target system for a dropped file or folder.
@@ -530,52 +550,78 @@ fn classify_inner(path: &Path, lib: &Library) -> Guess {
         .map(|(name, _)| name.clone())
         .collect();
 
-    if let Some(guess) = guess_switch(lib, &file_name(path), &probe, &candidates) {
+    if probe.ext == CIA {
+        return Guess { reason: format!("3DS install file (.cia): install it in the emulator{}", probe.via), ..Default::default() };
+    }
+    let dropped_name = file_name(path);
+    let no_title_id = ids::switch_id(&dropped_name).is_none() && ids::switch_id(&probe.name).is_none();
+    if let Some(guess) = guess_switch(lib, &dropped_name, &probe, &candidates) {
         return guess;
     }
-    if let Some(guess) = guess_by_header(lib, &probe, &candidates) {
+    if no_title_id && SWITCH_EXTS.contains(&probe.ext.as_str()) {
+        if let Some(guess) = ask_switch(lib, &probe) {
+            return guess;
+        }
+    }
+    if let Some(guess) = guess_by_header(lib, &probe, &candidates, no_title_id) {
         return guess;
     }
     guess_by_extension(lib, &probe, candidates)
 }
 
 /// Switch detection via the title ID in the file name.
-/// Base games end in `000`, updates in `800`, everything else is DLC.
+/// Base games end in `000` (or are tagged `[BASE]`), updates in `800`, everything else is DLC.
 fn guess_switch(lib: &Library, dropped_name: &str, probe: &Probe, candidates: &[String]) -> Option<Guess> {
-    let title_id = switch_id(dropped_name).or_else(|| switch_id(&probe.name))?;
+    let tagged = if ids::switch_id(dropped_name).is_some() { dropped_name } else { probe.name.as_str() };
+    let title_id = ids::switch_id(tagged)?;
+    let (_, kind) = ids::switch_title(tagged)?;
     let is_switch_ext = SWITCH_EXTS.contains(&probe.ext.as_str());
     let switch = lib.folder_for("switch")?.to_string();
     if !(is_switch_ext || candidates.is_empty()) {
         return None;
     }
     let tail = &title_id[title_id.len() - 4..];
-    if !title_id.ends_with("000") {
-        let kind = if title_id.ends_with("800") { "Update" } else { "DLC/Update" };
-        return Some(Guess {
-            system: Some(switch.clone()),
-            sub: "update".into(),
-            reason: format!("Switch {kind} (title ID …{tail})"),
-            candidates: vec![switch],
-            sure: true,
-            // `..Default::default()` fills all remaining fields with their default values.
-            ..Default::default()
-        });
-    }
+    let (what, sub, kind_name) = match kind {
+        SwitchKind::Base => ("game", "", "game"),
+        SwitchKind::Update => ("Update", "update", "update"),
+        SwitchKind::Dlc => ("DLC", "update", "dlc"),
+    };
     Some(Guess {
         system: Some(switch.clone()),
-        reason: format!("Switch game (title ID …{tail})"),
+        sub: sub.into(),
+        reason: format!("Switch {what} (title ID …{tail})"),
         candidates: vec![switch],
         sure: true,
+        switch_kind: Some(kind_name),
+        // `..Default::default()` fills all remaining fields with their default values.
+        ..Default::default()
+    })
+}
+
+/// A Switch file without title ID: target system switch, but unsure, and the sort dialog asks
+/// game, update or DLC. `None` without a switch folder.
+fn ask_switch(lib: &Library, probe: &Probe) -> Option<Guess> {
+    let switch = lib.folder_for("switch")?.to_string();
+    Some(Guess {
+        system: Some(switch.clone()),
+        reason: format!("{ASK_SWITCH_REASON}{}", probe.via),
+        candidates: vec![switch],
+        ask_switch: true,
         ..Default::default()
     })
 }
 
 /// Detection via magic bytes. Only for real files, not for files inside an archive.
-fn guess_by_header(lib: &Library, probe: &Probe, candidates: &[String]) -> Option<Guess> {
+fn guess_by_header(lib: &Library, probe: &Probe, candidates: &[String], no_title_id: bool) -> Option<Guess> {
     if !probe.path.is_file() || !probe.archive_ext.is_empty() {
         return None;
     }
     let (system_id, why) = sniff(&probe.path)?;
+    if system_id == "switch" && no_title_id {
+        if let Some(guess) = ask_switch(lib, probe) {
+            return Some(guess);
+        }
+    }
     let system = lib.folder_for(system_id)?.to_string();
     let mut all = candidates.to_vec();
     all.push(system.clone());
@@ -596,6 +642,9 @@ fn guess_by_header(lib: &Library, probe: &Probe, candidates: &[String]) -> Optio
 fn guess_by_extension(lib: &Library, probe: &Probe, candidates: Vec<String>) -> Guess {
     let ext = &probe.ext;
     let via = &probe.via;
+    if MEDIA_EXTS.contains(&ext.as_str()) && !probe.name.to_lowercase().ends_with(PICO8_CART) {
+        return Guess { reason: format!("Picture, music, video or document: not sorted{via}"), ..Default::default() };
+    }
     if candidates.is_empty() {
         let what = if ext.is_empty() { "this file".to_string() } else { ext.clone() };
         return Guess { reason: format!("No system knows {what}{via}"), ..Default::default() };
@@ -608,6 +657,14 @@ fn guess_by_extension(lib: &Library, probe: &Probe, candidates: Vec<String>) -> 
     } else {
         String::new()
     };
+    if ranked.len() == 1 && PROGRAM_EXTS.contains(&ext.as_str()) {
+        return Guess {
+            system: Some(top),
+            reason: format!("Unsure: {ext} is a program file{via}{warning}"),
+            candidates: ranked,
+            ..Default::default()
+        };
+    }
     if ranked.len() == 1 {
         return Guess {
             system: Some(top),
@@ -789,5 +846,198 @@ mod tests {
         let lib = make_library("/lib".into(), "test".into(), systems, true);
         assert_eq!(lib.folder_for("wii"), Some("Wii"));
         assert_eq!(lib.folder_for("switch"), None);
+    }
+
+    // --- Ported from ThorBroAndroid's ClassifierTest.kt and SortLogicTest.kt --------------------
+
+    /// Library from folders, `(folder, games)` counts and optional systeminfo extensions.
+    fn library_with(folders: &[(&str, u32, Option<&str>)]) -> Library {
+        let mut output = String::from("@@DIRS\n");
+        for (folder, _, _) in folders {
+            output += &format!("{folder}/\n");
+        }
+        output += "@@INFO\n";
+        for (folder, _, exts) in folders {
+            if let Some(exts) = exts {
+                output += &format!("{folder}/systeminfo.txt:Full system name:\n{folder}/systeminfo.txt-{folder}\n");
+                output += &format!("{folder}/systeminfo.txt:Supported file extensions:\n{folder}/systeminfo.txt-{exts}\n");
+            }
+        }
+        output += "@@COUNTS\n";
+        for (folder, count, _) in folders {
+            if *count > 0 {
+                output += &format!("   {count} {folder}\n");
+            }
+        }
+        let systems = systems_from_output("/sdcard/ROMs", &output, &Settings::default()).unwrap();
+        make_library("/sdcard/ROMs".into(), "Internal storage".into(), systems, false)
+    }
+
+    /// The Android test library: a switch folder with systeminfo, `Game Boy Advance` and `snes` by name.
+    fn android_test_library() -> Library {
+        library_with(&[("switch", 1, Some(".nsp .xci .nsz .xcz .nca .nro")), ("Game Boy Advance", 0, None), ("snes", 0, None)])
+    }
+
+    fn touch(dir: &Path, name: &str) -> PathBuf {
+        sample_file(dir, name, 16, &[])
+    }
+
+    /// A zip with `(name, size)` entries (stored, so the sizes are what the archive lists).
+    fn zip_file(dir: &Path, name: &str, entries: &[(&str, usize)]) -> PathBuf {
+        let path = dir.join(name);
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        for (entry, size) in entries {
+            zip.start_file(*entry, options).unwrap();
+            zip.write_all(&vec![0u8; *size]).unwrap();
+        }
+        zip.finish().unwrap();
+        path
+    }
+
+    #[test]
+    fn switch_game_update_and_dlc_by_title_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = android_test_library();
+        let game = classify(&touch(dir.path(), "Dead Cells [0100646009FBE000][v0].xci"), &lib);
+        assert_eq!((game.system.as_deref(), game.sub.as_str(), game.switch_kind, game.sure), (Some("switch"), "", Some("game"), true));
+        let update = classify(&touch(dir.path(), "Dead Cells [0100646009FBE800][v3014656].nsp"), &lib);
+        assert_eq!((update.sub.as_str(), update.switch_kind), ("update", Some("update")));
+        let dlc = classify(&touch(dir.path(), "Dead Cells [0100646009FBF001][v65536].nsp"), &lib);
+        assert_eq!((dlc.sub.as_str(), dlc.switch_kind), ("update", Some("dlc")));
+        let underscores = classify(&touch(dir.path(), "Zelda (Update 1.6.0)_01007EF00011E800__US__v786432_.nsp"), &lib);
+        assert_eq!((underscores.sub.as_str(), underscores.switch_kind), ("update", Some("update")));
+    }
+
+    #[test]
+    fn a_file_tagged_base_is_a_base_game_even_with_an_update_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = "The Legend of Zelda Breath of the Wild [01007EF00011E800][BASE][v1.5.0].xci";
+        let guess = classify(&touch(dir.path(), name), &android_test_library());
+        assert_eq!((guess.sub.as_str(), guess.switch_kind), ("", Some("game")));
+    }
+
+    #[test]
+    fn switch_file_without_title_id_is_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = android_test_library();
+        // By extension …
+        let guess = classify(&touch(dir.path(), "Some Game.nsp"), &lib);
+        assert_eq!((guess.system.as_deref(), guess.ask_switch, guess.sure), (Some("switch"), true, false));
+        assert_eq!(guess.reason, ASK_SWITCH_REASON);
+        // … and by header (PFS0) with another extension.
+        let header = classify(&sample_file(dir.path(), "Some Game.bin", 0x200, &[(0, b"PFS0")]), &lib);
+        assert!(header.ask_switch && !header.sure, "{}", header.reason);
+        // With a title ID nothing is asked.
+        assert!(!classify(&touch(dir.path(), "Game [0100646009FBE000].nsp"), &lib).ask_switch);
+    }
+
+    #[test]
+    fn header_checks_for_other_systems() {
+        let mut wbfs = vec![0u8; 0x200];
+        wbfs[..4].copy_from_slice(b"WBFS");
+        assert_eq!(sniff_console_header(&wbfs), Some(("wii", "Wii header")));
+        let mut rvz_wii = vec![0u8; 0x200];
+        rvz_wii[..4].copy_from_slice(b"RVZ\x01");
+        rvz_wii[0x4B] = 2;
+        assert_eq!(sniff_console_header(&rvz_wii).map(|(id, _)| id), Some("wii"));
+        let mut psp = vec![b' '; ISO_PVD_SIZE];
+        psp[1..6].copy_from_slice(b"CD001");
+        psp[8..16].copy_from_slice(b"PSP GAME");
+        assert_eq!(sniff_iso(&psp, 100).map(|(id, _)| id), Some("psp"));
+        assert_eq!(sniff_iso(&playstation_pvd(), 600 * MIB).map(|(id, _)| id), Some("psx"));
+        assert_eq!(sniff_iso(&playstation_pvd(), 900 * MIB).map(|(id, _)| id), Some("ps2"));
+    }
+
+    #[test]
+    fn extension_with_one_system_is_sure_unknown_extension_has_no_guess() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = android_test_library();
+        let gba = classify(&touch(dir.path(), "Mario.gba"), &lib);
+        assert_eq!((gba.system.as_deref(), gba.sure), (Some("Game Boy Advance"), true));
+        let none = classify(&touch(dir.path(), "notes.txt"), &lib);
+        assert_eq!((none.system, none.reason.as_str()), (None, "No system knows .txt"));
+    }
+
+    #[test]
+    fn extension_shared_by_several_systems_is_unsure_systems_with_games_first() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = library_with(&[("nes", 1, None), ("snes", 0, None)]);
+        let guess = classify(&touch(dir.path(), "Game.zip"), &lib);
+        assert_eq!((guess.system.as_deref(), guess.sure), (Some("nes"), false));
+        assert_eq!(guess.candidates, vec!["nes".to_string(), "snes".to_string()]);
+    }
+
+    #[test]
+    fn a_zip_is_judged_by_its_largest_file_and_only_stays_packed_if_the_system_reads_zip() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = android_test_library();
+        let zipped = zip_file(dir.path(), "pack.zip", &[("readme.txt", 10), ("Game [0100AAAA00001000].nsp", 500)]);
+        let guess = classify(&zipped, &lib);
+        assert_eq!(guess.system.as_deref(), Some("switch"));
+        assert!(!guess.packed_ok); // the switch folder doesn't list .zip
+        let gba = classify(&zip_file(dir.path(), "gba.zip", &[("Mario.gba", 100)]), &lib);
+        assert_eq!(gba.system.as_deref(), Some("Game Boy Advance"));
+        assert!(gba.packed_ok); // the built-in gba entry lists .zip
+    }
+
+    #[test]
+    fn cia_is_never_sorted_as_a_game() {
+        let dir = tempfile::tempdir().unwrap();
+        let cia = touch(dir.path(), "Game.cia");
+        let zipped = zip_file(dir.path(), "Game Update.zip", &[("Game Update.cia", 100)]);
+        // n3ds folder without systeminfo.txt (the built-in list used to say .cia) …
+        let by_name = library_with(&[("n3ds", 1, None)]);
+        assert_eq!(classify(&cia, &by_name).system, None);
+        assert_eq!(classify(&zipped, &by_name).system, None);
+        // … and even if an ES-DE folder lists .cia.
+        let listed = library_with(&[("n3ds", 1, Some(".3ds .cci .cia .zip"))]);
+        let guess = classify(&cia, &listed);
+        assert_eq!(guess.system, None);
+        assert!(guess.reason.starts_with("3DS install file (.cia)"), "{}", guess.reason);
+    }
+
+    #[test]
+    fn mds_and_mdf_belong_to_ps1_in_folders_without_systeminfo() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = library_with(&[("psx", 1, None)]);
+        for name in ["Game.mds", "Game.mdf"] {
+            let guess = classify(&touch(dir.path(), name), &lib);
+            assert_eq!((guess.system.as_deref(), guess.sure), (Some("psx"), true), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_cso_is_decided_by_its_extension_unsure_between_ps2_and_psp() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ciso = vec![0u8; 0x200];
+        ciso[..4].copy_from_slice(b"CISO");
+        assert_eq!(sniff_console_header(&ciso), None);
+        let lib = library_with(&[("ps2", 1, None), ("psp", 1, None)]);
+        let guess = classify(&sample_file(dir.path(), "Game.cso", 0x200, &[(0, b"CISO")]), &lib);
+        assert!(!guess.sure);
+        let mut candidates = guess.candidates.clone();
+        candidates.sort();
+        assert_eq!(candidates, vec!["ps2".to_string(), "psp".to_string()]);
+    }
+
+    #[test]
+    fn pictures_music_and_documents_are_not_sorted_by_extension() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = library_with(&[("pico8", 0, Some(".p8 .png")), ("zxspectrum", 0, Some(".tzx .wav"))]);
+        for name in ["Screenshot.png", "song.wav", "manual.pdf"] {
+            let guess = classify(&touch(dir.path(), name), &lib);
+            assert_eq!(guess.system, None, "{name}: {}", guess.reason);
+            assert!(guess.reason.starts_with("Picture, music, video or document"), "{name}");
+        }
+        // A PICO-8 cart is still a game.
+        assert_eq!(classify(&touch(dir.path(), "Celeste.p8.png"), &lib).system.as_deref(), Some("pico8"));
+    }
+
+    #[test]
+    fn program_files_are_never_a_sure_guess() {
+        let dir = tempfile::tempdir().unwrap();
+        let guess = classify(&touch(dir.path(), "SETUP.EXE"), &library_with(&[("dos", 0, None)]));
+        assert_eq!((guess.system.as_deref(), guess.sure), (Some("dos"), false));
     }
 }
