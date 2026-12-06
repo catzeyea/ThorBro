@@ -294,6 +294,60 @@ fn rename_swap(remote: &str, stage: &str, staged_folder: &str) -> Result<(), Str
     Ok(())
 }
 
+/// Temporary file on the Thor for pushing a single save file.
+const REMOTE_PUSH_FILE: &str = "/data/local/tmp/thor-save-push.file";
+
+/// Fetches the Thor *file* `remote` to the PC file `dest` (overwritten). For single-file saves
+/// (melonDS `.sav`, PS2 memory cards).
+pub fn pull_file(remote: &str, dest: &Path) -> Result<(), String> {
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    if adb::private_pkg(remote).is_some() {
+        let mut child = adb::exec_out(&tcmd(remote, &format!("cat {}", shell_quote(remote)))).map_err(|e| e.to_string())?;
+        let mut stdout = child.stdout.take().ok_or("no stdout")?;
+        let mut file = fs::File::create(dest).map_err(|e| e.to_string())?;
+        let copied = std::io::copy(&mut stdout, &mut file);
+        let status = child.wait().map_err(|e| e.to_string())?;
+        copied.map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(format!("Fetching {remote} from the Thor failed"));
+        }
+        return Ok(());
+    }
+    let output = adb::run(&["pull", "-a", remote, &dest.to_string_lossy()]);
+    if !output.ok || !dest.is_file() {
+        return Err(format!("adb pull failed:\n{}", output.err_text()));
+    }
+    Ok(())
+}
+
+/// The script that puts the pushed file in place: copy next to the target, then one rename over
+/// it, so a failed copy never leaves half a save behind.
+fn push_file_script(remote: &str) -> String {
+    let r = shell_quote(remote);
+    let n = shell_quote(&format!("{remote}{STAGING_SUFFIX}"));
+    let t = shell_quote(REMOTE_PUSH_FILE);
+    format!("rm -f {n}; cp {t} {n} && touch -r {t} {n} && mv -f {n} {r} && echo {SUCCESS_MARKER} || rm -f {n}")
+}
+
+/// Replaces the Thor file `remote` with the PC file `local` (see `push_file_script`).
+pub fn push_file(local: &Path, remote: &str) -> Result<(), String> {
+    let output = adb::run(&["push", &local.to_string_lossy(), REMOTE_PUSH_FILE]);
+    if !output.ok {
+        sh(&format!("rm -f {}", shell_quote(REMOTE_PUSH_FILE)));
+        return Err(format!("adb push failed:\n{}", output.err_text()));
+    }
+    // The app user (run-as) must be able to read the file the shell user pushed.
+    sh(&format!("chmod 644 {}", shell_quote(REMOTE_PUSH_FILE)));
+    let output = sh(&tcmd(remote, &push_file_script(remote)));
+    sh(&format!("rm -f {}", shell_quote(REMOTE_PUSH_FILE)));
+    if !output.stdout.contains(SUCCESS_MARKER) {
+        return Err(format!("Couldn't write {remote} on the Thor:\n{}\nThe old save is unchanged.", output.err_text()));
+    }
+    Ok(())
+}
+
 /// Is the app `pkg` running on the Thor right now?
 pub fn is_running(pkg: &str) -> bool {
     !sh(&format!("pidof {}", shell_quote(pkg))).stdout.trim().is_empty()
@@ -310,7 +364,14 @@ pub fn ensure_thor_parent(thor_path: &str) {
 }
 
 /// Backs up the save folder `path` on `side` to `backup` (PC: copy, Thor: download).
+/// A single save file goes into the folder `backup` under its own name.
 pub fn backup_side(side: &str, path: &str, backup: &Path) -> Result<(), String> {
+    if is_file_on(side, path) {
+        let name = path.rsplit(['/', '\\']).next().filter(|name| !name.is_empty()).unwrap_or("save");
+        fs::create_dir_all(backup).map_err(|e| e.to_string())?;
+        let dest = backup.join(name);
+        return if side == "pc" { fs::copy(path, &dest).map(|_| ()).map_err(|e| e.to_string()) } else { pull_file(path, &dest) };
+    }
     if side == "pc" {
         util::copy_tree(Path::new(path), backup, false)
     } else {
@@ -318,9 +379,26 @@ pub fn backup_side(side: &str, path: &str, backup: &Path) -> Result<(), String> 
     }
 }
 
+/// Is `path` a file (not a folder) on `side`? `false` if it doesn't exist.
+pub fn is_file_on(side: &str, path: &str) -> bool {
+    if side == "pc" {
+        Path::new(path).is_file()
+    } else {
+        sh(&tcmd(path, &format!("[ -f {} ] && echo {SUCCESS_MARKER}", shell_quote(path)))).stdout.contains(SUCCESS_MARKER)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_push_copies_beside_then_renames() {
+        let script = push_file_script("/storage/X/ROMs/nds/Mario Kart DS.sav");
+        assert!(script.contains("cp /data/local/tmp/thor-save-push.file '/storage/X/ROMs/nds/Mario Kart DS.sav.thor-save-neu'"), "{script}");
+        assert!(script.contains("mv -f '/storage/X/ROMs/nds/Mario Kart DS.sav.thor-save-neu' '/storage/X/ROMs/nds/Mario Kart DS.sav'"), "{script}");
+        assert!(!script.contains("rm -f '/storage/X/ROMs/nds/Mario Kart DS.sav'"), "the old save is only replaced by the rename");
+    }
 
     #[test]
     fn pruning_keeps_a_save_and_its_extdata_together() {

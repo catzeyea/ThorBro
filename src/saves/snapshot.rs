@@ -24,6 +24,13 @@ const THOR_SNAPSHOT_SEPARATOR: &str = "===\n";
 /// Printed by the Thor snapshot script if the folder doesn't exist.
 const THOR_MISSING_MARKER: &str = "NOPE";
 
+/// Key of the only entry in the snapshot of a single save *file* (melonDS `.sav`, a PS2 memory
+/// card). The same on PC and Thor, so both compare even if the files are named differently.
+pub const FILE_KEY: &str = "(save file)";
+
+/// Printed first by the Thor snapshot script when the path is a file.
+const THOR_FILE_MARKER: &str = "FILE\n";
+
 /// One file in a snapshot: `(md5 hex, modification time in Unix seconds, size in bytes)`.
 pub type FileFingerprint = (String, f64, u64);
 
@@ -35,6 +42,11 @@ pub type Snap = BTreeMap<String, FileFingerprint>;
 pub fn pc_snapshot(path: Option<&str>) -> Option<Snap> {
     // `path?` on an `Option`: if it is `None`, return `None` from this function right away.
     let root = Path::new(path?);
+    if root.is_file() {
+        let hash = util::md5_file(root).ok()?;
+        let size = root.metadata().map(|meta| meta.len()).unwrap_or(0);
+        return Some(Snap::from([(FILE_KEY.to_string(), (hash, util::mtime_of(root), size))]));
+    }
     if !root.is_dir() {
         return None;
     }
@@ -59,18 +71,32 @@ pub fn pc_snapshot(path: Option<&str>) -> Option<Snap> {
 /// not `None`.
 pub fn thor_snapshot(path: Option<&str>) -> Option<Snap> {
     let path = path?;
+    let quoted = shell_quote(path);
     let script = format!(
-        "cd {} 2>/dev/null || {{ echo NOPE; exit 0; }}; find . -type f -exec md5sum {{}} + 2>/dev/null; \
-         echo ===; find . -type f -exec stat -c '%Y %s %n' {{}} + 2>/dev/null",
-        shell_quote(path)
+        "if [ -f {quoted} ]; then echo FILE; md5sum {quoted}; echo ===; stat -c '%Y %s %n' {quoted}; exit 0; fi; \
+         cd {quoted} 2>/dev/null || {{ echo NOPE; exit 0; }}; find . -type f -exec md5sum {{}} + 2>/dev/null; \
+         echo ===; find . -type f -exec stat -c '%Y %s %n' {{}} + 2>/dev/null"
     );
     let output = sh(&tcmd(path, &script)).stdout;
     if output.trim() == THOR_MISSING_MARKER {
         return None;
     }
-    let (md5_lines, stat_lines) = output.split_once(THOR_SNAPSHOT_SEPARATOR).unwrap_or((&output, ""));
+    Some(parse_thor_output(&output))
+}
+
+/// Parses the output of the Thor snapshot script (folder or, after `FILE`, a single file).
+fn parse_thor_output(output: &str) -> Snap {
+    let (is_file, output) = match output.strip_prefix(THOR_FILE_MARKER) {
+        Some(rest) => (true, rest),
+        None => (false, output),
+    };
+    let (md5_lines, stat_lines) = output.split_once(THOR_SNAPSHOT_SEPARATOR).unwrap_or((output, ""));
     let metadata = parse_thor_stat_lines(stat_lines);
-    Some(parse_thor_md5_lines(md5_lines, &metadata))
+    let snap = parse_thor_md5_lines(md5_lines, &metadata);
+    if is_file {
+        return snap.into_values().next().map(|fingerprint| Snap::from([(FILE_KEY.to_string(), fingerprint)])).unwrap_or_default();
+    }
+    snap
 }
 
 /// `find` prints paths as `./a/b`; we store them as `a/b`.
@@ -177,5 +203,32 @@ pub fn info(snap: &Option<Snap>) -> SnapInfo {
         newest_text: when(newest(snap)),
         summary: summary(snap),
         names: preview_names,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn thor_file_output_uses_the_fixed_key() {
+        let out = "FILE\n0123456789abcdef0123456789abcdef  /storage/X/ROMs/nds/Mario Kart DS.sav\n===\n1700000000 524288 /storage/X/ROMs/nds/Mario Kart DS.sav\n";
+        let snap = parse_thor_output(out);
+        assert_eq!(snap.len(), 1);
+        assert_eq!(snap[FILE_KEY], ("0123456789abcdef0123456789abcdef".to_string(), 1_700_000_000.0, 524_288));
+        let folder = "0123456789abcdef0123456789abcdef  ./a/b.bin\n===\n5 7 ./a/b.bin\n";
+        assert_eq!(parse_thor_output(folder).keys().collect::<Vec<_>>(), ["a/b.bin"]);
+    }
+
+    #[test]
+    fn pc_file_and_folder_snapshots() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Mcd001.ps2");
+        std::fs::write(&file, b"card").unwrap();
+        let snap = pc_snapshot(Some(&file.to_string_lossy())).unwrap();
+        assert_eq!(snap.keys().collect::<Vec<_>>(), [FILE_KEY]);
+        assert_eq!(snap[FILE_KEY].2, 4);
+        assert_eq!(pc_snapshot(Some(&dir.path().to_string_lossy())).unwrap().keys().collect::<Vec<_>>(), ["Mcd001.ps2"]);
+        assert!(pc_snapshot(Some(&dir.path().join("missing.ps2").to_string_lossy())).is_none());
     }
 }

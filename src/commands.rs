@@ -751,6 +751,8 @@ pub struct ProfileSummary {
     write: bool,
     write_note: Option<String>,
     source: &'static str,
+    /// Saves are single files with this extension (`.sav`), `None` = save folders.
+    file_ext: Option<String>,
 }
 
 /// Answer of `emulator_profiles`.
@@ -778,6 +780,7 @@ pub fn emulator_profiles() -> ProfilesAnswer {
                 write: loaded.profile.saves.write,
                 write_note: loaded.profile.write_block(),
                 source: loaded.source,
+                file_ext: loaded.profile.saves.file_ext.clone(),
             })
             .collect(),
         errors: profiles.errors,
@@ -867,7 +870,7 @@ pub fn add_save(title: String, emulator: String, title_id: String, thor: String)
     if !catalog::title_id_fits(profile, &title_id) {
         return Err(format!("{title_id} isn't a {} title ID", profile.console));
     }
-    let title_id = title_id.to_uppercase();
+    let title_id = profile.saves.title_id.normalize(&title_id).ok_or_else(|| format!("{title_id} isn't a {} title ID", profile.console))?;
     let thor = emulators::normalize_thor_path(&thor);
     if !emulators::is_allowed_thor_path(&thor) {
         return Err(format!("ThorBro doesn't use {thor} as a save folder"));

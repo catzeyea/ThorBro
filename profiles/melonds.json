@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "melonds",
+  "name": "melonDS",
+  "package": "me.magnum.melonds",
+  "console": "nds",
+  "saves": {
+    "base": { "search": { "marker": "ROMs/nds", "depth": 3 } },
+    "folder": "{base}/ROMs/nds",
+    "title_id": "file",
+    "file_ext": ".sav",
+    "write": true
+  },
+  "art": ["iisu"]
+}
