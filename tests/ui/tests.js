@@ -406,11 +406,53 @@
     refreshListing("/sdcard");
     await until(() => FM.status === "ready" && S.cwd === "/sdcard" && !names().includes("ROMs"));
 
+    // ---- Wi-Fi (wifi.js): switch while on USB, pair with code, forget
+    $("#btn-wifi").click();
+    await until(() => S.modalOpen && !!$("#wifi-switch"));
+    check("Wi-Fi: dialog says USB only and offers Switch (Thor on USB)", $(".wifi-now").textContent.includes("only uses USB") && !$("#wifi-switch").disabled && $("#wifi-forget").classList.contains("hidden"));
+    $("#wifi-pair-addr").value = "192.168.1.5:37123"; $("#wifi-code").value = "12"; $("#wifi-connect-addr").value = "192.168.1.5:41234";
+    $("#wifi-pair").click();
+    await until(() => $(".wifi-status").textContent.includes("6 digits"));
+    check("Wi-Fi: a wrong code is shown in the dialog, which stays open", S.modalOpen && $(".wifi-status").textContent.includes("6 digits"));
+    $("#wifi-code").value = "123456";
+    $("#wifi-pair").click();
+    await until(() => !S.modalOpen);
+    check("Wi-Fi: pairing sends both addresses and the code", H.wifiPaired.pairAddress === "192.168.1.5:37123" && H.wifiPaired.connectAddress === "192.168.1.5:41234" && H.wifiAddress === "192.168.1.5:41234");
+    $("#btn-wifi").click();
+    await until(() => S.modalOpen && !!$("#wifi-forget"));
+    check("Wi-Fi: the remembered address is shown with Forget", $(".wifi-now").textContent.includes("192.168.1.5:41234") && !$("#wifi-forget").classList.contains("hidden"));
+    $("#wifi-forget").click();
+    await until(() => !S.modalOpen);
+    check("Wi-Fi: Forget clears the address", !H.wifiAddress);
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
+
+    // ---- update hint (update.js): only a line with links, nothing is installed
+    H.updates = {
+      pc: { current: "0.3.3", latest: "0.3.4", url: "https://github.com/catzeyea/ThorBro/releases/tag/v0.3.4", asset: "ThorBro_0.3.4_amd64.AppImage" },
+      thor_app: { current: "0.2.0", latest: "0.2.1", url: "https://github.com/catzeyea/ThorBroAndroid/releases/tag/v0.2.1", asset: "thorbro-android-0.2.1.apk" },
+    };
+    Object.assign(UPDATES, { checkedPc: false, checkedThor: false });
+    await checkUpdates();
+    const hintRows = [...document.querySelectorAll("#update-hint .update-row")];
+    check("update hint: ThorBro and the Thor app, each with what you have and a release link",
+      !$("#update-hint").classList.contains("hidden") && hintRows.length === 2 &&
+      hintRows[0].textContent.includes("ThorBro 0.3.4 is out") && hintRows[0].textContent.includes("you have 0.3.3") && hintRows[0].textContent.includes("after closing ThorBro") &&
+      hintRows[1].textContent.includes("The Thor app 0.2.1 is out"), $("#update-hint").textContent);
+    hintRows[0].querySelector("button").click();
+    await until(() => !!H.openedRelease);
+    check("update hint: the button opens the release page", H.openedRelease === H.updates.pc.url);
+    const updateCalls = callsOf("check_updates").length;
+    await checkUpdates();
+    check("update hint: checked only once per launch", callsOf("check_updates").length === updateCalls);
+    H.updates = null;
+    Object.assign(UPDATES, { pc: null, thorApp: null });
+    renderUpdateHint();
+
     // ---- Thor log (thorlog.js): live logcat lines, level and app filters, save to PC, the app's own logs
     H.log.lines = ["12-06 01:00:00.000  100  100 I Tag: hello", "12-06 01:00:01.000  100  100 E Tag: broken thing"];
-    check("sidebar has a Thor log button", !$("#side-log").classList.contains("hidden"));
-    $("#side-log").click();
-    await until(() => S.modalOpen && document.querySelectorAll(".log-view span").length === 2);
+    check("the log has its own tab, no sidebar button", !!document.querySelector('.tab[data-tab="log"]') && !$("#side-log"));
+    document.querySelector('.tab[data-tab="log"]').click();
+    await until(() => S.tab === "log" && document.querySelectorAll(".log-view span").length === 2);
     check("the log shows logcat's lines, errors marked", document.querySelectorAll(".log-view span").length === 2 && !!document.querySelector(".log-view .log-E"),
       $(".log-view")?.textContent);
     check("logcat starts at Info and up for all apps", H.log.started[0]?.level === "I" && !H.log.started[0]?.package, JSON.stringify(H.log.started));
@@ -438,9 +480,12 @@
     $("#log-view").dispatchEvent(new Event("change"));
     await until(() => $(".log-view").textContent.includes("moves-2026"));
     check("the ThorBro app's own logs can be read", $(".log-view").textContent.includes("moves-2026") && $("#log-level").classList.contains("hidden"));
-    $("#log-close").click();
-    await until(() => !S.modalOpen);
-    check("closing stops logcat", !H.log.running);
+    $("#log-view").value = "system";
+    $("#log-view").dispatchEvent(new Event("change"));
+    await until(() => H.log.running);
+    showTab("files");
+    await until(() => !H.log.running);
+    check("leaving the Log tab stops logcat", !H.log.running && S.tab === "files");
     document.querySelectorAll(".toast").forEach((t) => t.remove());
 
     // ---- grid view (files.js: setView): tiles side by side, thumbnails for pictures, arrows move by tile and line
@@ -1590,6 +1635,15 @@
         JSON.stringify(callsOf("set_save_folder")[0].args) === JSON.stringify({ name: "The Legend of Zelda Breath of the Wild (Peanuts)", side: "pc", path: H.pcCands[0].path }) &&
         callsOf("plan_sync")[0].args.target === "pc", JSON.stringify(callsOf("set_save_folder")));
       await until(() => $("#modal").classList.contains("hidden"));
+
+      // PS2 memory cards: the confirmation lists per game what the copy changes, losses first.
+      const cs = (folder, title) => ({ folder, title, serial: null, modified: 1 });
+      const cardText = cardDiffText({ dst_name: "Thor", card: { diff: {
+        newer_on_card: [{ card: cs("BA", "Devil May Cry 3"), backup: cs("BA", null) }], only_on_card: [cs("BB", "Okami")],
+        newer_in_backup: [], only_in_backup: [cs("BC", "Ico")], unchanged: [cs("BD", null), cs("BE", null)] } } });
+      check("saves: PS2 card diff names lost games first, then added ones, and warns about closing NetherSX2",
+        cardText.indexOf("Devil May Cry 3") < cardText.indexOf("Okami") && cardText.indexOf("Okami") < cardText.indexOf("Ico") &&
+        cardText.includes("will be lost") && cardText.includes("2 unchanged") && cardText.includes("Close NetherSX2"), cardText);
 
       // "+ Add a game save": step 1 (search, emulators with a save first, others greyed), step 2 (one folder), add.
       const box = () => $("#modal-box");

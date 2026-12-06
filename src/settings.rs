@@ -28,6 +28,10 @@ pub struct Settings {
     pub stream: BTreeMap<u32, StreamOptions>,
     /// Pinned Thor folders in the order they were pinned (oldest first), at most `MAX_PINS`.
     pub pins: Vec<Pin>,
+    /// Address of the Thor for wireless debugging (`192.168.1.5:5555`), reconnected
+    /// automatically when no Thor is attached (`adb::device_status`). `None` = USB only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wifi_address: Option<String>,
 }
 
 /// Most folders that can be pinned. More would no longer fit the sidebar card and the Start row.

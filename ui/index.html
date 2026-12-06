@@ -24,6 +24,7 @@
       <button class="tab" data-tab="files" role="tab">Files</button>
       <button class="tab" data-tab="saves" role="tab">Saves</button>
       <button class="tab" data-tab="stream" role="tab">Stream</button>
+      <button class="tab" data-tab="log" role="tab">Log</button>
     </nav>
     <div class="status asleep" id="status">
       <button type="button" class="device" id="device" title="Reconnect">
@@ -45,10 +46,14 @@
         <div class="mood-text" aria-live="polite">
           <span class="mood-head" id="mood-head">Zzz…</span>
           <span class="mood-line" id="mood-line">Waiting for my Thor. Plug it in with USB.</span>
+          <!-- The Thor over Wi-Fi (js/wifi.js). -->
+          <button type="button" class="flat wifi-btn" id="btn-wifi" title="Use the Thor without a cable">Use over Wi-Fi …</button>
         </div>
       </div>
       <div class="gauges hidden" id="gauges"></div>
     </section>
+    <!-- New releases of ThorBro and the Thor app, only a hint with a link (js/update.js). -->
+    <section class="update-hint hidden" id="update-hint" aria-label="Updates" aria-live="polite"></section>
     <!-- Info only, not a button: drops are handled on every page by js/transfer.js (incoming). -->
     <section class="drop-info" aria-label="Drop files anywhere">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
@@ -87,8 +92,6 @@
           <button type="button" class="side-item" id="side-trash" title="Restore or delete for good what was moved to the Trash"><span class="side-name">Trash</span></button>
           <!-- Folder scan: sorts the games in Download (or the folder chosen in the scan) (js/scan.js). -->
           <button type="button" class="side-item" id="side-scan"><span class="side-name">Scan Download</span></button>
-          <!-- The Thor's system log (adb logcat) and the Thor app's logs (js/thorlog.js). -->
-          <button type="button" class="side-item" id="side-log" title="The Thor's system log, for bug reports"><span class="side-name">Thor log</span></button>
         </div>
         <!-- Pinned Thor folders (js/pins.js). -->
         <div class="side-card side-pins">
@@ -226,6 +229,29 @@
       <h2>No saves yet</h2>
       <p class="dim">Add a game save: search the game, pick the emulator that has your save, done.</p>
     </div>
+  </section>
+
+  <!-- ============================ Log ============================ -->
+  <!-- The Thor's system log (adb logcat) and the Thor app's own logs (js/thorlog.js). -->
+  <section class="page" id="page-log">
+    <div class="saves-head">
+      <div>
+        <h1>Thor log</h1>
+        <p class="dim">The Thor's system log (adb logcat), for bug reports. Start an app first to follow only its lines.</p>
+      </div>
+      <button id="log-save">Save log to PC …</button>
+    </div>
+    <div class="log-bar">
+      <select id="log-view" aria-label="Which log"><option value="system">System log</option><option value="app">ThorBro app logs</option></select>
+      <select id="log-app" aria-label="App"><option value="">All apps</option></select>
+      <select id="log-level" aria-label="Lowest level"></select>
+      <input type="search" id="log-filter" placeholder="Filter lines" aria-label="Filter lines">
+      <button id="log-start" class="primary">Start</button>
+      <button id="log-pause">Pause</button>
+      <select id="log-file" class="hidden" aria-label="Log file"></select>
+    </div>
+    <pre class="log-view" tabindex="0"></pre>
+    <p class="dim log-status"></p>
   </section>
 
   <!-- ============================ Stream ============================ -->
@@ -387,6 +413,8 @@
   <script src="js/pins.js"></script>
   <script src="js/status.js"></script>
   <script src="js/start.js"></script>
+  <script src="js/update.js"></script>
+  <script src="js/wifi.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

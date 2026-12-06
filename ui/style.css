@@ -279,6 +279,11 @@ select:focus, input:focus { outline: var(--line) solid var(--orange); outline-of
   font-weight: 500; font-size: var(--fs-button); color: var(--mute);
   overflow: hidden; white-space: nowrap;
 }
+.wifi-btn { align-self: flex-start; margin-top: 6px; padding: 6px 12px; font-size: var(--fs-small); }
+.wifi section { margin: 12px 0; }
+.wifi h3 { margin: 0 0 4px; font-size: 16px; }
+.wifi-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.wifi-form input { flex: 1; min-width: 160px; }
 .device:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
 /* Not connected: hollow grey dot. Connected: solid outline, green dot, normal text. */
 .device .dot { width: 10px; height: 10px; border-radius: 50%; border: var(--line) solid var(--mute); background: transparent; flex: none; }
@@ -345,6 +350,8 @@ select:focus, input:focus { outline: var(--line) solid var(--orange); outline-of
 .g-tick-s { stroke: var(--ink-divider); }
 
 /* "Drop files anywhere in ThorBro": information only, no click action. */
+.update-hint { display: flex; flex-direction: column; gap: 4px; padding: 10px 18px; border: var(--line) solid var(--ink-faint); border-radius: var(--r-1); }
+.update-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .drop-info {
   display: flex; align-items: center; gap: 16px; padding: 14px 24px;
   border: var(--line) dashed var(--sage-line); border-radius: var(--r-1); color: var(--sage);
@@ -784,8 +791,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 /* Thor log (js/thorlog.js) */
 .log-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 0 10px; }
 .log-bar input[type="search"] { flex: 1; min-width: 140px; }
+#page-log .log-bar { padding: 0; }
 .log-view {
-  height: 55vh; margin: 0; overflow: auto; padding: 10px 12px; white-space: pre; font-size: 12px; line-height: 1.45;
+  flex: 1; min-height: 240px; margin: 0; overflow: auto; padding: 10px 12px; white-space: pre; font-size: 12px; line-height: 1.45;
   border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-3); background: var(--ink-tint-soft);
 }
 .log-view .log-W { color: var(--orange); }
@@ -1120,3 +1128,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .drop-card-title { font-weight: 700; font-size: 22px; }
 .drop-card-info { font-size: 15px; color: var(--body); overflow-wrap: anywhere; }
 .drop-card-info b { color: var(--orange); font-weight: 600; }
+
+/* PS2 memory card sync: what changes per game */
+ul.card-diff { margin: 2px 0 4px; padding-left: 20px; max-height: 120px; overflow: auto; }
+b.warn { color: var(--warn, #e0a030); }

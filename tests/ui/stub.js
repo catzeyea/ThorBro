@@ -91,6 +91,13 @@
   };
   const handlers = {
     device: () => ({ ...H.device }),
+    wifi_address: () => H.wifiAddress || null,
+    wifi_switch: () => { H.wifiAddress = "192.168.1.5:5555"; return H.wifiAddress; },
+    wifi_pair: (args) => { H.wifiPaired = args; if (!/^\d{6}$/.test(args.code)) throw "The pairing code has 6 digits."; H.wifiAddress = args.connectAddress; return H.wifiAddress; },
+    wifi_connect: ({ address }) => { H.wifiAddress = address; return address; },
+    wifi_forget: () => { H.wifiAddress = null; return null; },
+    check_updates: ({ connected }) => ({ pc: (H.updates || {}).pc || null, thor_app: connected ? (H.updates || {}).thor_app || null : null }),
+    open_release: ({ url }) => { H.openedRelease = url; return null; },
     thor_status: () => {
       const st = JSON.parse(JSON.stringify(H.thorStatus));
       if (H.thorStatus.cpu) { H.thorStatus.cpu.busy += H.cpuStep.busy; H.thorStatus.cpu.total += H.cpuStep.total; }
