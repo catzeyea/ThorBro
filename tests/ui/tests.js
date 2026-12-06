@@ -251,6 +251,26 @@
     check("source folder cache already updated (no c.zip)", !names().includes("c.zip"), names().join());
     H.latency.move_paths = undefined;
 
+    // ---- Ctrl+Z undoes the last move (movelog.rs: the batch is logged on the Thor)
+    check("the move was written to an undo log", Object.values(H.batches).some((b) => b.op === "move" && b.steps.some((st) => st.from === "/sdcard/c.zip")) && mv.args.log,
+      JSON.stringify(mv.args));
+    await until(() => FM.status === "ready" && S.cwd === "/sdcard");
+    key("z", { ctrlKey: true });
+    await until(() => H.fs.has("/sdcard/c.zip"));
+    await until(() => names().includes("c.zip"));
+    check("Ctrl+Z moves it back", H.fs.has("/sdcard/c.zip") && !H.fs.has("/sdcard/Games/c.zip") && names().includes("c.zip"), names().join());
+    key("z", { ctrlKey: true });
+    await sleep(60);
+    check("a second Ctrl+Z has nothing to undo", H.fs.has("/sdcard/c.zip") && callsOf("undo_batch").length === 1);
+    // Move it into Games again for the tests below.
+    click("c.zip");
+    key("x", { ctrlKey: true });
+    go("/sdcard/Games");
+    await until(() => S.cwd === "/sdcard/Games" && FM.status === "ready");
+    key("v", { ctrlKey: true });
+    await until(() => H.fs.has("/sdcard/Games/c.zip"));
+    goBack();
+
     // ---- moving onto a taken name keeps both (files::keep_both): "C.ZIP" next to "c.zip" becomes "C (2).ZIP"
     await until(() => FM.status === "ready" && S.cwd === "/sdcard");
     H.fs.set("/sdcard/C.ZIP", { dir: false, size: 5, mtime: Math.floor(Date.now() / 1000) });
@@ -442,7 +462,7 @@
     check("Escape closes the panel and leaves the selection alone", keysPanel.classList.contains("hidden") && FM.picked.has(fileA));
     const listedKeys = [...keysPanel.querySelectorAll("dt")].map((d) => d.textContent);
     check("panel lists only shortcuts the file list handles (each one is tested in this file)",
-      listedKeys.join("|") === ["Add files from the PC", "Open", "Up one folder", "Back / forward", "Refresh", "Select all", "Copy", "Cut", "Paste here", "Rename", "Move to Trash", "New folder", "Pin / unpin folder", "Menu for the selection"].join("|"),
+      listedKeys.join("|") === ["Add files from the PC", "Open", "Up one folder", "Back / forward", "Refresh", "Select all", "Copy", "Cut", "Paste here", "Undo last move or copy", "Rename", "Move to Trash", "New folder", "Pin / unpin folder", "Menu for the selection"].join("|"),
       listedKeys.join("|"));
 
     // ---- transfer strip: real "transfer" events (files::Progress)

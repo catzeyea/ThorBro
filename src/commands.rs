@@ -9,7 +9,7 @@
 //! `saves/`, `stream.rs`, `pcstream/` and `unpack.rs`.
 
 use crate::library::{self, Library};
-use crate::{adb, art, catalog, emulators, esde_import, files, pcstream, protection, saves, trash, settings, status, stream, systems, unpack, util};
+use crate::{adb, art, catalog, emulators, esde_import, files, movelog, pcstream, protection, saves, trash, settings, status, stream, systems, unpack, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -232,9 +232,23 @@ pub fn remember_dir(path: String) {
 
 /// Moves entries into `dest` (one storage, plain `mv`). One result per entry.
 #[tauri::command]
-pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: String) -> CmdResult<Vec<files::ItemResult>> {
+pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: String, log: Option<String>) -> CmdResult<Vec<files::ItemResult>> {
     let guard = guard(&state);
-    run_blocking(move || Ok(guarded_batch(&sources, |src| guard.move_refusal(src, &dest), |allowed| files::move_paths(allowed, &dest)))).await
+    run_blocking(move || Ok(guarded_batch(&sources, |src| guard.move_refusal(src, &dest), |allowed| files::move_paths(allowed, &dest, log.as_deref())))).await
+}
+
+/// Starts the undo log of a move or copy batch on the Thor (`movelog.rs`). Returns its path, which
+/// the UI hands to `move_paths` and the copy jobs, and later to `undo_batch`.
+#[tauri::command]
+pub async fn begin_batch(op: String, folder: String, target: String) -> CmdResult<String> {
+    run_blocking(move || movelog::begin(&op, &folder, &target)).await
+}
+
+/// Undoes the batch of the undo log `log`.
+#[tauri::command]
+pub async fn undo_batch(state: State<'_, AppState>, log: String) -> CmdResult<movelog::UndoResult> {
+    let guard = guard(&state);
+    run_blocking(move || movelog::undo(&log, &guard)).await
 }
 
 /// The protection rules (`protection.rs`) with the libraries found so far.

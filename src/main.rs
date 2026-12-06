@@ -20,6 +20,7 @@ mod emulators;
 mod esde_import;
 mod files;
 mod library;
+mod movelog;
 mod protection;
 mod pcstream;
 mod saves;
@@ -73,6 +74,8 @@ fn main() {
             commands::list_dir,
             commands::remember_dir,
             commands::move_paths,
+            commands::begin_batch,
+            commands::undo_batch,
             commands::trash_paths,
             commands::trash_list,
             commands::trash_restore,

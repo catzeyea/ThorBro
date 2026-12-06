@@ -12,6 +12,7 @@
 //! `unpack.rs` to extract archives before uploading them.
 
 use crate::adb::{self, sh, shell_quote};
+use crate::movelog;
 use crate::unpack;
 use crate::util::human;
 use serde::{Deserialize, Serialize};
@@ -219,8 +220,10 @@ fn plan_delete(path: &str) -> Step {
 }
 
 /// The shell snippet for step `index` (see the section comment for its output).
-fn step_script(index: usize, command: &str, target: Option<&str>) -> String {
-    let run = format!("if o=$({command} 2>&1); then echo '{index}|ok'; else echo \"{index}|err|$o\" | head -n 1; fi");
+/// `on_ok`: more shell to run after the step worked (e.g. writing its undo log line), or empty.
+fn step_script(index: usize, command: &str, target: Option<&str>, on_ok: &str) -> String {
+    let after = if on_ok.is_empty() { String::new() } else { format!("{on_ok}; ") };
+    let run = format!("if o=$({command} 2>&1); then {after}echo '{index}|ok'; else echo \"{index}|err|$o\" | head -n 1; fi");
     match target {
         Some(target) => format!("if [ -e {} ]; then echo '{index}|exists'; else {run}; fi", shell_quote(target)),
         None => run,
@@ -243,13 +246,20 @@ pub(crate) fn parse_batch_output(stdout: &str, count: usize) -> Vec<Option<Resul
     answers
 }
 
-/// Runs the planned steps in one adb call and returns one result per path.
-fn run_batch(paths: &[String], steps: Vec<Step>) -> Vec<ItemResult> {
+/// Runs the planned steps in one adb call and returns one result per path. With `log`, every
+/// step that moved something is written to that undo log right after it happened (`movelog.rs`).
+fn run_batch(paths: &[String], steps: Vec<Step>, log: Option<&str>) -> Vec<ItemResult> {
     let script: String = steps
         .iter()
         .enumerate()
         .filter_map(|(index, step)| match step {
-            Step::Run { command, target } => Some(step_script(index, command, target.as_deref()) + "\n"),
+            Step::Run { command, target } => {
+                let on_ok = match target {
+                    Some(target) => movelog::append_script(log, &movelog::step_line("move", &paths[index], target, false)),
+                    None => String::new(),
+                };
+                Some(step_script(index, command, target.as_deref(), &on_ok) + "\n")
+            }
             Step::Done(_) => None,
         })
         .collect();
@@ -286,7 +296,7 @@ fn run_batch(paths: &[String], steps: Vec<Step>) -> Vec<ItemResult> {
 /// taken name gets a counter, `a.txt` -> `a (2).txt`, see `ItemResult::target`).
 /// Inside one storage this is instant; the UI only uses it there (across storages it queues a
 /// copy job with progress instead, see `thor_copy_one`).
-pub fn move_paths(sources: &[String], dest_dir: &str) -> Vec<ItemResult> {
+pub fn move_paths(sources: &[String], dest_dir: &str, log: Option<&str>) -> Vec<ItemResult> {
     // One listing of the target folder for all names. If it can't be read, nothing is taken and
     // the batch script still refuses an existing target (`Step::Run::target`).
     let listing = listdir(dest_dir).unwrap_or_default();
@@ -297,7 +307,7 @@ pub fn move_paths(sources: &[String], dest_dir: &str) -> Vec<ItemResult> {
         .zip(dirs)
         .map(|(src, is_dir)| plan_move(src, dest_dir, is_dir, &mut taken))
         .collect();
-    run_batch(sources, steps)
+    run_batch(sources, steps, log)
 }
 
 /// Which of `sources` on the Thor are folders (one adb call). A folder keeps its whole name in
@@ -316,7 +326,7 @@ pub(crate) fn source_dirs(sources: &[String]) -> Vec<bool> {
 /// Deletes entries on the Thor (recursively, no recycle bin).
 pub fn delete_paths(paths: &[String]) -> Vec<ItemResult> {
     let steps = paths.iter().map(|path| plan_delete(path)).collect();
-    run_batch(paths, steps)
+    run_batch(paths, steps, None)
 }
 
 // --- Sizes and existence of Thor paths (for the file pool and large-transfer confirmations) ---
@@ -477,6 +487,9 @@ pub struct Job {
     pub move_after: bool,
     #[serde(default)]
     pub pull: bool,
+    /// Undo log of the batch this job belongs to (`movelog::begin`), for Thor-side copies/moves.
+    #[serde(default)]
+    pub log: Option<String>,
 }
 
 /// Waiting jobs plus a flag whether a worker thread is currently running.
@@ -942,6 +955,9 @@ fn thor_copy_one(app: &AppHandle, queue: &SharedQueue, job: &Job, more: &str) ->
     }
     if job.move_after {
         remove_source_after_move(app, queue, src, &target, &target_name, dest, more)?;
+        movelog::append(job.log.as_deref(), &movelog::step_line("move", src, &target, true));
+    } else {
+        movelog::append(job.log.as_deref(), &movelog::step_line("copy", src, &target, true));
     }
     Ok(())
 }
@@ -1249,7 +1265,7 @@ mod tests {
     #[test]
     fn steps_without_shell_work_skip_adb() {
         let paths = vec!["/sdcard/a/x".to_string(), "/x".to_string()];
-        let results = run_batch(&paths, vec![Step::Done(None), Step::Done(Some("nope".into()))]);
+        let results = run_batch(&paths, vec![Step::Done(None), Step::Done(Some("nope".into()))], None);
         assert_eq!(results[0].error, None);
         assert_eq!(results[1].error.as_deref(), Some("nope"));
     }
@@ -1421,7 +1437,7 @@ mod device_tests {
         touch(&sandbox.path("Clash.txt"), 1);
         touch(&join_remote(&dest, "clash.txt"), 1);
         let sources = vec![sandbox.path("one.bin"), sandbox.path("it's two.bin"), sandbox.path("Clash.txt"), dest.clone()];
-        let results = move_paths(&sources, &dest);
+        let results = move_paths(&sources, &dest, None);
         assert_eq!(results[0].error, None);
         assert_eq!(results[1].error, None);
         // Shared storage ignores case: "Clash.txt" collides with "clash.txt" and keeps both.
