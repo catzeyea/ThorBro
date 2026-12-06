@@ -69,6 +69,7 @@ function el(html) {
 const S = {
   tab: "start",     // every launch opens Start (not remembered, see main.js)
   connected: false,
+  wireless: false,  // connected over Wi-Fi (wifi.js), not USB
   deviceMsg: "",
   places: [],       // location drop-down entries (from commands::places)
   libs: [],         // game libraries on the Thor

@@ -678,7 +678,7 @@ fn local_name(path: &Path) -> String {
 
 /// Starts adb with piped output (so we can read errors later) without waiting for it.
 fn spawn_adb(args: &[&str]) -> std::io::Result<Child> {
-    adb::cmd(adb::adb_path())
+    adb::command()
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
