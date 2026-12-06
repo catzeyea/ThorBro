@@ -5,6 +5,8 @@ where things are; it can't run commands. ThorBro reads the Thor over adb and cop
 folders, nothing else.
 
 - Built-in profiles live in this folder and are compiled into ThorBro (`src/emulators/mod.rs`).
+  For Azahar, ThorBro also syncs and backs up the 3DS extdata of a game (`…/extdata/00000000/<unique ID>`,
+  next to the save) when the game uses its unique ID for it.
   Eden, Eden Duo, Peanuts and Azahar were checked on a real AYN Thor. Citron, Sudachi and yuzu use
   Eden's NAND layout, as in the Thor app; they, Vita3K, Cemu and Dolphin haven't been checked on a Thor yet.
 - Your own profiles go into `~/.config/thorBro/profiles/*.json` (Windows:
