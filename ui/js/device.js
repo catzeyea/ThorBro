@@ -43,12 +43,13 @@ async function pollDeviceOnce(force) {
   try { device = await invoke("device"); } catch (e) { invoke("log", { msg: "device: " + e }); return; }
   const changed = device.connected !== S.connected || force;
   S.connected = device.connected;
+  S.wireless = !!device.wireless;
   S.deviceMsg = device.message;
   renderDeviceStatus();
   if (changed) renderPool(); // pool.js: its actions need a connected Thor
   if (changed) {
     statusConnectionChanged(); // status.js: new readings for the Start page and the mood
-    if (device.connected) { await loadPlaces(true); checkPins(); } // checkPins: pins.js
+    if (device.connected) { await loadPlaces(true); checkPins(); if (UPDATES.checkedPc) checkUpdates(); } // checkPins: pins.js; checkUpdates: update.js (the Thor app's version)
     else { S.entries = []; FM.status = "offline"; clearDirCache(); renderFiles(); updateLibHint(); }
     if (S.tab === "saves") refreshCards();
     if (S.tab === "stream" && PCS.sub !== "mirror") pcThorApps();

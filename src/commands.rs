@@ -65,6 +65,36 @@ pub async fn device() -> CmdResult<adb::Device> {
     run_blocking(|| Ok(adb::device_status())).await
 }
 
+/// The remembered Wi-Fi address of the Thor (`None` = USB only).
+#[tauri::command]
+pub fn wifi_address() -> Option<String> {
+    crate::wifi::remembered()
+}
+
+/// *Switch to Wi-Fi* (the Thor on USB): `adb tcpip`, then connect. Returns the address.
+#[tauri::command]
+pub async fn wifi_switch() -> CmdResult<String> {
+    run_blocking(crate::wifi::switch_to_wifi).await
+}
+
+/// *Pair with code* (Android 11+ wireless debugging), then connect. Returns the address.
+#[tauri::command]
+pub async fn wifi_pair(pair_address: String, code: String, connect_address: String) -> CmdResult<String> {
+    run_blocking(move || crate::wifi::pair(&pair_address, &code, &connect_address)).await
+}
+
+/// Connects to a typed address and remembers it.
+#[tauri::command]
+pub async fn wifi_connect(address: String) -> CmdResult<String> {
+    run_blocking(move || crate::wifi::connect_to(&address)).await
+}
+
+/// Forgets the Wi-Fi address and disconnects it.
+#[tauri::command]
+pub async fn wifi_forget() -> CmdResult<()> {
+    run_blocking(crate::wifi::forget).await
+}
+
 /// Battery, storage, SD card, CPU, RAM and temperature for the Start page (one adb call).
 /// Polled by the UI only while the Start page is open and a Thor is connected.
 #[tauri::command]
@@ -1116,6 +1146,22 @@ pub fn stream_status(state: State<'_, AppState>) -> stream::StreamStatus {
 #[tauri::command]
 pub async fn pc_stream_detect() -> CmdResult<pcstream::PcStatus> {
     run_blocking(|| Ok(pcstream::detect())).await
+}
+
+/// Newer releases of this app and of the Thor app (`connected`: also ask the Thor). Only a hint.
+#[tauri::command]
+pub async fn check_updates(connected: bool) -> CmdResult<crate::update::Updates> {
+    run_blocking(move || Ok(crate::update::check(connected))).await
+}
+
+/// Opens a release page of ThorBro or the Thor app in the browser (nothing else).
+#[tauri::command]
+pub fn open_release(url: String) -> CmdResult<()> {
+    let ours = ["https://github.com/catzeyea/ThorBro/releases/", "https://github.com/catzeyea/ThorBroAndroid/releases/"];
+    if !ours.iter().any(|prefix| url.starts_with(prefix)) {
+        return Err(format!("Not a ThorBro release page: {url}"));
+    }
+    pcstream::open_url(&url)
 }
 
 /// Opens one of the official pages from `pcstream::LINKS` (by id) in the browser.

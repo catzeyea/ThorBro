@@ -32,7 +32,9 @@ mod stream;
 mod systems;
 mod trash;
 mod unpack;
+mod update;
 mod util;
+mod wifi;
 
 use commands::AppState;
 
@@ -107,6 +109,13 @@ fn main() {
             commands::games,
             commands::game_status,
             commands::plan_sync,
+            commands::wifi_address,
+            commands::wifi_switch,
+            commands::wifi_pair,
+            commands::wifi_connect,
+            commands::wifi_forget,
+            commands::check_updates,
+            commands::open_release,
             commands::ps2_cards,
             commands::run_sync,
             commands::scan_game,

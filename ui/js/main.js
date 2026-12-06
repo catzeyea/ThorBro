@@ -14,3 +14,5 @@ setInterval(() => { if (S.tab === "stream" && PCS.sub === "pc") pcPoll(); }, POL
 // Thor status on the Start page (status.js): statusTick itself checks that Start is open, the
 // window is visible and a Thor is connected, and skips a tick while the last reading still runs.
 setInterval(statusTick, STATUS_POLL_MS);
+// New releases (update.js): once a few seconds after start, so the start itself stays quick.
+setTimeout(checkUpdates, 4000);
