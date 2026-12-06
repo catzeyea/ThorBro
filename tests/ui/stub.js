@@ -137,6 +137,17 @@
       batch.undone = true;
       return { restored, problems: [], dirs: [...new Set(dirs)] };
     },
+    // Folder scan (scan.rs): H.scanResult(folder) gives the preview; scan_move moves like move_paths, one undo log.
+    scan_folder: ({ folder }) => (H.scanResult ? JSON.parse(JSON.stringify(H.scanResult(folder))) : { folder, library: null, switch_dir: null, items: [] }),
+    scan_move: ({ moves }) => {
+      const log = handlers.begin_batch({ op: "move" });
+      const results = [];
+      for (const { path, target } of moves) {
+        for (let dir = target; dir && !fs.has(dir); dir = dir.slice(0, dir.lastIndexOf("/"))) add(dir, true);
+        results.push(...handlers.move_paths({ sources: [path], dest: target, log }));
+      }
+      return { log, results };
+    },
     // Trash (trash.rs): items move under <storage>/ThorBro/trash/files, H.trash keeps their info.
     trash_paths: ({ paths }) => paths.map((p) => {
       const name = p.split("/").pop();

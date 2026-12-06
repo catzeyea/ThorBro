@@ -357,6 +357,51 @@
     $("#trash-close").click();
     await until(() => !S.modalOpen);
 
+    // ---- folder scan (scan.rs): info once, preview, Switch question, one Move, Ctrl+Z undoes the whole scan
+    for (const n of ["Game.gba", "Mario.nsp", "Other.iso"]) H.fs.set(`/sdcard/Download/${n}`, { dir: false, size: 1000, mtime: 1700000000 });
+    const scanItem = (name, group, extra = {}) => ({ name, path: `/sdcard/Download/${name}`, dir: false, size: 1000, group, target: null, reason: "why", on: false, ask_key: null, ask_name: null, ...extra });
+    H.scanResult = (folder) => ({
+      folder, library: "/sdcard/ROMs", switch_dir: "/sdcard/ROMs/switch",
+      items: [
+        scanItem("Game.gba", "games", { target: "/sdcard/ROMs/gba", on: true, reason: "Extension .gba" }),
+        scanItem("inner.txt", "review", { reason: "Not a game file" }),
+        scanItem("Mario.nsp", "ask", { ask_key: "mario", ask_name: "Mario" }),
+        scanItem("Other.iso", "games", { target: "/sdcard/ROMs/psp", reason: "Unsure: .iso also fits ps2" }),
+      ],
+    });
+    try { localStorage.removeItem("scanInfoSeen"); localStorage.removeItem("scanFolder"); } catch (_) { /* fine */ }
+    check("sidebar has a Scan Download button", !$("#side-scan").classList.contains("hidden") && $("#side-scan").textContent.trim() === "Scan Download", $("#side-scan").textContent);
+    $("#side-scan").click();
+    await until(() => S.modalOpen && $("#modal-box h2")?.textContent === "Scan a folder for games");
+    check("the first scan explains what it does", $("#modal-box h2")?.textContent === "Scan a folder for games" && callsOf("scan_folder").length === 0);
+    [...document.querySelectorAll("#modal-box button")].find((b) => b.textContent === "Scan").click();
+    await until(() => S.modalOpen && document.querySelector(".scan-row"));
+    const scanRow = (n) => [...document.querySelectorAll(".scan-row")].find((r) => $(".nm", r).textContent === n);
+    check("scan preview lists every file", ["Game.gba", "inner.txt", "Mario.nsp", "Other.iso"].every((n) => scanRow(n)), [...document.querySelectorAll(".scan-row .nm")].map((r) => r.textContent).join());
+    check("sure guesses start on, unsure ones off, unclear ones can't move",
+      $("input", scanRow("Game.gba")).checked && !$("input", scanRow("Other.iso")).checked && $("input", scanRow("inner.txt")).disabled);
+    check("Move counts the switched-on files", $("#scan-move").textContent === "Move 1 file", $("#scan-move").textContent);
+    const ask = $(".scan-ask select");
+    ask.value = "game"; ask.dispatchEvent(new Event("change"));
+    check("answering the Switch question switches its files on", $("input", scanRow("Mario.nsp")).checked && $("#scan-move").textContent === "Move 2 files", $("#scan-move").textContent);
+    $("#scan-move").click();
+    await until(() => H.fs.has("/sdcard/ROMs/switch/Mario.nsp"));
+    check("Move puts the files into their folders", H.fs.has("/sdcard/ROMs/gba/Game.gba") && H.fs.has("/sdcard/ROMs/switch/Mario.nsp") && H.fs.has("/sdcard/Download/Other.iso"));
+    check("the whole scan is one undo log", callsOf("scan_move").length === 1 && callsOf("scan_move")[0].args.moves.length === 2);
+    await until(() => !S.modalOpen);
+    key("z", { ctrlKey: true });
+    await until(() => H.fs.has("/sdcard/Download/Mario.nsp") && H.fs.has("/sdcard/Download/Game.gba"));
+    check("Ctrl+Z puts the whole scan back", H.fs.has("/sdcard/Download/Mario.nsp") && H.fs.has("/sdcard/Download/Game.gba") && !H.fs.has("/sdcard/ROMs/gba/Game.gba"));
+    $("#side-scan").click();
+    await until(() => S.modalOpen && document.querySelector(".scan-row"));
+    check("the info is shown only once", !!document.querySelector(".scan-row"));
+    $("#scan-cancel").click();
+    await until(() => !S.modalOpen);
+    for (const p of [...H.fs.keys()]) if (p.startsWith("/sdcard/ROMs") || ["Game.gba", "Mario.nsp", "Other.iso"].some((n) => p === `/sdcard/Download/${n}`)) H.fs.delete(p);
+    H.scanResult = null;
+    refreshListing("/sdcard");
+    await until(() => FM.status === "ready" && !names().includes("ROMs"));
+
     // ---- context menu
     rowByName("Download").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 }));
     const items = [...document.querySelectorAll(".ctx .ctx-item span")].map((s) => s.textContent);
@@ -365,7 +410,7 @@
     check("Escape closes the menu", !document.querySelector(".ctx"));
     list.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: lbox.top + 7 * ROW_HEIGHT_PX + 10 }));
     const items2 = [...document.querySelectorAll(".ctx .ctx-item span")].map((s) => s.textContent);
-    check("background menu", items2.includes("New folder") && items2.includes("Add files …"), items2.join("|"));
+    check("background menu", items2.includes("New folder") && items2.includes("Add files …") && items2.includes("Scan this folder for games …"), items2.join("|"));
     [...document.querySelectorAll(".ctx .ctx-item")].find((b) => b.textContent.startsWith("Add folder")).click();
     check("menu item runs and menu closes", !document.querySelector(".ctx"));
 
@@ -938,23 +983,23 @@
     check("row menu, two items: no Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("pdir"); rightClickRow("pdir");
-    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Use as games folder …|-|Rename|Move to Trash", menuSeq());
+    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Scan for games …|Use as games folder …|-|Rename|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("arch.zip"); rightClickRow("arch.zip");
     check("row menu, one archive: 'Extract here' (from More)", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Extract here|-|Rename|Move to Trash", menuSeq());
     closeMenu();
     rightClickEmpty();
-    check("empty space menu, empty clipboard: Add files …, Add folder …, New folder", menuSeq() === "Add files …|Add folder …|New folder", menuSeq());
+    check("empty space menu, empty clipboard: Add files …, Add folder …, New folder", menuSeq() === "Add files …|Add folder …|New folder|-|Scan this folder for games …", menuSeq());
     check("empty space menu: Ctrl+O shown for Add files", ctxButton("Add files …").children[1].textContent === "Ctrl+O");
     closeMenu();
     selectOnly("p2.bin"); key("c", { ctrlKey: true });
     rightClickEmpty();
-    check("empty space menu with something copied: Paste appears", menuSeq() === "Add files …|Add folder …|Paste|New folder", menuSeq());
+    check("empty space menu with something copied: Paste appears", menuSeq() === "Add files …|Add folder …|Paste|New folder|-|Scan this folder for games …", menuSeq());
     closeMenu();
     FM.clip = null;
     S.libs.push({ path: "/sdcard/poolsrc", label: "Test", systems: {}, total: 0, custom: true });
     rightClickEmpty();
-    check("empty space menu inside a games folder: 'Import ES-DE info …' (from More)", menuSeq() === "Add files …|Add folder …|New folder|-|Import ES-DE info …", menuSeq());
+    check("empty space menu inside a games folder: 'Import ES-DE info …' (from More)", menuSeq() === "Add files …|Add folder …|New folder|-|Scan this folder for games …|-|Import ES-DE info …", menuSeq());
     closeMenu();
     S.libs.pop();
     // Add files … / Add folder … / Ctrl+O open the PC pickers; the files go into the open folder.

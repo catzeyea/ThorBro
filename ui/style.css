@@ -759,6 +759,23 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .trash-meta { font-size: 12px; white-space: nowrap; }
 #side-trash { margin-top: 6px; }
 
+/* Folder scan preview (js/scan.js) */
+.scan-list { display: flex; flex-direction: column; gap: 14px; max-height: 60vh; overflow: auto; }
+.scan-group { display: flex; flex-direction: column; gap: 6px; }
+.scan-group h3 { margin: 0; font-size: 13px; }
+.scan-row {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 6px 12px; border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-1); cursor: pointer;
+}
+.scan-row.still { cursor: default; }
+.scan-row input { margin: 0; }
+.scan-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-row .why { font-size: 12px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-meta { font-size: 12px; white-space: nowrap; }
+.scan-ask { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-3); }
+.scan-ask-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.scan-info { margin: 8px 0 0; padding-left: 18px; line-height: 1.5; }
+
 .pick-list { display: flex; flex-direction: column; border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-3); overflow: auto; max-height: 50vh; }
 .pick-item { padding: 9px 12px; border-bottom: 1px solid var(--ink-faint); cursor: pointer; }
 .pick-item:last-child { border-bottom: none; }

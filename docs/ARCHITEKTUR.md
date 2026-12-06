@@ -40,6 +40,7 @@ Für die Bildschirmspiegelung startet es `scrcpy`.
 | `library.rs` | ES-DE-`ROMs`-Ordner finden und gedroppte Dateien einem System zuordnen (Switch-Title-ID, Header-Bytes, Dateiendung). |
 | `protection.rs` | Ordner, die die Dateiansicht nicht ausschneiden/verschieben/löschen/umbenennen oder in die sie nichts einfügen darf (Speicher-Wurzeln, `Android/`, `ThorBro/`, Library- und Systemordner, Azahar-Daten); gleiche Regeln wie `Protection.kt` der Android-App. Geprüft in `commands.rs` vor Verschieben, Löschen, Umbenennen, Neuer Ordner und Kopier-Jobs auf dem Thor. |
 | `trash.rs` | Der Papierkorb, gemeinsam mit `Trash.kt` der Android-App: `<Speicher>/ThorBro/trash/files` + `info/<Name>.json`. Hineinlegen (erst json, dann ein `mv`), auflisten (räumt Reste auf), wiederherstellen (an den Ursprung oder in einen gewählten Ordner), endgültig löschen. UI: `ui/js/trash.js`. |
+| `scan.rs` | Ordner-Scan (Port von `ScanPlanner.kt` der Android-App): listet einen Thor-Ordner, liest in einem adb-Skript Dateianfang, ISO-Volume-Descriptor und das Ende einer .zip, rät mit `library::classify_remote` (die Drop-Regeln) und baut eine Vorschau in Gruppen (Spiele, Updates, DLC, Switch-Frage, Mods, schon am Platz, unklar, lädt noch). Verschiebt nichts; `commands::scan_move` verschiebt mit einem Undo-Log. |
 | `movelog.rs` | Undo-Log für Verschieben und Kopieren auf dem Thor, im Format von `MoveLog.kt` der Android-App (`/sdcard/ThorBro/logs/moves-<Zeit>.jsonl`, eine Zeile pro Schritt, direkt nach dem Schritt auf dem Thor geschrieben). `undo` schiebt neueste zuerst zurück, ohne zu überschreiben; Kopien kommen in den Papierkorb. |
 | `emulators/` | Emulator-Profile (Update 9): deklarative JSON-Profile laden und prüfen (eingebaut aus `profiles/*.json`, eigene aus `<Config-Ordner>/thorBro/profiles`), Title-IDs, `profiles.dat`, ini-Werte parsen, Profile auf dem Thor auflösen. Format: `profiles/README.md`. |
 | `catalog.rs` | Spielekatalog für Start und „Add a game save“: Spiele der Bibliotheken, Emulatoren, Saves, Cover. |
@@ -74,6 +75,7 @@ Für die Bildschirmspiegelung startet es `scrcpy`.
 | `js/transfer.js` | Senden an den Thor: Drag & Drop mit Drop-Karte, Ctrl+O / „Add files …“, Einsortier-Dialog, Kopier-Warteschlange, Fortschrittsleiste (zeigt die „transfer“-Events, auch „file X of Y“). |
 | `js/pool.js` | Der File Pool in der Seitenleiste (Thor-Dateien sammeln, „Copy to PC…“), die Rückfrage bei großen Mengen für Drops und Einfügen. |
 | `js/trash.js` | Der Papierkorb-Dialog (Seitenleiste „Trash“): Inhalt aller Speicher, Wiederherstellen, Endgültig löschen, Papierkorb leeren. |
+| `js/scan.js` | Ordner-Scan (Seitenleiste „Scan Download“, Kontextmenü „Scan … for games“): Info vor dem ersten Scan, Vorschau mit Häkchen und Switch-Frage, Verschieben als ein Undo-Schritt. |
 | `js/catalog.js` | Spielekatalog, Emulator-Profile, Cover. |
 | `js/saves.js` | Save-Karten (eine pro Spiel und Emulator), Kartenmenü, Sync-Ablauf. |
 | `js/saves-add.js` | „+ Add a game save“ in zwei Schritten, „Wrong folder? Browse“. |
