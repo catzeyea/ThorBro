@@ -76,6 +76,7 @@ Für die Bildschirmspiegelung startet es `scrcpy`.
 | `js/pool.js` | Der File Pool in der Seitenleiste (Thor-Dateien sammeln, „Copy to PC…“), die Rückfrage bei großen Mengen für Drops und Einfügen. |
 | `js/trash.js` | Der Papierkorb-Dialog (Seitenleiste „Trash“): Inhalt aller Speicher, Wiederherstellen, Endgültig löschen, Papierkorb leeren. |
 | `js/scan.js` | Ordner-Scan (Seitenleiste „Scan Download“, Kontextmenü „Scan … for games“): Info vor dem ersten Scan, Vorschau mit Häkchen und Switch-Frage, Verschieben als ein Undo-Schritt. |
+| `js/search.js` | Suchfeld in Files: filtert beim Tippen den offenen Ordner (`deriveShown` in files.js), Strg+F; mit „Sub folders“ startet Enter `files::search` (`find` auf dem Thor, höchstens 500 Treffer) und öffnet den Ordner des gewählten Treffers. |
 | `js/catalog.js` | Spielekatalog, Emulator-Profile, Cover. |
 | `js/saves.js` | Save-Karten (eine pro Spiel und Emulator), Kartenmenü, Sync-Ablauf. |
 | `js/saves-add.js` | „+ Add a game save“ in zwei Schritten, „Wrong folder? Browse“. |

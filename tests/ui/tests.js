@@ -357,6 +357,31 @@
     $("#trash-close").click();
     await until(() => !S.modalOpen);
 
+    // ---- search box (search.js): filters the open folder, Escape clears, Sub folders + Enter searches below
+    await until(() => FM.status === "ready" && S.cwd === "/sdcard");
+    key("f", { ctrlKey: true });
+    check("Ctrl+F focuses the search box", document.activeElement === $("#file-search"));
+    $("#file-search").value = "DOWN";
+    $("#file-search").dispatchEvent(new Event("input"));
+    check("typing filters the folder, ignoring case", names().join() === "Download", names().join());
+    $("#file-search").value = "nothing-like-this";
+    $("#file-search").dispatchEvent(new Event("input"));
+    check("no match says so", !names().length && $("#list-msg").textContent.includes("matches"), $("#list-msg").textContent);
+    $("#file-search").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    check("Escape clears the filter", $("#file-search").value === "" && names().includes("Download"), names().join());
+    $("#search-deep").checked = true;
+    $("#file-search").value = "inner";
+    $("#file-search").dispatchEvent(new Event("input"));
+    $("#file-search").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await until(() => S.modalOpen && document.querySelector(".search-hit"));
+    check("Sub folders: Enter lists hits below the folder", [...document.querySelectorAll(".search-hit .nm")].map((n) => n.textContent).join() === "inner.txt" && callsOf("search_files").pop()?.args.root === "/sdcard");
+    document.querySelector(".search-hit").click();
+    await until(() => S.cwd === "/sdcard/Download" && FM.status === "ready" && FM.picked.has("inner.txt"));
+    check("picking a hit opens its folder with it selected, and the filter is cleared", S.cwd === "/sdcard/Download" && FM.picked.has("inner.txt") && $("#file-search").value === "");
+    $("#search-deep").checked = false;
+    goBack();
+    await until(() => FM.status === "ready" && S.cwd === "/sdcard");
+
     // ---- folder scan (scan.rs): info once, preview, Switch question, one Move, Ctrl+Z undoes the whole scan
     for (const n of ["Game.gba", "Mario.nsp", "Other.iso"]) H.fs.set(`/sdcard/Download/${n}`, { dir: false, size: 1000, mtime: 1700000000 });
     const scanItem = (name, group, extra = {}) => ({ name, path: `/sdcard/Download/${name}`, dir: false, size: 1000, group, target: null, reason: "why", on: false, ask_key: null, ask_name: null, ...extra });
@@ -507,7 +532,7 @@
     check("Escape closes the panel and leaves the selection alone", keysPanel.classList.contains("hidden") && FM.picked.has(fileA));
     const listedKeys = [...keysPanel.querySelectorAll("dt")].map((d) => d.textContent);
     check("panel lists only shortcuts the file list handles (each one is tested in this file)",
-      listedKeys.join("|") === ["Add files from the PC", "Open", "Up one folder", "Back / forward", "Refresh", "Select all", "Copy", "Cut", "Paste here", "Undo last move or copy", "Rename", "Move to Trash", "New folder", "Pin / unpin folder", "Menu for the selection"].join("|"),
+      listedKeys.join("|") === ["Add files from the PC", "Open", "Up one folder", "Back / forward", "Refresh", "Filter this folder", "Select all", "Copy", "Cut", "Paste here", "Undo last move or copy", "Rename", "Move to Trash", "New folder", "Pin / unpin folder", "Menu for the selection"].join("|"),
       listedKeys.join("|"));
 
     // ---- transfer strip: real "transfer" events (files::Progress)

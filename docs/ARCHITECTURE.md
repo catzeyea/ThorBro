@@ -79,6 +79,7 @@ For screen mirroring it starts `scrcpy`.
 | `js/pool.js` | The file pool in the sidebar (collect Thor files, "Copy to PC…"), the large-transfer confirmation used by drops and paste. |
 | `js/trash.js` | The Trash dialog (sidebar "Trash"): list of all storages' Trash, Restore, Delete for good, Empty Trash. |
 | `js/scan.js` | Folder scan (sidebar "Scan Download", context menu "Scan … for games"): info before the first scan, preview with checkboxes and the Switch question, Move as one undo batch. |
+| `js/search.js` | Files search box: filters the open folder while typing (`deriveShown` in files.js), Ctrl+F; with "Sub folders" Enter runs `files::search` (`find` on the Thor, at most 500 hits) and opens the picked hit's folder. |
 | `js/catalog.js` | The game catalog (`game_catalog`), emulator profiles, covers (`fetch_art`, `thorart://`), placeholders. |
 | `js/saves.js` | Save cards (one per game and emulator, emulator chip), card menu, sync flow, asking for the PC folder. |
 | `js/saves-add.js` | "+ Add a game save": search → emulators with a save → one folder → add; "Wrong folder? Browse". |

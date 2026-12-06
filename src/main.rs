@@ -90,6 +90,7 @@ fn main() {
             commands::local_sizes,
             commands::classify,
             commands::scan_folder,
+            commands::search_files,
             commands::scan_move,
             commands::enqueue,
             commands::cancel_transfer,

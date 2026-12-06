@@ -127,6 +127,11 @@
           <div class="crumbs" id="crumbs"></div>
           <button class="pin-btn" id="pin" title="Pin this folder (Ctrl+D)" aria-label="Pin this folder" aria-pressed="false"></button>
         </div>
+        <!-- Search (js/search.js): filters the open folder while typing; with "Sub folders", Enter searches below it. -->
+        <div class="search-box">
+          <input type="search" id="file-search" placeholder="Filter (Ctrl+F)" aria-label="Filter this folder" autocomplete="off" spellcheck="false">
+          <label class="toggle" title="Enter also searches the sub folders"><input type="checkbox" id="search-deep"> Sub folders</label>
+        </div>
         <label class="toggle hidden" id="hide-empty-wrap" title="Hide system folders without games in this games folder"><input type="checkbox" id="hide-empty"> Hide empty</label>
         <button id="btn-mkdir" class="mkdir" title="Ctrl+Shift+N">New folder</button>
         <!-- Keyboard shortcuts: opens on hover, focus or click (js/start.js). Lists only shortcuts files.js handles. -->
@@ -140,6 +145,7 @@
               <div><dt>Up one folder</dt><dd><kbd>Backspace</kbd></dd></div>
               <div><dt>Back / forward</dt><dd><kbd>Alt + ←</kbd> <kbd>Alt + →</kbd></dd></div>
               <div><dt>Refresh</dt><dd><kbd>F5</kbd></dd></div>
+              <div><dt>Filter this folder</dt><dd><kbd>Ctrl + F</kbd></dd></div>
               <div><dt>Select all</dt><dd><kbd>Ctrl + A</kbd></dd></div>
               <div><dt>Copy</dt><dd><kbd>Ctrl + C</kbd></dd></div>
               <div><dt>Cut</dt><dd><kbd>Ctrl + X</kbd></dd></div>
@@ -362,6 +368,7 @@
   <script src="js/pool.js"></script>
   <script src="js/trash.js"></script>
   <script src="js/scan.js"></script>
+  <script src="js/search.js"></script>
   <script src="js/esde.js"></script>
   <script src="js/transfer.js"></script>
   <script src="js/catalog.js"></script>
