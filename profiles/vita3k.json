@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "vita3k",
+  "name": "Vita3K",
+  "package": "org.vita3k.emulator",
+  "console": "psvita",
+  "saves": {
+    "folder": "{appdata}/files/vita/ux0/user/00/savedata/{title_id}",
+    "title_id": "vita",
+    "write": true
+  },
+  "art": ["iisu"]
+}

@@ -44,6 +44,8 @@ const BUILTIN: &[(&str, &str)] = &[
     ("citron.json", include_str!("../../profiles/citron.json")),
     ("sudachi.json", include_str!("../../profiles/sudachi.json")),
     ("yuzu.json", include_str!("../../profiles/yuzu.json")),
+    // Vita3K: one folder per game, of user 00 only (as in the Thor app).
+    ("vita3k.json", include_str!("../../profiles/vita3k.json")),
 ];
 
 /// Longest allowed path template / note (characters).
@@ -163,14 +165,55 @@ pub enum TitleIdKind {
     /// 3DS: full ID `00040000000EE000`, folders often use the low part `000ee000`.
     #[serde(rename = "3ds")]
     N3ds,
+    /// PS Vita: four letters and five digits (`PCSE00120`).
+    #[serde(rename = "vita")]
+    Vita,
 }
 
 impl TitleIdKind {
-    /// Normalizes a title ID for this kind (uppercase, 16 digits), or `None` if it doesn't fit.
+    /// Normalizes a title ID for this kind (uppercase), or `None` if it doesn't fit.
     pub fn normalize(&self, title_id: &str) -> Option<String> {
         let upper = title_id.trim().to_uppercase();
-        let valid = upper.len() == 16 && upper.chars().all(|c| c.is_ascii_hexdigit());
+        let valid = match self {
+            TitleIdKind::Vita => {
+                upper.len() == 9 && upper[..4].chars().all(|c| c.is_ascii_uppercase()) && upper[4..].chars().all(|c| c.is_ascii_digit())
+            }
+            _ => upper.len() == 16 && upper.chars().all(|c| c.is_ascii_hexdigit()),
+        };
         valid.then_some(upper)
+    }
+
+    /// Regex for the whole title ID in a folder name.
+    pub fn pattern(&self) -> &'static str {
+        match self {
+            TitleIdKind::Vita => "[A-Za-z]{4}[0-9]{5}",
+            _ => "[0-9A-Fa-f]{16}",
+        }
+    }
+
+    /// The fixed high half of the ID when folders use only the low 8 digits (`{title_id_low}`).
+    pub fn low_prefix(&self) -> Option<&'static str> {
+        match self {
+            TitleIdKind::N3ds => Some("00040000"),
+            _ => None,
+        }
+    }
+
+    /// Length of the whole title ID.
+    pub fn id_len(&self) -> usize {
+        match self {
+            TitleIdKind::Vita => 9,
+            _ => 16,
+        }
+    }
+
+    /// Is `title_id` a game of this kind (not just the right shape)?
+    pub fn fits(&self, title_id: &str) -> bool {
+        let Some(id) = self.normalize(title_id) else { return false };
+        match self {
+            TitleIdKind::Switch => id.starts_with("0100"),
+            _ => self.low_prefix().is_none_or(|prefix| id.starts_with(prefix)),
+        }
     }
 }
 
@@ -219,7 +262,7 @@ impl Profile {
                 Piece::Var(PH_APPDATA) => regex::escape(&self.appdata()),
                 Piece::Var(PH_BASE) => base_pattern.clone(),
                 Piece::Var(PH_USER) => "[0-9A-Fa-f]{32}".to_string(),
-                Piece::Var(PH_TITLE_ID) => "(?P<tid>[0-9A-Fa-f]{16})".to_string(),
+                Piece::Var(PH_TITLE_ID) => format!("(?P<tid>{})", self.saves.title_id.pattern()),
                 Piece::Var(PH_TITLE_ID_LOW) => "(?P<low>[0-9A-Fa-f]{8})".to_string(),
                 Piece::Var(_) => "\\x00".to_string(), // can't happen after validation
             };
@@ -236,7 +279,8 @@ impl Profile {
             return self.saves.title_id.normalize(tid.as_str());
         }
         let low = captures.name("low")?.as_str().to_uppercase();
-        self.saves.title_id.normalize(&format!("00040000{low}"))
+        let prefix = self.saves.title_id.low_prefix()?;
+        self.saves.title_id.normalize(&format!("{prefix}{low}"))
     }
 
     /// The note shown when writing is turned off.
@@ -495,7 +539,7 @@ fn validate_saves(saves: &Saves) -> Result<(), String> {
     if title_vars.len() != 1 {
         return Err("saves.folder: needs the title ID placeholder exactly once".into());
     }
-    if saves.title_id == TitleIdKind::Switch && *title_vars[0] == PH_TITLE_ID_LOW {
+    if saves.title_id.low_prefix().is_none() && *title_vars[0] == PH_TITLE_ID_LOW {
         return Err("saves.folder: {title_id_low} is only for 3ds".into());
     }
     let title_segment = format!("{{{}}}", title_vars[0]);
@@ -619,7 +663,7 @@ mod tests {
         let profiles = load_from(None);
         assert!(profiles.errors.is_empty(), "{:?}", profiles.errors);
         let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
-        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu"]);
+        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k"]);
         assert!(profiles.list.iter().all(|loaded| loaded.source == "builtin"));
         // The yuzu forks differ from Eden only in id, name and package (the same NAND layout).
         let eden = serde_json::to_value(builtin("eden").saves).unwrap();
@@ -730,7 +774,7 @@ mod tests {
         fs::write(dir.path().join("notes.txt"), "ignored").unwrap();
         let profiles = load_from(Some(dir.path()));
         let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
-        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "my-emu"]);
+        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k", "my-emu"]);
         assert_eq!(profiles.by_id("eden-duo").unwrap().name, "My Eden Duo");
         assert_eq!(profiles.list[1].source, "user");
         let failed: Vec<&str> = profiles.errors.iter().map(|error| error.file.as_str()).collect();

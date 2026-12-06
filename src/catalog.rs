@@ -8,7 +8,7 @@
 
 use crate::adb::{sh, sh_script, shell_quote};
 use crate::art::{self, ArtRef};
-use crate::emulators::{self, ids, thor, Profile, ProfileError, TitleIdKind};
+use crate::emulators::{self, ids, thor, Profile, ProfileError};
 use crate::library::{Library, System};
 use crate::util;
 use serde::Serialize;
@@ -216,6 +216,7 @@ fn title_id_for(system_id: &str, entry: &RomEntry, path: &str, n3ds_ids: &HashMa
             None => Ok(None),
         },
         "n3ds" => Ok(n3ds_ids.get(path).cloned()),
+        "psvita" => Ok(ids::vita_title_id(&entry.name)),
         _ => Ok(None),
     }
 }
@@ -437,10 +438,7 @@ pub fn find_save(profile: &Profile, title_id: &str) -> Option<SaveEntry> {
 
 /// For tests and the CLI: is this title ID the right kind for the profile?
 pub fn title_id_fits(profile: &Profile, title_id: &str) -> bool {
-    match profile.saves.title_id {
-        TitleIdKind::Switch => profile.saves.title_id.normalize(title_id).is_some_and(|id| id.starts_with("0100")),
-        TitleIdKind::N3ds => profile.saves.title_id.normalize(title_id).is_some_and(|id| id.starts_with("00040000")),
-    }
+    profile.saves.title_id.fits(title_id)
 }
 
 #[cfg(test)]

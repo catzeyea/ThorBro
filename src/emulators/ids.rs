@@ -154,6 +154,16 @@ pub fn clean_title(name: &str) -> String {
     if trimmed.is_empty() { without_ext.trim().to_string() } else { trimmed }
 }
 
+/// PS Vita title ID of a ROM: in square brackets (`Persona 4 Golden [PCSE00120].vpk`, as in the
+/// Thor app) or the whole name without extension (a game folder called `PCSE00120`).
+pub fn vita_title_id(name: &str) -> Option<String> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"(?i)\[([a-z]{4}[0-9]{5})\]|^([a-z]{4}[0-9]{5})(\.[a-z0-9]+)?$").unwrap());
+    let captures = re.captures(name.trim())?;
+    let id = captures.get(1).or_else(|| captures.get(2))?;
+    Some(id.as_str().to_uppercase())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,5 +260,15 @@ mod tests {
         assert_eq!(pack_title("# Game profile of The Legend of Zelda: Breath of the Wild (Switch, base game v0 + update 1.9.0 = v1114112). In bring-up").as_deref(), Some("The Legend of Zelda: Breath of the Wild"));
         assert_eq!(pack_title("# Super Mario Odyssey (Nintendo EPD's sead / agl engine, NintendoWare G3d / Ui2d / Vfx, SDK 7.3.2), update 1.4.1.").as_deref(), Some("Super Mario Odyssey"));
         assert_eq!(pack_title("main\t0x1"), None);
+    }
+
+    #[test]
+    fn vita_title_ids_from_rom_names() {
+        assert_eq!(vita_title_id("Persona 4 Golden [PCSE00120].vpk").as_deref(), Some("PCSE00120"));
+        assert_eq!(vita_title_id("Gravity Rush (Europe) [pcsf00011]").as_deref(), Some("PCSF00011"));
+        assert_eq!(vita_title_id("PCSB00245").as_deref(), Some("PCSB00245"));
+        assert_eq!(vita_title_id("PCSB00245.psvita").as_deref(), Some("PCSB00245"));
+        assert_eq!(vita_title_id("Some Game.vpk"), None);
+        assert_eq!(vita_title_id("Game PCSE00120 v2.vpk"), None);
     }
 }
