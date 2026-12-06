@@ -20,7 +20,7 @@
     .filter(([p]) => p !== dir && p.startsWith(dir + "/") && !p.slice(dir.length + 1).includes("/"))
     .map(([p, e]) => ({ name: p.slice(dir.length + 1), dir: e.dir, size: e.size, mtime: e.mtime }));
 
-  const H = (window.HARNESS = { calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], maxPins: 12, bigSize: {}, trash: [], batches: {} });
+  const H = (window.HARNESS = { log: { lines: [], started: [], running: false, notRunning: [] }, calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], maxPins: 12, bigSize: {}, trash: [], batches: {} });
   // Answer of the "device" command (adb::Device). Tests flip it to fake plugging the Thor in or out.
   H.device = { connected: true, message: "Thor (fake)" };
   // Answer of "thor_status" (status::ThorStatus). Fake values with an SD card; tests replace it.
@@ -139,6 +139,16 @@
     },
     // Grid thumbnails (art::thumbnails): a key for every picture, null for anything else.
     thumbnails: ({ pictures }) => pictures.map((p) => (/\.(png|jpe?g|webp)$/i.test(p.path) ? `${String(p.size).padStart(32, "0")}.png` : null)),
+    // Thor log (logcat.rs): H.log.lines is what logcat printed; log_start fails for H.log.notRunning apps.
+    log_start: ({ level, package: pkg }) => {
+      if (pkg && (H.log.notRunning || []).includes(pkg)) throw `${pkg} isn't running on the Thor: start it, then press Start again`;
+      H.log.started.push({ level, package: pkg }); H.log.running = true; return null;
+    },
+    log_stop: () => { H.log.running = false; return null; },
+    log_read: ({ since }) => ({ lines: H.log.lines.slice(since), next: H.log.lines.length, running: H.log.running, skipped: false }),
+    log_save: ({ path }) => { H.log.saved = path; return H.log.lines.length; },
+    app_logs: () => [["moves-2026-12-06_01-00-00.jsonl", 120]],
+    app_log: ({ name }) => `{"type":"batch","op":"move"} (${name})`,
     // Files search (files::search): names below root containing the query, ignoring case.
     search_files: ({ root, query }) => {
       const q = query.toLowerCase();
@@ -296,7 +306,7 @@
     event: { listen: (name, cb) => { (listeners[name] ||= []).push(cb); return Promise.resolve(() => {}); } },
     // The drag & drop handler is kept, so tests can send "enter" / "over" / "leave" / "drop" (H.dragDrop).
     webview: { getCurrentWebview: () => ({ onDragDropEvent: (cb) => { H.dragDrop = cb; return Promise.resolve(() => {}); } }) },
-    dialog: { open: async () => null },
+    dialog: { open: async () => null, save: async () => H.savePath || null },
   };
   H.emit = (name, payload) => (listeners[name] || []).forEach((cb) => cb({ payload }));
 })();

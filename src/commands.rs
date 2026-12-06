@@ -9,7 +9,7 @@
 //! `saves/`, `stream.rs`, `pcstream/` and `unpack.rs`.
 
 use crate::library::{self, Library};
-use crate::{adb, art, catalog, emulators, esde_import, files, movelog, pcstream, protection, saves, scan, trash, settings, status, stream, systems, unpack, util};
+use crate::{adb, art, catalog, emulators, esde_import, files, logcat, movelog, pcstream, protection, saves, scan, trash, settings, status, stream, systems, unpack, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -37,6 +37,8 @@ pub struct AppState {
     pub queue: files::SharedQueue,
     /// Running scrcpy windows.
     pub streams: stream::Streams,
+    /// The running `adb logcat` of the "Thor log" dialog.
+    pub log: logcat::SharedLog,
 }
 
 /// Result type of all commands. Errors are plain text for the UI.
@@ -336,6 +338,45 @@ pub async fn scan_move(state: State<'_, AppState>, folder: String, moves: Vec<Sc
         Ok(ScanMoved { log, results })
     })
     .await
+}
+
+// --- Thor log (logcat.rs) ----------------------------------------------------------------------
+
+/// Starts (or restarts) `adb logcat` with a lowest `level` (V, D, I, W, E, F) and optionally only
+/// the app `package`.
+#[tauri::command]
+pub async fn log_start(state: State<'_, AppState>, level: String, package: Option<String>) -> CmdResult<()> {
+    let log = state.log.clone();
+    run_blocking(move || logcat::start(&log, &level, package.as_deref())).await
+}
+
+#[tauri::command]
+pub fn log_stop(state: State<'_, AppState>) {
+    logcat::stop(&state.log);
+}
+
+/// Log lines after line number `since`.
+#[tauri::command]
+pub fn log_read(state: State<'_, AppState>, since: u64) -> logcat::Chunk {
+    logcat::read(&state.log, since)
+}
+
+/// "Save log to PC": writes the buffered lines to `path`. Returns the number of lines.
+#[tauri::command]
+pub fn log_save(state: State<'_, AppState>, path: String) -> CmdResult<usize> {
+    logcat::save(&state.log, &path)
+}
+
+/// The Thor app's own log files, newest first.
+#[tauri::command]
+pub async fn app_logs() -> CmdResult<Vec<(String, u64)>> {
+    run_blocking(|| Ok(logcat::app_logs())).await
+}
+
+/// One of the Thor app's log files as text.
+#[tauri::command]
+pub async fn app_log(name: String) -> CmdResult<String> {
+    run_blocking(move || logcat::app_log(&name)).await
 }
 
 /// The protection rules (`protection.rs`) with the libraries found so far.
