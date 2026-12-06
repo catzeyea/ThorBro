@@ -27,6 +27,13 @@ const ARCHIVE_EXTS: &[&str] = &[".zip", ".7z", ".rar"];
 /// 3DS files with an NCSD header (title ID at 0x108).
 const N3DS_HEADER_EXTS: &[&str] = &[".3ds", ".cci"];
 
+/// Wii disc images whose header gives the game ID (ISO, WBFS, WIA, RVZ).
+const WII_HEADER_EXTS: &[&str] = &[".iso", ".wbfs", ".wia", ".rvz"];
+
+/// Bytes read from the start of a Wii disc image: the disc header of an ISO (at 0), a WIA / RVZ
+/// (at 0x58) or a WBFS with 512 byte sectors (at 0x200).
+const WII_HEADER_BYTES: usize = 0x400;
+
 /// One save folder an emulator has on the Thor.
 #[derive(Serialize, Clone, Debug)]
 pub struct SaveEntry {
@@ -194,6 +201,37 @@ fn read_n3ds_ids(paths: &[String]) -> HashMap<String, String> {
     parse_header_listing(&sh_script(&script).stdout)
 }
 
+/// Wii title IDs from the disc headers (one adb call for all files): Thor path -> title ID.
+fn read_wii_ids(paths: &[String]) -> HashMap<String, String> {
+    if paths.is_empty() {
+        return HashMap::new();
+    }
+    let mut script = String::new();
+    for path in paths {
+        script += &format!("echo \"@@\"{q}; head -c {WII_HEADER_BYTES} {q} 2>/dev/null | xxd -p\n", q = shell_quote(path));
+    }
+    parse_wii_listing(&sh_script(&script).stdout)
+}
+
+/// `@@<path>` lines, each followed by the hex lines of its first bytes.
+fn parse_wii_listing(output: &str) -> HashMap<String, String> {
+    let mut hex_by_path: Vec<(String, String)> = Vec::new();
+    for line in output.lines() {
+        if let Some(path) = line.strip_prefix("@@") {
+            hex_by_path.push((path.to_string(), String::new()));
+        } else if let Some((_, hex)) = hex_by_path.last_mut() {
+            hex.push_str(line.trim());
+        }
+    }
+    hex_by_path
+        .into_iter()
+        .filter_map(|(path, hex)| {
+            let bytes: Vec<u8> = (0..hex.len() / 2).filter_map(|i| u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok()).collect();
+            Some((path, ids::wii_disc_title_id(&bytes)?))
+        })
+        .collect()
+}
+
 fn parse_header_listing(output: &str) -> HashMap<String, String> {
     let mut ids_by_path = HashMap::new();
     let mut current: Option<String> = None;
@@ -217,6 +255,7 @@ fn title_id_for(system_id: &str, entry: &RomEntry, path: &str, n3ds_ids: &HashMa
         },
         "n3ds" => Ok(n3ds_ids.get(path).cloned()),
         "psvita" => Ok(ids::vita_title_id(&entry.name)),
+        "wii" => Ok(n3ds_ids.get(path).cloned()),
         _ => Ok(None),
     }
 }
@@ -233,21 +272,31 @@ fn console_full(id: &str, system: Option<&System>) -> String {
 /// Game entries per library, plus 3DS title IDs by ROM path.
 type Listed<'a> = (Vec<(&'a Library, Vec<RomEntry>)>, HashMap<String, String>);
 
-/// The game entries of every library plus the 3DS title IDs from their headers.
+/// The game entries of every library plus the 3DS and Wii title IDs from their headers.
 fn list_libraries(libs: &[Library]) -> Listed<'_> {
     let mut n3ds_paths: Vec<String> = Vec::new();
+    let mut wii_paths: Vec<String> = Vec::new();
     let mut listed: Vec<(&Library, Vec<RomEntry>)> = Vec::new();
     for lib in libs {
         let entries = list_library_files(lib);
         for entry in &entries {
             let system_id = lib.systems.get(&entry.folder).map(|system| system.id.as_str()).unwrap_or("");
+            let path = format!("{}/{}/{}", lib.path, entry.folder, entry.rel);
             if system_id == "n3ds" && N3DS_HEADER_EXTS.contains(&ext_of(&entry.rel).as_str()) {
-                n3ds_paths.push(format!("{}/{}/{}", lib.path, entry.folder, entry.rel));
+                n3ds_paths.push(path);
+            } else if system_id == "wii" && WII_HEADER_EXTS.contains(&ext_of(&entry.rel).as_str()) {
+                wii_paths.push(path);
             }
         }
         listed.push((lib, entries));
     }
-    (listed, read_n3ds_ids(&n3ds_paths))
+    // Paths are unique, so one map holds both.
+    let (mut header_ids, wii_ids) = std::thread::scope(|scope| {
+        let wii = scope.spawn(|| read_wii_ids(&wii_paths));
+        (read_n3ds_ids(&n3ds_paths), wii.join().expect("wii header thread"))
+    });
+    header_ids.extend(wii_ids);
+    (listed, header_ids)
 }
 
 /// Builds the whole catalog. `libs` are the libraries the file manager already found.
@@ -586,5 +635,17 @@ mod tests {
         assert!(!title_id_fits(profiles.by_id("peanuts").unwrap(), "00040000000EE000"));
         assert!(title_id_fits(profiles.by_id("azahar").unwrap(), "00040000000EE000"));
         assert!(!title_id_fits(profiles.by_id("azahar").unwrap(), "000ee000"));
+    }
+
+    #[test]
+    fn wii_ids_from_the_header_listing() {
+        let mut disc = [0u8; 0x20];
+        disc[..6].copy_from_slice(b"RMCP01");
+        disc[0x18..0x1C].copy_from_slice(&[0x5D, 0x1C, 0x9E, 0xA3]);
+        let hex: String = disc.iter().map(|byte| format!("{byte:02x}")).collect();
+        let output = format!("@@/sdcard/ROMs/wii/Mario Kart.rvz.iso\n{}\n{}\n@@/sdcard/ROMs/wii/broken.iso\n0000\n", &hex[..30], &hex[30..]);
+        let ids = parse_wii_listing(&output);
+        assert_eq!(ids.get("/sdcard/ROMs/wii/Mario Kart.rvz.iso").map(String::as_str), Some("00010000524D4350"));
+        assert_eq!(ids.len(), 1);
     }
 }

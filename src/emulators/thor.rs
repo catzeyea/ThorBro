@@ -421,6 +421,20 @@ mod tests {
     }
 
     #[test]
+    fn dolphin_listing_finds_wii_disc_saves() {
+        let profiles = load_from(None);
+        let dolphin = profiles.by_id("dolphin").unwrap();
+        let resolved = Resolved { profile: dolphin, bases: vec![], user: None, error: None };
+        let root = "/sdcard/Android/data/org.dolphinemu.dolphinemu/files/Wii/title/00010000";
+        let wildcards = resolved.wildcard_folders();
+        assert_eq!(wildcards, [format!("{root}/????????/data")]);
+        let folder = format!("{root}/524d4350/data");
+        assert_eq!(resolved.parse_listed(&wildcards, &folder), Some(("00010000524D4350".into(), folder.clone())));
+        assert_eq!(dolphin.match_folder(&folder).as_deref(), Some("00010000524D4350"));
+        assert_eq!(resolved.save_root().as_deref(), Some(root));
+    }
+
+    #[test]
     fn azahar_listing_uses_the_low_title_id() {
         let profiles = load_from(None);
         let azahar = profiles.by_id("azahar").unwrap();
