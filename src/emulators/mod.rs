@@ -50,6 +50,9 @@ const BUILTIN: &[(&str, &str)] = &[
     ("cemu.json", include_str!("../../profiles/cemu.json")),
     // Dolphin, Wii disc games only: Wii/title/00010000/<low>/data (GameCube cards come later).
     ("dolphin.json", include_str!("../../profiles/dolphin.json")),
+    // One save file per game / memory card (`title_id: "file"`).
+    ("melonds.json", include_str!("../../profiles/melonds.json")),
+    ("aethersx2.json", include_str!("../../profiles/aethersx2.json")),
 ];
 
 /// Longest allowed path template / note (characters).
@@ -108,6 +111,9 @@ pub struct Saves {
     pub user: Option<User>,
     pub folder: String,
     pub title_id: TitleIdKind,
+    /// Only with `title_id: "file"`: the extension of the save files in `folder` (`.sav`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_ext: Option<String>,
     #[serde(default = "default_true")]
     pub write: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -185,11 +191,20 @@ pub enum TitleIdKind {
     /// PS Vita: four letters and five digits (`PCSE00120`).
     #[serde(rename = "vita")]
     Vita,
+    /// One save *file* per game, `<folder>/<name><file_ext>`; the ID is the file name without
+    /// the extension, kept as written (melonDS: the ROM's name; PS2: `Mcd001`).
+    #[serde(rename = "file")]
+    File,
 }
 
 impl TitleIdKind {
     /// Normalizes a title ID for this kind (uppercase), or `None` if it doesn't fit.
     pub fn normalize(&self, title_id: &str) -> Option<String> {
+        if *self == TitleIdKind::File {
+            let name = title_id.trim();
+            let ok = !name.is_empty() && name.len() <= 200 && name != "." && name != ".." && !name.contains(['/', '\\']) && !has_control_chars(name);
+            return ok.then(|| name.to_string());
+        }
         let upper = title_id.trim().to_uppercase();
         let valid = match self {
             TitleIdKind::Vita => {
@@ -204,6 +219,7 @@ impl TitleIdKind {
     pub fn pattern(&self) -> &'static str {
         match self {
             TitleIdKind::Vita => "[A-Za-z]{4}[0-9]{5}",
+            TitleIdKind::File => "[^/]+",
             _ => "[0-9A-Fa-f]{16}",
         }
     }
@@ -222,6 +238,7 @@ impl TitleIdKind {
     pub fn id_len(&self) -> usize {
         match self {
             TitleIdKind::Vita => 9,
+            TitleIdKind::File => 0,
             _ => 16,
         }
     }
@@ -258,12 +275,22 @@ impl Profile {
         if let Some(user) = user {
             vars.insert(PH_USER, user.to_string());
         }
-        if let Some(title_id) = title_id {
+        if let Some(title_id) = title_id.filter(|_| !self.is_file_save()) {
             vars.insert(PH_TITLE_ID, title_id.to_uppercase());
             let low = &title_id[title_id.len().saturating_sub(8)..];
             vars.insert(PH_TITLE_ID_LOW, low.to_lowercase());
         }
         vars
+    }
+
+    /// Saves are single files (`title_id: "file"`), not folders.
+    pub fn is_file_save(&self) -> bool {
+        self.saves.title_id == TitleIdKind::File
+    }
+
+    /// The save file name of `name` for a file profile: `name` + `file_ext`.
+    pub fn save_file_name(&self, name: &str) -> String {
+        format!("{name}{}", self.saves.file_ext.as_deref().unwrap_or(""))
     }
 
     /// Regex that matches a save folder of this profile and captures the title ID (`tid`, full)
@@ -285,6 +312,9 @@ impl Profile {
                 Piece::Var(PH_TITLE_ID_LOW) => "(?P<low>[0-9A-Fa-f]{8})".to_string(),
                 Piece::Var(_) => "\\x00".to_string(), // can't happen after validation
             };
+        }
+        if self.is_file_save() {
+            pattern += &format!("/(?P<tid>[^/]+){}", regex::escape(self.saves.file_ext.as_deref().unwrap_or("")));
         }
         pattern.push('$');
         Regex::new(&pattern).expect("escaped pattern is valid")
@@ -552,6 +582,13 @@ fn validate_saves(saves: &Saves) -> Result<(), String> {
         }
     }
     check_template("saves.folder", &saves.folder, &[PH_APPDATA, PH_BASE, PH_USER, PH_TITLE_ID, PH_TITLE_ID_LOW])?;
+    let is_file = saves.title_id == TitleIdKind::File;
+    match (&saves.file_ext, is_file) {
+        (Some(ext), true) if file_ext_re().is_match(ext) => {}
+        (_, true) => return Err("saves.file_ext: needed for title_id \"file\", like \".sav\"".into()),
+        (Some(_), false) => return Err("saves.file_ext: only with title_id \"file\"".into()),
+        (None, false) => {}
+    }
     let used = placeholders(&saves.folder);
     if used.contains(&PH_BASE) && saves.base.is_none() {
         return Err("saves.folder uses {base} but saves.base is missing".into());
@@ -560,6 +597,12 @@ fn validate_saves(saves: &Saves) -> Result<(), String> {
         return Err("saves.folder uses {user} but saves.user is missing".into());
     }
     let title_vars: Vec<&&str> = used.iter().filter(|name| **name == PH_TITLE_ID || **name == PH_TITLE_ID_LOW).collect();
+    if is_file {
+        if !title_vars.is_empty() {
+            return Err("saves.folder: for title_id \"file\" it is the folder that holds the save files, without a title ID".into());
+        }
+        return check_write_note(saves);
+    }
     if title_vars.len() != 1 {
         return Err("saves.folder: needs the title ID placeholder exactly once".into());
     }
@@ -570,10 +613,19 @@ fn validate_saves(saves: &Saves) -> Result<(), String> {
     if !saves.folder.split('/').any(|segment| segment == title_segment) {
         return Err("saves.folder: the title ID placeholder must be a whole path part".into());
     }
+    check_write_note(saves)
+}
+
+fn check_write_note(saves: &Saves) -> Result<(), String> {
     if saves.write_note.as_ref().is_some_and(|note| note.len() > MAX_NOTE_LEN || note.trim().is_empty()) {
         return Err(format!("saves.write_note: 1 to {MAX_NOTE_LEN} characters"));
     }
     Ok(())
+}
+
+fn file_ext_re() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"^\.[A-Za-z0-9]{1,8}$").unwrap())
 }
 
 /// Parses and validates one profile.
@@ -683,11 +735,30 @@ mod tests {
     }
 
     #[test]
+    fn file_profiles_need_an_extension_and_no_title_placeholder() {
+        let mut value = serde_json::to_value(builtin("melonds")).unwrap();
+        assert!(parse(&value.to_string()).is_ok());
+        value["saves"]["file_ext"] = serde_json::json!("sav");
+        assert!(parse(&value.to_string()).unwrap_err().contains("file_ext"));
+        value["saves"]["file_ext"] = serde_json::json!(".sav");
+        value["saves"]["folder"] = serde_json::json!("{base}/ROMs/nds/{title_id}");
+        assert!(parse(&value.to_string()).unwrap_err().contains("without a title ID"));
+        let mut eden = serde_json::to_value(builtin("eden")).unwrap();
+        eden["saves"]["file_ext"] = serde_json::json!(".sav");
+        assert!(parse(&eden.to_string()).unwrap_err().contains("only with"));
+        let kind = TitleIdKind::File;
+        assert_eq!(kind.normalize(" Mario Kart DS ").as_deref(), Some("Mario Kart DS"));
+        for bad in ["", "..", "a/b", "a\\b", "x\u{7}"] {
+            assert_eq!(kind.normalize(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
     fn builtin_profiles_are_valid() {
         let profiles = load_from(None);
         assert!(profiles.errors.is_empty(), "{:?}", profiles.errors);
         let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
-        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k", "cemu", "dolphin"]);
+        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k", "cemu", "dolphin", "melonds", "aethersx2"]);
         assert!(profiles.list.iter().all(|loaded| loaded.source == "builtin"));
         // The yuzu forks differ from Eden only in id, name and package (the same NAND layout).
         let eden = serde_json::to_value(builtin("eden").saves).unwrap();
@@ -798,7 +869,7 @@ mod tests {
         fs::write(dir.path().join("notes.txt"), "ignored").unwrap();
         let profiles = load_from(Some(dir.path()));
         let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
-        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k", "cemu", "dolphin", "my-emu"]);
+        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k", "cemu", "dolphin", "melonds", "aethersx2", "my-emu"]);
         assert_eq!(profiles.by_id("eden-duo").unwrap().name, "My Eden Duo");
         assert_eq!(profiles.list[1].source, "user");
         let failed: Vec<&str> = profiles.errors.iter().map(|error| error.file.as_str()).collect();

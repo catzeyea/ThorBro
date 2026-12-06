@@ -11,7 +11,7 @@ use super::config::{state_dir, GameCfg};
 use super::extdata::{self, extdata_folder};
 use super::side_label;
 use super::snapshot::{info, newest, pc_snapshot, same, thor_snapshot, Snap, SnapInfo};
-use super::transfer::{backup_dir, backup_side, ensure_thor_parent, is_running, prune_backups, pull_dir, push_dir, stop_thor_pkg};
+use super::transfer::{backup_dir, backup_side, ensure_thor_parent, is_file_on, is_running, prune_backups, pull_dir, pull_file, push_dir, push_file, stop_thor_pkg};
 use crate::{adb, emulators, util};
 use serde::Serialize;
 use std::fs;
@@ -154,16 +154,24 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
         None
     };
 
-    if target == "pc" {
+    let source_side = if target == "pc" { "thor" } else { "pc" };
+    let source_path = if target == "pc" { &thor_path } else { &pc_path };
+    let target_path = if target == "pc" { &pc_path } else { &thor_path };
+    // A single save file (melonDS, PS2 memory card) replaces the target file as a whole.
+    if is_file_on(source_side, source_path) {
+        if target == "pc" {
+            copy_file_thor_to_pc(&thor_path, &pc_path, &timestamp)?;
+        } else {
+            ensure_thor_parent(&thor_path);
+            push_file(Path::new(&pc_path), &thor_path)?;
+        }
+    } else if target == "pc" {
         copy_thor_to_pc(&thor_path, &pc_path, &timestamp)?;
     } else {
         copy_pc_to_thor(&pc_path, &thor_path)?;
     }
     // 3DS extdata travels with the save, but only if the source has some: a target's extdata is
     // never removed just because the other side has none (the game may simply not use any).
-    let source_side = if target == "pc" { "thor" } else { "pc" };
-    let source_path = if target == "pc" { &thor_path } else { &pc_path };
-    let target_path = if target == "pc" { &pc_path } else { &thor_path };
     if let (Some(src_folder), Some(dst_folder)) = (extdata_folder(source_path), extdata_folder(target_path)) {
         if folder_exists(source_side, &src_folder) {
             if target == "pc" {
@@ -195,6 +203,19 @@ fn copy_thor_to_pc(thor_path: &str, pc_path: &str, timestamp: &str) -> Result<()
     let temp: PathBuf = state_dir().join(format!("neu-{timestamp}"));
     let result = pull_dir(thor_path, &temp).and_then(|_| util::mirror(&temp, Path::new(pc_path)));
     let _ = fs::remove_dir_all(&temp);
+    result
+}
+
+/// Downloads a Thor save file next to the data folder, then copies it over the PC file.
+fn copy_file_thor_to_pc(thor_path: &str, pc_path: &str, timestamp: &str) -> Result<(), String> {
+    let temp: PathBuf = state_dir().join(format!("neu-{timestamp}.file"));
+    let result = pull_file(thor_path, &temp).and_then(|_| {
+        if let Some(parent) = Path::new(pc_path).parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::copy(&temp, pc_path).map(|_| ()).map_err(|e| e.to_string())
+    });
+    let _ = fs::remove_file(&temp);
     result
 }
 

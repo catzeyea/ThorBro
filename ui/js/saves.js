@@ -231,11 +231,18 @@ async function choosePcFolder(card) {
     return false;
   }
   closeBusy();
-  const picked = await folderPicker(`Where is the save of ${card.title} on the PC?`, cands, { entryTitle: "Or type the PC folder (it may not exist yet)" });
+  // Single save files (melonDS .sav, PS2 memory cards): pick the PC folder, the file keeps the
+  // Thor file's name (the PC file may not exist yet).
+  const profile = card.cfg.emulator ? profileById(card.cfg.emulator) : null;
+  const fileName = profile && profile.file_ext && card.cfg.thor ? card.cfg.thor.split("/").pop() : null;
+  const question = fileName ? `Which PC folder holds ${fileName}?` : `Where is the save of ${card.title} on the PC?`;
+  const picked = await folderPicker(question, cands, { entryTitle: fileName ? "Or type the PC folder" : "Or type the PC folder (it may not exist yet)" });
   if (!picked || !picked.path) return false;
+  const sep = picked.path.includes("\\") && !picked.path.includes("/") ? "\\" : "/";
+  const path = fileName && !picked.path.endsWith(fileName) ? picked.path.replace(/[\\/]+$/, "") + sep + fileName : picked.path;
   // → commands::set_save_folder (games.json)
-  await call("set_save_folder", { name: card.name, side: "pc", path: picked.path });
-  card.cfg.pc = picked.path;
+  await call("set_save_folder", { name: card.name, side: "pc", path });
+  card.cfg.pc = path;
   return true;
 }
 

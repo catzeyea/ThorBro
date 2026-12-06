@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "aethersx2",
+  "name": "AetherSX2 / NetherSX2",
+  "package": "xyz.aethersx2.android",
+  "console": "ps2",
+  "saves": {
+    "folder": "{appdata}/files/memcards",
+    "title_id": "file",
+    "file_ext": ".ps2",
+    "write": true
+  }
+}

@@ -80,6 +80,7 @@ fn known_save_files(cfg: &GameCfg) -> (BTreeSet<String>, Vec<String>) {
 /// On error the work folder is removed again.
 pub fn prepare_import(game: &str, source: &str, from_thor: bool) -> Result<Prepared, String> {
     let cfg = get_game(game)?;
+    refuse_file_save(&cfg)?;
     let work = tempdir("import-")?;
     let result = prepare_import_steps(&cfg, source, from_thor, &work);
     if result.is_err() {
@@ -224,6 +225,7 @@ fn touch_tree(root: &Path) {
 /// `&dyn Fn(&str)` is a reference to any callable taking a `&str` (like `const std::function<void(std::string_view)>&`).
 pub fn import_save(game: &str, src_dir: &Path, targets: &[String], merge: bool, step: &dyn Fn(&str)) -> Result<(), String> {
     let cfg = get_game(game)?;
+    refuse_file_save(&cfg)?;
     if targets.iter().any(|target| target == "thor") {
         if let Some(reason) = thor_write_block(&cfg) {
             return Err(reason);
@@ -247,6 +249,16 @@ pub fn import_save(game: &str, src_dir: &Path, targets: &[String], merge: bool, 
         prune_backups(&backup_folder);
     }
     result
+}
+
+/// Importing unpacks a save *folder*; single save files (melonDS, PS2 memory cards) are synced
+/// as a whole instead, so importing is refused for them.
+fn refuse_file_save(cfg: &GameCfg) -> Result<(), String> {
+    let profile_file = cfg.emulator.as_deref().and_then(|id| crate::emulators::load().by_id(id).map(|profile| profile.is_file_save())).unwrap_or(false);
+    if profile_file || cfg.pc.as_deref().is_some_and(|pc| Path::new(pc).is_file()) {
+        return Err("This save is a single file. Importing works for save folders only; copy the file with “Continue on PC / Thor” instead.".into());
+    }
+    Ok(())
 }
 
 /// Imports into one side: backup, optional merge, write, verify.
