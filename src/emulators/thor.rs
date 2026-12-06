@@ -270,10 +270,20 @@ fn shell_glob(path: &str) -> String {
         .join("/")
 }
 
-/// Games the emulator brings itself (`games.dirs`): `(title ID, name from name_file)`.
+/// Games the emulator knows itself: `(title ID, name)` from `games.dirs` (name from name_file)
+/// or from `games.title_list`.
 pub fn pack_games(profile: &Profile) -> Vec<(String, Option<String>)> {
     let Some(games) = &profile.games else { return vec![] };
-    let Ok(dir) = expand(&games.dirs, &profile.vars(None, None, None)) else { return vec![] };
+    if let Some(list) = &games.title_list {
+        let Ok(file) = expand(list, &profile.vars(None, None, None)) else { return vec![] };
+        return ids::cemu_title_list(&read_text(&file))
+            .into_iter()
+            .filter(|(title_id, _)| profile.saves.title_id.fits(title_id))
+            .map(|(title_id, name)| (title_id, Some(name)))
+            .collect();
+    }
+    let Some(dirs) = &games.dirs else { return vec![] };
+    let Ok(dir) = expand(dirs, &profile.vars(None, None, None)) else { return vec![] };
     let name_file = games.name_file.clone().unwrap_or_default();
     let script = format!(
         "for d in {}/*/; do n=${{d%/}}; echo \"@@${{n##*/}}\"; [ -n {nf} ] && head -n1 \"$d\"{nf} 2>/dev/null; done",
@@ -391,6 +401,23 @@ mod tests {
         assert_eq!(resolved.save_root().as_deref(), Some(root));
         assert_eq!(vita3k.match_folder(&format!("{root}/PCSB00245")).as_deref(), Some("PCSB00245"));
         assert!(vita3k.saves.title_id.fits("pcse00120") && !vita3k.saves.title_id.fits("01007EF00011E000"));
+    }
+
+    #[test]
+    fn cemu_listing_uses_the_low_wii_u_title_id() {
+        let profiles = load_from(None);
+        let cemu = profiles.by_id("cemu").unwrap();
+        let resolved = Resolved { profile: cemu, bases: vec![], user: None, error: None };
+        let root = "/sdcard/Android/data/info.cemu.cemu/files/mlc01/usr/save/00050000";
+        let wildcards = resolved.wildcard_folders();
+        assert_eq!(wildcards, [format!("{root}/????????")]);
+        let folder = format!("{root}/101c9500");
+        assert_eq!(resolved.parse_listed(&wildcards, &folder), Some(("00050000101C9500".into(), folder.clone())));
+        assert_eq!(resolved.parse_listed(&wildcards, &format!("{root}/meta")), None);
+        assert_eq!(resolved.folders_for("00050000101C9500"), std::slice::from_ref(&folder));
+        assert_eq!(cemu.match_folder(&folder).as_deref(), Some("00050000101C9500"));
+        assert_eq!(resolved.save_root().as_deref(), Some(root));
+        assert!(cemu.saves.title_id.fits("00050000101c9500") && !cemu.saves.title_id.fits("00040000000EE000"));
     }
 
     #[test]

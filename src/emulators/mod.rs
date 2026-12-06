@@ -46,6 +46,8 @@ const BUILTIN: &[(&str, &str)] = &[
     ("yuzu.json", include_str!("../../profiles/yuzu.json")),
     // Vita3K: one folder per game, of user 00 only (as in the Thor app).
     ("vita3k.json", include_str!("../../profiles/vita3k.json")),
+    // Cemu (Wii U): mlc01/usr/save/00050000/<low>, names from its game list (as in the Thor app).
+    ("cemu.json", include_str!("../../profiles/cemu.json")),
 ];
 
 /// Longest allowed path template / note (characters).
@@ -79,11 +81,17 @@ pub struct Profile {
     pub art: Vec<String>,
 }
 
-/// Games the emulator brings itself: one sub folder per game, named by its title ID.
+/// Games the emulator knows itself: either one sub folder per game, named by its title ID
+/// (`dirs`, Peanuts' packs), or the emulator's own game list (`title_list`, Cemu's
+/// `title_list_cache.xml`). Exactly one of the two.
 #[derive(Deserialize, Serialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct GamesDirs {
-    pub dirs: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dirs: Option<String>,
+    /// Cemu's game list: `<title titleId="00050000101c9500"><name>…</name></title>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_list: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name_file: Option<String>,
 }
@@ -165,6 +173,9 @@ pub enum TitleIdKind {
     /// 3DS: full ID `00040000000EE000`, folders often use the low part `000ee000`.
     #[serde(rename = "3ds")]
     N3ds,
+    /// Wii U: full ID `00050000101C9500`, Cemu's save folders use the low part `101c9500`.
+    #[serde(rename = "wiiu")]
+    WiiU,
     /// PS Vita: four letters and five digits (`PCSE00120`).
     #[serde(rename = "vita")]
     Vita,
@@ -195,6 +206,7 @@ impl TitleIdKind {
     pub fn low_prefix(&self) -> Option<&'static str> {
         match self {
             TitleIdKind::N3ds => Some("00040000"),
+            TitleIdKind::WiiU => Some("00050000"),
             _ => None,
         }
     }
@@ -478,7 +490,12 @@ pub fn validate(profile: &Profile) -> Result<(), String> {
         return Err(format!("art: unknown source “{unknown}” (known: {})", ART_SOURCES.join(", ")));
     }
     if let Some(games) = &profile.games {
-        check_template("games.dirs", &games.dirs, &[PH_APPDATA])?;
+        match (&games.dirs, &games.title_list) {
+            (Some(dirs), None) => check_template("games.dirs", dirs, &[PH_APPDATA])?,
+            (None, Some(list)) if games.name_file.is_none() => check_template("games.title_list", list, &[PH_APPDATA])?,
+            (None, Some(_)) => return Err("games.name_file: only together with dirs".into()),
+            _ => return Err("games: needs either dirs or title_list".into()),
+        }
         if let Some(name_file) = &games.name_file {
             let plain = !name_file.is_empty() && name_file.len() <= 64 && !name_file.contains(['/', '\\', '{', '}']) && name_file != ".." && !has_control_chars(name_file);
             if !plain {
@@ -540,7 +557,7 @@ fn validate_saves(saves: &Saves) -> Result<(), String> {
         return Err("saves.folder: needs the title ID placeholder exactly once".into());
     }
     if saves.title_id.low_prefix().is_none() && *title_vars[0] == PH_TITLE_ID_LOW {
-        return Err("saves.folder: {title_id_low} is only for 3ds".into());
+        return Err("saves.folder: {title_id_low} is only for 3ds and wiiu".into());
     }
     let title_segment = format!("{{{}}}", title_vars[0]);
     if !saves.folder.split('/').any(|segment| segment == title_segment) {
@@ -663,7 +680,7 @@ mod tests {
         let profiles = load_from(None);
         assert!(profiles.errors.is_empty(), "{:?}", profiles.errors);
         let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
-        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k"]);
+        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k", "cemu"]);
         assert!(profiles.list.iter().all(|loaded| loaded.source == "builtin"));
         // The yuzu forks differ from Eden only in id, name and package (the same NAND layout).
         let eden = serde_json::to_value(builtin("eden").saves).unwrap();
@@ -774,7 +791,7 @@ mod tests {
         fs::write(dir.path().join("notes.txt"), "ignored").unwrap();
         let profiles = load_from(Some(dir.path()));
         let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
-        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k", "my-emu"]);
+        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "vita3k", "cemu", "my-emu"]);
         assert_eq!(profiles.by_id("eden-duo").unwrap().name, "My Eden Duo");
         assert_eq!(profiles.list[1].source, "user");
         let failed: Vec<&str> = profiles.errors.iter().map(|error| error.file.as_str()).collect();
