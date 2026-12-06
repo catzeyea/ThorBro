@@ -55,16 +55,26 @@ pub fn backup_dir(game: &str) -> Result<(PathBuf, String), String> {
 }
 
 /// Deletes the oldest backups so only `KEEP_BACKUPS` remain. Names start with a timestamp,
-/// so alphabetical order is chronological order.
+/// so alphabetical order is chronological order. Folders with the same timestamp
+/// (`<stamp>-thor` and its `<stamp>-thor-extdata`) count as one backup and go together.
 pub fn prune_backups(dir: &Path) {
     let Ok(read_dir) = fs::read_dir(dir) else { return };
     let mut entries: Vec<PathBuf> = read_dir.flatten().map(|entry| entry.path()).collect();
     entries.sort();
-    if entries.len() > KEEP_BACKUPS {
-        for old in &entries[..entries.len() - KEEP_BACKUPS] {
+    let stamp = |path: &PathBuf| backup_stamp(&path.file_name().unwrap_or_default().to_string_lossy());
+    let mut stamps: Vec<String> = entries.iter().map(stamp).collect();
+    stamps.dedup();
+    if stamps.len() > KEEP_BACKUPS {
+        let oldest = &stamps[..stamps.len() - KEEP_BACKUPS];
+        for old in entries.iter().filter(|path| oldest.contains(&stamp(path))) {
             let _ = fs::remove_dir_all(old);
         }
     }
+}
+
+/// The timestamp part of a backup folder name: `20250101-120000.2-thor-extdata` -> `20250101-120000.2`.
+fn backup_stamp(name: &str) -> String {
+    name.splitn(3, '-').take(2).collect::<Vec<_>>().join("-")
 }
 
 /// Creates a temporary folder in the data folder that is *not* deleted automatically
@@ -311,6 +321,23 @@ pub fn backup_side(side: &str, path: &str, backup: &Path) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pruning_keeps_a_save_and_its_extdata_together() {
+        let dir = tempfile::tempdir().unwrap();
+        for day in 1..=(KEEP_BACKUPS + 2) {
+            fs::create_dir(dir.path().join(format!("202501{day:02}-120000-thor"))).unwrap();
+        }
+        fs::create_dir(dir.path().join("20250101-120000-thor-extdata")).unwrap();
+        fs::create_dir(dir.path().join("20250117-120000-thor-extdata")).unwrap();
+        prune_backups(dir.path());
+        let mut left: Vec<String> = fs::read_dir(dir.path()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left.len(), KEEP_BACKUPS + 1, "{left:?}");
+        assert_eq!(left[0], "20250103-120000-thor");
+        assert!(left.contains(&"20250117-120000-thor-extdata".to_string()));
+        assert_eq!(backup_stamp("20250101-120000.2-pc"), "20250101-120000.2");
+    }
 
     #[test]
     fn swap_script_renames_aside_and_rolls_back() {

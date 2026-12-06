@@ -8,6 +8,7 @@
 //! Used by `commands.rs` (Tauri commands) and `cli.rs`. Builds on `snapshot.rs` and `transfer.rs`.
 
 use super::config::{state_dir, GameCfg};
+use super::extdata::{self, extdata_folder};
 use super::side_label;
 use super::snapshot::{info, newest, pc_snapshot, same, thor_snapshot, Snap, SnapInfo};
 use super::transfer::{backup_dir, backup_side, ensure_thor_parent, is_running, prune_backups, pull_dir, push_dir, stop_thor_pkg};
@@ -27,8 +28,8 @@ pub struct Status {
 /// Compares PC and Thor. Without a connected Thor, the Thor side is reported as missing.
 pub fn status(cfg: &GameCfg, connected: bool) -> Status {
     // `as_deref()` turns `Option<String>` into `Option<&str>` (borrows the text instead of copying it).
-    let pc = pc_snapshot(cfg.pc.as_deref());
-    let thor = if connected { thor_snapshot(cfg.thor.as_deref()) } else { None };
+    let pc = game_snapshot("pc", cfg.pc.as_deref());
+    let thor = if connected { game_snapshot("thor", cfg.thor.as_deref()) } else { None };
     Status { same: same(&pc, &thor), pc: info(&pc), thor: info(&thor) }
 }
 
@@ -73,9 +74,23 @@ pub fn thor_write_block(cfg: &GameCfg) -> Option<String> {
 
 /// Snapshots of both sides as `(source, destination)` for a sync towards `target`.
 fn snaps_for(cfg: &GameCfg, target: &str) -> (Option<Snap>, Option<Snap>) {
-    let pc = pc_snapshot(cfg.pc.as_deref());
-    let thor = thor_snapshot(cfg.thor.as_deref());
+    let pc = game_snapshot("pc", cfg.pc.as_deref());
+    let thor = game_snapshot("thor", cfg.thor.as_deref());
     if target == "pc" { (thor, pc) } else { (pc, thor) }
+}
+
+/// Snapshot of one side's save folder, plus the files of its 3DS extdata folder (keys prefixed
+/// with `extdata::SNAP_PREFIX`), so status, plan and the check after copying cover both.
+/// `None` if the save folder doesn't exist; a missing extdata folder adds nothing.
+fn game_snapshot(side: &str, path: Option<&str>) -> Option<Snap> {
+    let snap_of = |p: Option<&str>| if side == "pc" { pc_snapshot(p) } else { thor_snapshot(p) };
+    let mut snap = snap_of(path)?;
+    if let Some(extra) = path.and_then(extdata_folder).and_then(|folder| snap_of(Some(&folder))) {
+        for (rel, fingerprint) in extra {
+            snap.insert(format!("{}{rel}", extdata::SNAP_PREFIX), fingerprint);
+        }
+    }
+    Some(snap)
 }
 
 /// True if the snapshot is missing or contains no files.
@@ -129,17 +144,36 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
         let target_path = if target == "pc" { &pc_path } else { &thor_path };
         let backup = backup_folder.join(format!("{timestamp}-{side}"));
         backup_side(side, target_path, &backup)?;
+        if let Some(folder) = extdata_folder(target_path).filter(|folder| folder_exists(side, folder)) {
+            let name = extdata::backup_name(&format!("{timestamp}-{side}"));
+            backup_side(side, &folder, &backup_folder.join(name))?;
+        }
         prune_backups(&backup_folder);
         Some(backup.to_string_lossy().into_owned())
     } else {
         None
     };
 
-    let after = if target == "pc" {
-        copy_thor_to_pc(&thor_path, &pc_path, &timestamp)?
+    if target == "pc" {
+        copy_thor_to_pc(&thor_path, &pc_path, &timestamp)?;
     } else {
-        copy_pc_to_thor(&pc_path, &thor_path)?
-    };
+        copy_pc_to_thor(&pc_path, &thor_path)?;
+    }
+    // 3DS extdata travels with the save, but only if the source has some: a target's extdata is
+    // never removed just because the other side has none (the game may simply not use any).
+    let source_side = if target == "pc" { "thor" } else { "pc" };
+    let source_path = if target == "pc" { &thor_path } else { &pc_path };
+    let target_path = if target == "pc" { &pc_path } else { &thor_path };
+    if let (Some(src_folder), Some(dst_folder)) = (extdata_folder(source_path), extdata_folder(target_path)) {
+        if folder_exists(source_side, &src_folder) {
+            if target == "pc" {
+                copy_thor_to_pc(&src_folder, &dst_folder, &format!("{timestamp}-extdata"))?;
+            } else {
+                copy_pc_to_thor(&src_folder, &dst_folder)?;
+            }
+        }
+    }
+    let after = game_snapshot(target, Some(target_path));
     if !same(&src, &after) {
         let backup_location = backup_path.clone().unwrap_or_else(|| backup_folder.to_string_lossy().into_owned());
         return Err(format!("The files don't match after copying!\nBackup is in {backup_location}"));
@@ -147,19 +181,50 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
     Ok(backup_path)
 }
 
-/// Downloads the Thor save into a temporary folder, then mirrors it onto the PC folder.
-/// Returns the PC snapshot afterwards (for verification).
-fn copy_thor_to_pc(thor_path: &str, pc_path: &str, timestamp: &str) -> Result<Option<Snap>, String> {
+/// Does the folder exist on `side`?
+fn folder_exists(side: &str, path: &str) -> bool {
+    if side == "pc" {
+        Path::new(path).is_dir()
+    } else {
+        thor_snapshot(Some(path)).is_some()
+    }
+}
+
+/// Downloads a Thor folder into a temporary folder, then mirrors it onto the PC folder.
+fn copy_thor_to_pc(thor_path: &str, pc_path: &str, timestamp: &str) -> Result<(), String> {
     let temp: PathBuf = state_dir().join(format!("neu-{timestamp}"));
     let result = pull_dir(thor_path, &temp).and_then(|_| util::mirror(&temp, Path::new(pc_path)));
     let _ = fs::remove_dir_all(&temp);
-    result?;
-    Ok(pc_snapshot(Some(pc_path)))
+    result
 }
 
-/// Uploads the PC save to the Thor. Returns the Thor snapshot afterwards (for verification).
-fn copy_pc_to_thor(pc_path: &str, thor_path: &str) -> Result<Option<Snap>, String> {
+/// Uploads a PC folder to the Thor.
+fn copy_pc_to_thor(pc_path: &str, thor_path: &str) -> Result<(), String> {
     ensure_thor_parent(thor_path);
-    push_dir(Path::new(pc_path), thor_path)?;
-    Ok(thor_snapshot(Some(thor_path)))
+    push_dir(Path::new(pc_path), thor_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pc_snapshot_includes_the_3ds_extdata() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("sdmc/Nintendo 3DS/0/0");
+        let save = root.join("title/00040000/000ee000/data/00000001");
+        let ext = root.join("extdata/00000000/00000ee0");
+        fs::create_dir_all(&save).unwrap();
+        fs::write(save.join("main"), "save").unwrap();
+        let save_str = save.to_string_lossy().into_owned();
+        let without = game_snapshot("pc", Some(&save_str)).unwrap();
+        assert_eq!(without.keys().collect::<Vec<_>>(), ["main"]);
+
+        fs::create_dir_all(&ext).unwrap();
+        fs::write(ext.join("photo.bin"), "x").unwrap();
+        let with = game_snapshot("pc", Some(&save_str)).unwrap();
+        assert_eq!(with.keys().collect::<Vec<_>>(), ["[extdata]/photo.bin", "main"]);
+        // A missing save folder stays missing, even if extdata exists.
+        assert!(game_snapshot("pc", Some(&root.join("title/00040000/000ee000/data/x").to_string_lossy())).is_none());
+    }
 }

@@ -21,6 +21,7 @@
 // only what is re-exported with `pub use` is visible to the rest of the crate.
 mod ai;
 mod config;
+mod extdata;
 mod import;
 mod import_package;
 mod import_root;
