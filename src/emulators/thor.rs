@@ -131,7 +131,6 @@ fn search_bases(search: &Search) -> Vec<String> {
 }
 
 /// Placeholder that marks the title segment while listing (never a valid path character run).
-const WILD_SWITCH: &str = "????????????????";
 const WILD_LOW: &str = "????????";
 
 impl Resolved<'_> {
@@ -169,11 +168,16 @@ impl Resolved<'_> {
             .into_iter()
             .filter_map(|base| {
                 let mut vars = self.vars(base, None);
-                vars.insert(super::PH_TITLE_ID, WILD_SWITCH.into());
+                vars.insert(super::PH_TITLE_ID, self.wild_full());
                 vars.insert(super::PH_TITLE_ID_LOW, WILD_LOW.into());
                 expand(&self.profile.saves.folder, &vars).ok().map(|path| normalize_thor_path(&path))
             })
             .collect()
+    }
+
+    /// The `?` wildcard for a whole title ID of the profile's kind (16 for Switch, 9 for Vita).
+    fn wild_full(&self) -> String {
+        "?".repeat(self.profile.saves.title_id.id_len())
     }
 
     /// All existing save folders as `(title ID, path)`. Siblings like Peanuts' `<id>.work` and
@@ -209,18 +213,18 @@ impl Resolved<'_> {
             if pattern.len() != parts.len() {
                 continue;
             }
-            let index = pattern.iter().position(|segment| *segment == WILD_SWITCH || *segment == WILD_LOW)?;
+            let wild_full = self.wild_full();
+            let index = pattern.iter().position(|segment| *segment == wild_full || *segment == WILD_LOW)?;
             let segment = parts[index];
-            let title_id = if pattern[index] == WILD_LOW {
+            let kind = self.profile.saves.title_id;
+            let title_id = if pattern[index] == WILD_LOW && wild_full != WILD_LOW {
                 let low_ok = segment.len() == 8 && segment.chars().all(|c| c.is_ascii_hexdigit());
-                if !low_ok {
-                    continue;
-                }
-                format!("00040000{}", segment.to_uppercase())
+                let Some(prefix) = kind.low_prefix().filter(|_| low_ok) else { continue };
+                format!("{prefix}{}", segment.to_uppercase())
             } else {
-                let Some(title_id) = self.profile.saves.title_id.normalize(segment) else { continue };
+                let Some(title_id) = kind.normalize(segment) else { continue };
                 if segment != title_id {
-                    continue; // Switch folders are uppercase; anything else isn't a save folder.
+                    continue; // Switch and Vita folders are uppercase; anything else isn't a save folder.
                 }
                 title_id
             };
@@ -245,7 +249,7 @@ impl Resolved<'_> {
     /// The folder that directly holds the per-game save folders (`…/saves`, `…/<user>`).
     pub fn save_root(&self) -> Option<String> {
         let first = self.wildcard_folders().into_iter().next()?;
-        let index = first.find(WILD_SWITCH).or_else(|| first.find(WILD_LOW))?;
+        let index = first.find(&self.wild_full()).or_else(|| first.find(WILD_LOW))?;
         Some(first[..index].trim_end_matches('/').to_string())
     }
 }
@@ -370,6 +374,23 @@ mod tests {
         assert_eq!(resolved.parse_listed(&wildcards, &good).map(|hit| hit.0).as_deref(), Some("01007EF00011E000"));
         assert_eq!(resolved.parse_listed(&wildcards, &orphan), None, "orphan user folders are ignored");
         assert_eq!(resolved.data_root().as_deref(), Some("/sdcard/Android/data/dev.igawa6.edenduo"));
+    }
+
+    #[test]
+    fn vita3k_listing_uses_vita_title_ids() {
+        let profiles = load_from(None);
+        let vita3k = profiles.by_id("vita3k").unwrap();
+        let resolved = Resolved { profile: vita3k, bases: vec![], user: None, error: None };
+        let root = "/sdcard/Android/data/org.vita3k.emulator/files/vita/ux0/user/00/savedata";
+        let wildcards = resolved.wildcard_folders();
+        assert_eq!(wildcards, [format!("{root}/?????????")]);
+        let parse = |line: String| resolved.parse_listed(&wildcards, &line);
+        assert_eq!(parse(format!("{root}/PCSE00120")), Some(("PCSE00120".into(), format!("{root}/PCSE00120"))));
+        assert_eq!(parse(format!("{root}/pcse00120")), None, "Vita3K writes the ID in capitals");
+        assert_eq!(parse(format!("{root}/123456789")), None);
+        assert_eq!(resolved.save_root().as_deref(), Some(root));
+        assert_eq!(vita3k.match_folder(&format!("{root}/PCSB00245")).as_deref(), Some("PCSB00245"));
+        assert!(vita3k.saves.title_id.fits("pcse00120") && !vita3k.saves.title_id.fits("01007EF00011E000"));
     }
 
     #[test]

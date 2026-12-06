@@ -6,7 +6,7 @@ folders, nothing else.
 
 - Built-in profiles live in this folder and are compiled into ThorBro (`src/emulators/mod.rs`).
   Eden, Eden Duo, Peanuts and Azahar were checked on a real AYN Thor. Citron, Sudachi and yuzu use
-  Eden's NAND layout, as in the Thor app; they haven't been checked on a Thor yet.
+  Eden's NAND layout, as in the Thor app; they and Vita3K haven't been checked on a Thor yet.
 - Your own profiles go into `~/.config/thorBro/profiles/*.json` (Windows:
   `%APPDATA%\thorBro\profiles`, macOS: `~/Library/Application Support/thorBro/profiles`).
   A profile there with the same `id` as a built-in one replaces it.
@@ -43,7 +43,7 @@ folders, nothing else.
 | `console` | yes | ES-DE system id, e.g. `switch`, `n3ds`. |
 | `games` | no | `{ "dirs": "<folder>", "name_file": "<file>" }`: one sub folder per game, named by its title ID. The first line of `name_file` may hold the name (`# Game profile of NAME (…` or `# NAME (…`). |
 | `saves.folder` | yes | The save folder of one game. Must contain the title ID placeholder as a whole path part. |
-| `saves.title_id` | yes | `switch` (16 hex digits, `{title_id}`) or `3ds` (`{title_id_low}`: the last 8 hex digits in lowercase, or `{title_id}`). |
+| `saves.title_id` | yes | `switch` (16 hex digits, `{title_id}`), `3ds` (`{title_id_low}`: the last 8 hex digits in lowercase, or `{title_id}`) or `vita` (four letters and five digits, `PCSE00120`, `{title_id}`; taken from ROM names like `Game [PCSE00120].vpk`). |
 | `saves.base` | no | Defines `{base}`: either `{ "path": "…", "ini": { "file", "section", "key" } }` (the ini value wins if it is set) or `{ "search": { "marker": "sdmc/Nintendo 3DS", "depth": 5 } }` (a folder found on any storage that ends in `marker`; `{base}` is the part before it). |
 | `saves.user` | no | Defines `{user}`. Only `"resolver": "switch-profiles-dat"`: the user folder from yuzu-style `profiles.dat` (`file`), optionally the slot from an ini key (`index`). |
 | `saves.write` | no | `false` = ThorBro reads and backs up saves but never writes them to the Thor. Default `true`. |
