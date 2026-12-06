@@ -23,6 +23,7 @@ mod ai;
 mod config;
 mod extdata;
 mod import;
+mod ps2card;
 mod import_package;
 mod import_root;
 mod scan;
@@ -36,7 +37,8 @@ pub use import::{check_root, import_save, prepare_import, scan_thor_sources, Pre
 pub use scan::{scan_pc, scan_thor, Cand};
 pub(crate) use scan::thor_stats;
 pub use snapshot::{info, snapshot, SnapInfo};
-pub use sync::{plan_sync, run_sync, status, Plan, Status};
+pub use ps2card::Card as Ps2Card;
+pub use sync::{is_ps2_card, plan_sync, read_card, run_sync, status, Plan, Status};
 
 use regex::Regex;
 use std::sync::OnceLock;

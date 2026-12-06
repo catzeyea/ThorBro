@@ -1120,3 +1120,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .drop-card-title { font-weight: 700; font-size: 22px; }
 .drop-card-info { font-size: 15px; color: var(--body); overflow-wrap: anywhere; }
 .drop-card-info b { color: var(--orange); font-weight: 600; }
+
+/* PS2 memory card sync: what changes per game */
+ul.card-diff { margin: 2px 0 4px; padding-left: 20px; max-height: 120px; overflow: auto; }
+b.warn { color: var(--warn, #e0a030); }

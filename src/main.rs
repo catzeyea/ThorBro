@@ -107,6 +107,7 @@ fn main() {
             commands::games,
             commands::game_status,
             commands::plan_sync,
+            commands::ps2_cards,
             commands::run_sync,
             commands::scan_game,
             commands::peek,
