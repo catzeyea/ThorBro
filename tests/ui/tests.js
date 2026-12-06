@@ -408,9 +408,9 @@
 
     // ---- Thor log (thorlog.js): live logcat lines, level and app filters, save to PC, the app's own logs
     H.log.lines = ["12-06 01:00:00.000  100  100 I Tag: hello", "12-06 01:00:01.000  100  100 E Tag: broken thing"];
-    check("sidebar has a Thor log button", !$("#side-log").classList.contains("hidden"));
-    $("#side-log").click();
-    await until(() => S.modalOpen && document.querySelectorAll(".log-view span").length === 2);
+    check("the log has its own tab, no sidebar button", !!document.querySelector('.tab[data-tab="log"]') && !$("#side-log"));
+    document.querySelector('.tab[data-tab="log"]').click();
+    await until(() => S.tab === "log" && document.querySelectorAll(".log-view span").length === 2);
     check("the log shows logcat's lines, errors marked", document.querySelectorAll(".log-view span").length === 2 && !!document.querySelector(".log-view .log-E"),
       $(".log-view")?.textContent);
     check("logcat starts at Info and up for all apps", H.log.started[0]?.level === "I" && !H.log.started[0]?.package, JSON.stringify(H.log.started));
@@ -438,9 +438,12 @@
     $("#log-view").dispatchEvent(new Event("change"));
     await until(() => $(".log-view").textContent.includes("moves-2026"));
     check("the ThorBro app's own logs can be read", $(".log-view").textContent.includes("moves-2026") && $("#log-level").classList.contains("hidden"));
-    $("#log-close").click();
-    await until(() => !S.modalOpen);
-    check("closing stops logcat", !H.log.running);
+    $("#log-view").value = "system";
+    $("#log-view").dispatchEvent(new Event("change"));
+    await until(() => H.log.running);
+    showTab("files");
+    await until(() => !H.log.running);
+    check("leaving the Log tab stops logcat", !H.log.running && S.tab === "files");
     document.querySelectorAll(".toast").forEach((t) => t.remove());
 
     // ---- grid view (files.js: setView): tiles side by side, thumbnails for pictures, arrows move by tile and line

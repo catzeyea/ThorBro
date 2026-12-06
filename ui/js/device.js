@@ -8,14 +8,16 @@
 
 document.querySelectorAll(".tab").forEach((button) => (button.onclick = () => showTab(button.dataset.tab)));
 
-/** Switches to "start", "files", "saves" or "stream". */
+/** Switches to "start", "files", "saves", "stream" or "log". */
 function showTab(tab) {
+  if (S.tab === "log" && tab !== "log") logLeave(); // thorlog.js: logcat only runs while the tab is open
   S.tab = tab;
   document.querySelectorAll(".tab").forEach((button) => button.classList.toggle("active", button.dataset.tab === tab));
   document.querySelectorAll(".page").forEach((page) => page.classList.toggle("active", page.id === "page-" + tab));
   if (tab === "start") { renderStart(); checkPins(); statusTick(); } // pins.js: pinned folders may have changed; status.js
   if (tab === "saves") loadGames();
   if (tab === "stream") streamStatus();
+  if (tab === "log") logEnter();
 }
 
 // ---------------------------------------------------------------- Device status
