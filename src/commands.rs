@@ -153,6 +153,26 @@ pub async fn esde_import(request: esde_import::ImportRequest) -> CmdResult<Vec<e
     run_blocking(move || esde_import::apply(&request)).await
 }
 
+/// "Create game folders" (no ES-DE on the Thor): `<library>/<system>` with a systeminfo.txt each.
+/// Refused where nothing may be put (Android/, ThorBro/). The UI reloads the places afterwards.
+#[tauri::command]
+pub async fn create_game_folders(state: State<'_, AppState>, library: String, systems: Vec<String>) -> CmdResult<Vec<esde_import::ImportResult>> {
+    let guard = guard(&state);
+    run_blocking(move || {
+        if let Some(why) = guard.paste_refusal(&library) {
+            return Err(why);
+        }
+        esde_import::create_library(&library, &systems)
+    })
+    .await
+}
+
+/// Systems ticked at first in "Create game folders".
+#[tauri::command]
+pub fn common_systems() -> Vec<&'static str> {
+    esde_import::COMMON_SYSTEMS.to_vec()
+}
+
 /// All systems the user can pick for a folder ThorBro doesn't recognize.
 #[tauri::command]
 pub fn known_systems() -> Vec<systems::KnownSystem> {

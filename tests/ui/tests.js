@@ -382,6 +382,30 @@
     goBack();
     await until(() => FM.status === "ready" && S.cwd === "/sdcard");
 
+    // ---- create game folders (esde.js): no ES-DE on the Thor → ROMs/<system> with systeminfo.txt
+    H.knownSystems = [{ id: "snes", full: "Super Nintendo" }, { id: "gba", full: "Nintendo Game Boy Advance" }, { id: "psx", full: "Sony PlayStation" }];
+    check("the no-games-folder hint offers to create game folders", !$("#no-lib").classList.contains("hidden") && !!$("#btn-create-folders"));
+    $("#btn-create-folders").click();
+    await until(() => S.modalOpen && document.querySelector(".create-sys"));
+    const sysChecks = () => [...document.querySelectorAll(".create-sys input")];
+    check("common systems start ticked, others not", sysChecks().map((c) => c.checked).join() === "true,true,false", sysChecks().map((c) => c.checked).join());
+    check("the preview names the folders and the target", $(".create-preview").textContent === "Creates 2 folders in /sdcard/ROMs: snes, gba", $(".create-preview").textContent);
+    sysChecks()[2].click();
+    check("ticking one more updates the preview", $(".create-preview").textContent.includes("snes, gba, psx"));
+    $("#create-ok").click();
+    await until(() => !S.modalOpen && H.fs.has("/sdcard/ROMs/psx/systeminfo.txt"));
+    check("Create makes the folders with their systeminfo.txt", ["snes", "gba", "psx"].every((id) => H.fs.has(`/sdcard/ROMs/${id}/systeminfo.txt`)));
+    await until(() => (H.addedLibraries || []).includes("/sdcard/ROMs"));
+    check("the new ROMs folder becomes the games folder", (H.addedLibraries || []).includes("/sdcard/ROMs"));
+    await until(() => S.cwd === "/sdcard/ROMs");
+    check("Files opens the new games folder", S.cwd === "/sdcard/ROMs", S.cwd);
+    for (const p of [...H.fs.keys()]) if (p.startsWith("/sdcard/ROMs")) H.fs.delete(p);
+    H.knownSystems = null;
+    document.querySelectorAll(".toast").forEach((t) => t.remove()); // they would cover rows the drag tests below aim at
+    go("/sdcard");
+    refreshListing("/sdcard");
+    await until(() => FM.status === "ready" && S.cwd === "/sdcard" && !names().includes("ROMs"));
+
     // ---- grid view (files.js: setView): tiles side by side, thumbnails for pictures, arrows move by tile and line
     H.fs.set("/sdcard/Shot.png", { dir: false, size: 4242, mtime: 1700000000 });
     refreshListing("/sdcard");

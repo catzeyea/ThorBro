@@ -348,6 +348,57 @@ fn write_info(
     }
 }
 
+// --- New games folder (no ES-DE on the Thor) ---------------------------------------------------
+
+/// Systems ticked at first in "Create game folders" (the common ones on the Thor).
+pub const COMMON_SYSTEMS: &[&str] =
+    &["nes", "snes", "n64", "gc", "wii", "wiiu", "switch", "gb", "gbc", "gba", "nds", "n3ds", "psx", "ps2", "psp", "psvita", "megadrive", "dreamcast"];
+
+/// Shell script that creates `<library>/<id>` with its `systeminfo.txt` for every system in
+/// `ids`. One line per system: `<id>|OK`, `<id>|EXISTS` (the info file was there, kept) or
+/// `<id>|FAILED`. Unknown ids are left out.
+fn create_script(library: &str, ids: &[String]) -> String {
+    let mut script = String::new();
+    for id in ids {
+        let Some(known) = systems::by_id(id) else { continue };
+        let dir = format!("{library}/{}", known.id);
+        script += &format!(
+            "if mkdir -p {q}; then r=$({w}); else r=FAILED; fi; echo {id}\\|$r\n",
+            q = shell_quote(&dir),
+            w = write_command(&dir, &systeminfo_content(known), false),
+            id = known.id,
+        );
+    }
+    script
+}
+
+/// Creates a games folder `library` (normally `<storage>/ROMs`) with one folder per system in
+/// `ids`, each with an ES-DE style `systeminfo.txt`. Existing folders and info files are kept.
+pub fn create_library(library: &str, ids: &[String]) -> Result<Vec<ImportResult>, String> {
+    let library = settings::clean_path(library)?;
+    let script = create_script(&library, ids);
+    if script.is_empty() {
+        return Err("No known system chosen".into());
+    }
+    let output = crate::adb::sh_script(&script);
+    Ok(parse_create(&output.stdout, ids))
+}
+
+fn parse_create(output: &str, ids: &[String]) -> Vec<ImportResult> {
+    ids.iter()
+        .filter(|id| systems::by_id(id).is_some())
+        .map(|id| {
+            let answer = output.lines().find_map(|line| line.trim().strip_prefix(&format!("{id}|")));
+            let (ok, text) = match answer {
+                Some("OK") => (true, "created"),
+                Some("EXISTS") => (true, "was there already, kept"),
+                _ => (false, "couldn't be created"),
+            };
+            ImportResult { folder: id.clone(), ok, text: text.into() }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -458,5 +509,19 @@ mod tests {
 
         let script = scan_script("/sdcard/my roms");
         assert!(script.starts_with("cd '/sdcard/my roms' || exit 1;"));
+    }
+
+    #[test]
+    fn new_games_folder_script_and_results() {
+        let ids = vec!["snes".to_string(), "nope".to_string(), "n3ds".to_string()];
+        let script = create_script("/sdcard/ROMs", &ids);
+        assert_eq!(script.lines().count(), 2, "unknown systems are left out");
+        assert!(script.starts_with("if mkdir -p /sdcard/ROMs/snes; then r=$(if [ -e /sdcard/ROMs/snes/systeminfo.txt ]; then echo EXISTS; exit 0; fi;"), "{script}");
+        assert!(script.contains("echo snes\\|$r"));
+        let results = parse_create("snes|OK\nn3ds|EXISTS\n", &ids);
+        let seen: Vec<(&str, bool, &str)> = results.iter().map(|r| (r.folder.as_str(), r.ok, r.text.as_str())).collect();
+        assert_eq!(seen, [("snes", true, "created"), ("n3ds", true, "was there already, kept")]);
+        assert!(!parse_create("", &ids)[0].ok);
+        assert!(COMMON_SYSTEMS.iter().all(|id| systems::by_id(id).is_some()));
     }
 }

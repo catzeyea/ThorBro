@@ -144,10 +144,12 @@ async function addConsoleDialog() {
     title: "Add a console or a folder",
     html: true,
     body: `ThorBro shows the games in the ES-DE <b>ROMs</b> folders on your Thor, one block per console folder.<br><br>
-      To add another folder: open it in Files and press <b>“Set games folder”</b>. New console folders inside a games folder show up here by themselves.`,
-    buttons: [["Cancel", null, ""], ["Open Files", "files", "primary"]],
+      To add another folder: open it in Files and press <b>“Set games folder”</b>. New console folders inside a games folder show up here by themselves.<br><br>
+      No ES-DE on your Thor, or a console folder missing? <b>Create game folders</b> makes them for you.`,
+    buttons: [["Cancel", null, ""], ["Create game folders …", "create", ""], ["Open Files", "files", "primary"]],
   });
   if (choice === "files") showTab("files");
+  if (choice === "create") createGameFolders(); // esde.js
 }
 
 /** "+ Add emulator": which emulators ThorBro knows for this console, and how to add your own. */

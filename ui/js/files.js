@@ -184,6 +184,7 @@ async function setGamesFolder(openFolderOnly = false) {
 }
 
 $("#btn-lib-hint").onclick = () => setGamesFolder();
+$("#btn-create-folders").onclick = () => createGameFolders(); // esde.js
 
 // ---------------------------------------------------------------- System of a folder
 
@@ -753,7 +754,13 @@ async function queueThumbnails() {
 
 /** Switches between list and grid (remembered per PC). */
 function setView(view) {
+  // Keep the first visible entry at the top: line positions differ between list and grid.
+  const list = $("#filelist");
+  const before = layout();
+  const first = Math.floor(list.scrollTop / before.h) * before.cols;
   applyView(view);
+  const after = layout();
+  list.scrollTop = Math.floor(first / after.cols) * after.h;
   try { localStorage.setItem("fileView", FM.view); } catch (_) { /* not remembered */ }
   for (const row of ROWS.values()) row._y = row._content = null; // new places and contents
   renderFiles();
