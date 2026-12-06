@@ -1591,6 +1591,15 @@
         callsOf("plan_sync")[0].args.target === "pc", JSON.stringify(callsOf("set_save_folder")));
       await until(() => $("#modal").classList.contains("hidden"));
 
+      // PS2 memory cards: the confirmation lists per game what the copy changes, losses first.
+      const cs = (folder, title) => ({ folder, title, serial: null, modified: 1 });
+      const cardText = cardDiffText({ dst_name: "Thor", card: { diff: {
+        newer_on_card: [{ card: cs("BA", "Devil May Cry 3"), backup: cs("BA", null) }], only_on_card: [cs("BB", "Okami")],
+        newer_in_backup: [], only_in_backup: [cs("BC", "Ico")], unchanged: [cs("BD", null), cs("BE", null)] } } });
+      check("saves: PS2 card diff names lost games first, then added ones, and warns about closing NetherSX2",
+        cardText.indexOf("Devil May Cry 3") < cardText.indexOf("Okami") && cardText.indexOf("Okami") < cardText.indexOf("Ico") &&
+        cardText.includes("will be lost") && cardText.includes("2 unchanged") && cardText.includes("Close NetherSX2"), cardText);
+
       // "+ Add a game save": step 1 (search, emulators with a save first, others greyed), step 2 (one folder), add.
       const box = () => $("#modal-box");
       const typeSearch = (text) => { const input = box().querySelector("input.search"); input.value = text; input.dispatchEvent(new Event("input")); };

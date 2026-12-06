@@ -668,6 +668,28 @@ pub async fn plan_sync(name: String, target: String) -> CmdResult<saves::Plan> {
     run_blocking(move || Ok(saves::plan_sync(&saves::get_game(&name)?, &target))).await
 }
 
+/// Both PS2 memory cards of entry `name` (PC and, if connected, Thor) with the games on them.
+#[derive(Serialize)]
+pub struct Ps2Cards {
+    pc: Option<saves::Ps2Card>,
+    thor: Option<saves::Ps2Card>,
+}
+
+/// Reads the PS2 memory cards of a card entry (the Thor card is fetched first).
+#[tauri::command]
+pub async fn ps2_cards(name: String, connected: bool) -> CmdResult<Ps2Cards> {
+    run_blocking(move || {
+        let cfg = saves::get_game(&name)?;
+        if !saves::is_ps2_card(&cfg) {
+            return Err("This save isn't a PS2 memory card".into());
+        }
+        let pc = cfg.pc.as_deref().map(|path| saves::read_card("pc", Some(path)));
+        let thor = cfg.thor.as_deref().filter(|_| connected).map(|path| saves::read_card("thor", Some(path)));
+        Ok(Ps2Cards { pc, thor })
+    })
+    .await
+}
+
 /// Performs the sync. Returns the backup folder, if a backup was made.
 #[tauri::command]
 pub async fn run_sync(name: String, target: String, stop_pkg: Option<String>) -> CmdResult<Option<String>> {
