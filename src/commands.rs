@@ -750,6 +750,12 @@ pub async fn fetch_art(items: Vec<art::FetchItem>) -> CmdResult<Vec<bool>> {
     run_blocking(move || Ok(art::fetch(&items))).await
 }
 
+/// Thumbnails for the Files grid: copies the pictures into the cover cache, one key (or `None`) each.
+#[tauri::command]
+pub async fn thumbnails(pictures: Vec<art::Picture>) -> CmdResult<Vec<Option<String>>> {
+    run_blocking(move || Ok(art::thumbnails(&pictures))).await
+}
+
 /// The save folder of a game in one emulator, checked again right now (step 2 of the dialog).
 #[tauri::command]
 pub async fn find_save(emulator: String, title_id: String) -> CmdResult<Option<catalog::SaveEntry>> {

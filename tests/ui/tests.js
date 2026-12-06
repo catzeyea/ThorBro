@@ -382,6 +382,32 @@
     goBack();
     await until(() => FM.status === "ready" && S.cwd === "/sdcard");
 
+    // ---- grid view (files.js: setView): tiles side by side, thumbnails for pictures, arrows move by tile and line
+    H.fs.set("/sdcard/Shot.png", { dir: false, size: 4242, mtime: 1700000000 });
+    refreshListing("/sdcard");
+    await until(() => FM.status === "ready" && names().includes("Shot.png"));
+    check("view toggle starts as list", FM.view === "list" && $("#view-toggle").textContent === "Grid");
+    $("#view-toggle").click();
+    await until(() => rowByName("Shot.png") && !$("img.thumb", rowByName("Shot.png")).hidden);
+    const tiles = rowEls().map((r) => r.getBoundingClientRect());
+    check("grid: several tiles on one line", FM.view === "grid" && $("#filelist").classList.contains("grid") && tiles.filter((b) => Math.abs(b.top - tiles[0].top) < 1).length > 1,
+      tiles.slice(0, 4).map((b) => `${Math.round(b.left)},${Math.round(b.top)}`).join(" "));
+    check("grid: a picture shows its thumbnail", !$("img.thumb", rowByName("Shot.png")).hidden && callsOf("thumbnails").some((c) => c.args.pictures.some((p) => p.path === "/sdcard/Shot.png")));
+    check("grid: other files get no thumbnail request", !callsOf("thumbnails").some((c) => c.args.pictures.some((p) => !/\.png$/.test(p.path))));
+    $("#filelist").focus();
+    selectOnly(S.shown[0].name);
+    key("ArrowRight");
+    check("grid: Right moves to the next tile", FM.focus === S.shown[1].name, FM.focus);
+    const cols = layout().cols;
+    key("ArrowDown");
+    check("grid: Down moves a whole line", FM.focus === S.shown[Math.min(S.shown.length - 1, 1 + cols)].name, `${FM.focus} cols=${cols}`);
+    $("#view-toggle").click();
+    check("back to the list: one row per line", FM.view === "list" && !$("#filelist").classList.contains("grid") && $("#view-toggle").textContent === "Grid");
+    H.fs.delete("/sdcard/Shot.png");
+    refreshListing("/sdcard");
+    await until(() => FM.status === "ready" && !names().includes("Shot.png"));
+    clearSelection();
+
     // ---- folder scan (scan.rs): info once, preview, Switch question, one Move, Ctrl+Z undoes the whole scan
     for (const n of ["Game.gba", "Mario.nsp", "Other.iso"]) H.fs.set(`/sdcard/Download/${n}`, { dir: false, size: 1000, mtime: 1700000000 });
     const scanItem = (name, group, extra = {}) => ({ name, path: `/sdcard/Download/${name}`, dir: false, size: 1000, group, target: null, reason: "why", on: false, ask_key: null, ask_name: null, ...extra });

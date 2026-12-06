@@ -619,18 +619,30 @@ function updateBand(e) {
   band.style.top = `${top}px`;
   band.style.width = `${Math.abs(x - BAND.x0)}px`;
   band.style.height = `${bottom - top}px`;
-  // Rows are full width and fixed height, so the covered rows follow from the band's top and bottom.
+  // Rows (and grid tiles) have a fixed size, so the covered ones follow from the band's edges.
   const count = S.shown.length;
-  const first = Math.floor(top / ROW_HEIGHT_PX);
-  const last = Math.min(count - 1, Math.floor(Math.max(top, bottom - 1) / ROW_HEIGHT_PX));
+  const { cols, w, h } = layout(); // files.js
+  const firstLine = Math.floor(top / h);
+  const lastLine = Math.floor(Math.max(top, bottom - 1) / h);
+  const left = Math.min(BAND.x0, x);
+  const right = Math.max(BAND.x0, x);
+  const firstCol = w ? Math.min(cols - 1, Math.floor(left / w)) : 0;
+  const lastCol = w ? Math.min(cols - 1, Math.floor(Math.max(left, right - 1) / w)) : 0;
+  const covered = [];
+  for (let line = firstLine; line <= lastLine; line++) {
+    for (let col = firstCol; col <= lastCol; col++) {
+      const i = line * cols + col;
+      if (i < count) covered.push(i);
+    }
+  }
   const picked = new Set(BAND.base);
-  for (let i = first; i <= last; i++) {
+  for (const i of covered) {
     const name = S.shown[i].name;
     if (BAND.base.has(name)) picked.delete(name);
     else picked.add(name);
   }
   FM.picked = picked;
-  if (first <= last) FM.focus = S.shown[y > BAND.y0 ? last : first].name;
+  if (covered.length) FM.focus = S.shown[y > BAND.y0 ? covered[covered.length - 1] : covered[0]].name;
   afterSelection();
   autoScroll(e, true);
 }
