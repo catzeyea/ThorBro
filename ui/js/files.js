@@ -21,6 +21,11 @@ const ROW_HEIGHT_PX = 36;
 const OVERSCAN_ROWS = 8;
 /** Empty space below the last row: room to start a rubber band or right-click the background. */
 const LIST_BOTTOM_PAD_PX = 48;
+/** Grid view: smallest tile width and the tile height in px (tiles stretch to fill the width). */
+const TILE_MIN_W_PX = 150;
+const TILE_H_PX = 150;
+/** Thumbnails copied from the Thor at a time (grid view). */
+const THUMB_BATCH = 4;
 /** Rapid navigation (holding Backspace, quick double-clicks) only lists the folder you end up in. */
 const LISTING_DEBOUNCE_MS = 60;
 /** The loading bar only appears if a listing takes longer than this (no flicker for fast ones). */
@@ -48,6 +53,8 @@ const FM = {
   undo: null,
   /** Filter text of the search box (search.js): only names containing it are shown. */
   query: "",
+  /** "list" or "grid" (remembered per PC). */
+  view: "list",
   picked: new Set(),   // names of the selected entries in the open folder
   anchor: null,        // name where a Shift range starts
   focus: null,         // name of the keyboard cursor row
@@ -551,7 +558,6 @@ function renderFiles(placeholder) {
     requestAnimationFrame(() => FM.index.has(name) && scrollToRow(FM.index.get(name)));
   }
   $("#hide-empty-wrap").classList.toggle("hidden", !lib);
-  $("#list-sizer").style.height = `${S.shown.length * ROW_HEIGHT_PX + LIST_BOTTOM_PAD_PX}px`;
   // No Thor: the "No Thor connected" card replaces the list head and rows.
   const offline = FM.status === "offline";
   $("#list-wrap").classList.toggle("offline", offline);
@@ -578,14 +584,28 @@ function requestRender() {
 }
 
 /** Puts the rows for the visible part of the list into the DOM and updates them. */
+/**
+ * Geometry of the list: `cols` entries per line, each `w` px wide (0 = full width) and `h` px high.
+ * The list view has one full-width row per line, the grid view as many tiles as fit.
+ */
+function layout() {
+  if (FM.view !== "grid") return { cols: 1, w: 0, h: ROW_HEIGHT_PX };
+  const width = $("#filelist").clientWidth || 800;
+  const cols = Math.max(1, Math.floor(width / TILE_MIN_W_PX));
+  return { cols, w: Math.floor(width / cols), h: TILE_H_PX };
+}
+
 function renderRows() {
   const list = $("#filelist");
   const sizer = $("#list-sizer");
   const count = S.shown.length;
   const top = list.scrollTop;
   const height = list.clientHeight || 600;
-  const first = Math.max(0, Math.floor(top / ROW_HEIGHT_PX) - OVERSCAN_ROWS);
-  const last = Math.min(count, Math.ceil((top + height) / ROW_HEIGHT_PX) + OVERSCAN_ROWS);
+  const { cols, h } = layout();
+  const height_ = `${Math.ceil(count / cols) * h + LIST_BOTTOM_PAD_PX}px`;
+  if (sizer.style.height !== height_) sizer.style.height = height_;
+  const first = Math.max(0, (Math.floor(top / h) - OVERSCAN_ROWS) * cols);
+  const last = Math.min(count, (Math.ceil((top + height) / h) + OVERSCAN_ROWS) * cols);
   const wanted = new Set();
   for (let i = first; i < last; i++) wanted.add(S.shown[i].name);
   // The row being renamed stays, even when scrolled away, so its text field survives.
@@ -607,12 +627,13 @@ function renderRows() {
     const index = FM.index.get(name);
     updateRow(row, S.shown[index], index);
   }
+  if (FM.view === "grid") queueThumbnails(); // thumbnails of the pictures in view
 }
 
 function createRow() {
   const row = document.createElement("div");
   row.className = "row";
-  row.innerHTML = `<span class="ic"></span><span class="nm"></span><span class="info"></span><span class="sz"></span><span class="dt"></span>`;
+  row.innerHTML = `<span class="ic"></span><span class="nm"></span><span class="info"></span><span class="sz"></span><span class="dt"></span><img class="thumb" alt="" hidden>`;
   return row;
 }
 
@@ -623,9 +644,13 @@ function formatTime(seconds) {
 
 /** Brings one row up to date. Text is only rewritten when the entry's data changed. */
 function updateRow(row, entry, index) {
-  if (row._y !== index) {
-    row.style.transform = `translateY(${index * ROW_HEIGHT_PX}px)`;
-    row._y = index;
+  const { cols, w, h } = layout();
+  const place = `${index}|${cols}|${w}`;
+  if (row._y !== place) {
+    const x = (index % cols) * w;
+    row.style.transform = w ? `translate(${x}px, ${Math.floor(index / cols) * h}px)` : `translateY(${index * h}px)`;
+    row.style.width = w ? `${w}px` : "";
+    row._y = place;
   }
   row._entry = entry;
   const path = joinPath(S.cwd, entry.name);
@@ -641,10 +666,15 @@ function updateRow(row, entry, index) {
   row.classList.toggle("faded", !!(system && system.count === 0));
   if (FM.edit && FM.edit.name === entry.name) return; // the text field owns the name cell
   const systemKey = system ? `${system.id}|${system.full}|${system.origin}|${system.count}` : "";
-  const content = `${entry.name}\u0000${entry.dir}\u0000${entry.size}\u0000${entry.mtime}\u0000${systemKey}\u0000${pooled}`;
+  const thumb = FM.view === "grid" ? thumbUrl(path, entry) : null;
+  const content = `${entry.name}\u0000${entry.dir}\u0000${entry.size}\u0000${entry.mtime}\u0000${systemKey}\u0000${pooled}\u0000${thumb}`;
   if (row._content === content) return;
   row._content = content;
-  const [, name, info, size, date] = row.children;
+  const [, name, info, size, date, img] = row.children;
+  if (thumb) img.src = thumb;
+  else img.removeAttribute("src");
+  img.hidden = !thumb;
+  row.classList.toggle("has-thumb", !!thumb);
   name.textContent = entry.name;
   name.title = entry.name;
   size.textContent = entry.dir ? "" : human(entry.size);
@@ -673,6 +703,74 @@ $("#filelist").addEventListener("scroll", requestRender, { passive: true });
 const listResizeObserver = new ResizeObserver(() => { alignHeader(); requestRender(); });
 listResizeObserver.observe($("#filelist"));
 listResizeObserver.observe($("#list-sizer")); // the scrollbar comes and goes with the row count
+
+// ---------------------------------------------------------------- Grid view and thumbnails
+
+/** Thumbnail cache keys by "path|mtime|size": a key (art.rs cache), null (no thumbnail) or "pending". */
+const THUMBS = new Map();
+const THUMB_QUEUE = { running: false };
+
+const thumbId = (path, entry) => `${path}|${entry.mtime}|${entry.size}`;
+const isPicture = (entry) => !entry.dir && !entry.pending && /\.(jpe?g|png|webp)$/i.test(entry.name);
+
+/** URL of the thumbnail of a picture, if it is in the cache already. */
+function thumbUrl(path, entry) {
+  if (!isPicture(entry)) return null;
+  const key = THUMBS.get(thumbId(path, entry));
+  return key && key !== "pending" ? coverUrl(key) : null; // catalog.js: thorart:// URL
+}
+
+/** Copies the thumbnails of the visible pictures from the Thor, a few at a time, and shows each batch. */
+async function queueThumbnails() {
+  if (THUMB_QUEUE.running || !S.connected) return;
+  THUMB_QUEUE.running = true;
+  try {
+    for (;;) {
+      if (FM.view !== "grid") return;
+      const wanted = [];
+      for (const row of ROWS.values()) {
+        const entry = row._entry;
+        if (!entry || !isPicture(entry)) continue;
+        const path = joinPath(S.cwd, entry.name);
+        if (!THUMBS.has(thumbId(path, entry))) wanted.push({ path, mtime: entry.mtime, size: entry.size });
+        if (wanted.length >= THUMB_BATCH) break;
+      }
+      if (!wanted.length) return;
+      for (const picture of wanted) THUMBS.set(thumbId(picture.path, picture), "pending");
+      let keys = [];
+      try {
+        keys = await invoke("thumbnails", { pictures: wanted }); // → commands::thumbnails → art::thumbnails
+      } catch (e) {
+        console.warn("thumbnails:", e);
+      }
+      wanted.forEach((picture, i) => THUMBS.set(thumbId(picture.path, picture), keys[i] || null));
+      renderRows();
+    }
+  } finally {
+    THUMB_QUEUE.running = false;
+  }
+}
+
+/** Switches between list and grid (remembered per PC). */
+function setView(view) {
+  applyView(view);
+  try { localStorage.setItem("fileView", FM.view); } catch (_) { /* not remembered */ }
+  for (const row of ROWS.values()) row._y = row._content = null; // new places and contents
+  renderFiles();
+  if (FM.focus !== null && FM.index.has(FM.focus)) scrollToRow(FM.index.get(FM.focus));
+}
+
+/** Sets the view and its toggle button, without drawing (also used at start-up). */
+function applyView(view) {
+  FM.view = view === "grid" ? "grid" : "list";
+  $("#filelist").classList.toggle("grid", FM.view === "grid");
+  $("#view-toggle").textContent = FM.view === "grid" ? "List" : "Grid";
+  $("#view-toggle").title = FM.view === "grid" ? "Show as a list" : "Show as a grid with picture thumbnails";
+  $("#view-toggle").setAttribute("aria-pressed", String(FM.view === "grid"));
+}
+
+$("#view-toggle").onclick = () => setView(FM.view === "grid" ? "list" : "grid");
+try { applyView(localStorage.getItem("fileView") || "list"); } catch (_) { applyView("list"); }
 
 // "Hide empty" in a games folder: remembered per PC. localStorage may be unavailable, hence try.
 try { $("#hide-empty").checked = localStorage.getItem("hideEmptySystems") === "1"; } catch (_) { /* default: off */ }
@@ -747,13 +845,14 @@ function clearSelection() {
   afterSelection();
 }
 
-/** Scrolls just enough to make row `index` fully visible. */
+/** Scrolls just enough to make row (or tile) `index` fully visible. */
 function scrollToRow(index) {
   if (index === undefined || index < 0) return;
   const list = $("#filelist");
-  const top = index * ROW_HEIGHT_PX;
+  const { cols, h } = layout();
+  const top = Math.floor(index / cols) * h;
   if (top < list.scrollTop) list.scrollTop = top;
-  else if (top + ROW_HEIGHT_PX > list.scrollTop + list.clientHeight) list.scrollTop = top + ROW_HEIGHT_PX - list.clientHeight;
+  else if (top + h > list.scrollTop + list.clientHeight) list.scrollTop = top + h - list.clientHeight;
   renderRows();
 }
 
@@ -762,8 +861,11 @@ function moveFocus(target, e) {
   const count = S.shown.length;
   if (!count) return;
   const current = FM.focus !== null && FM.index.has(FM.focus) ? FM.index.get(FM.focus) : -1;
-  const page = Math.max(1, Math.floor($("#filelist").clientHeight / ROW_HEIGHT_PX) - 1);
-  const steps = { ArrowDown: 1, ArrowUp: -1, PageDown: page, PageUp: -page };
+  const { cols, h } = layout();
+  // Left and right only move in the grid; up and down move a whole line of tiles there.
+  if (FM.view !== "grid" && (target === "ArrowLeft" || target === "ArrowRight")) return;
+  const page = Math.max(1, Math.floor($("#filelist").clientHeight / h) - 1) * cols;
+  const steps = { ArrowDown: cols, ArrowUp: -cols, ArrowRight: 1, ArrowLeft: -1, PageDown: page, PageUp: -page };
   let next;
   if (target === "Home") next = 0;
   else if (target === "End") next = count - 1;
@@ -819,7 +921,7 @@ function updateHint() {
 
 // ---------------------------------------------------------------- Keyboard
 
-const FOCUS_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"]);
+const FOCUS_KEYS = new Set(["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "PageDown", "PageUp", "Home", "End"]);
 
 document.addEventListener("keydown", (e) => {
   if (S.modalOpen || S.tab !== "files") return;

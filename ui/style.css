@@ -759,6 +759,21 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .trash-meta { font-size: 12px; white-space: nowrap; }
 #side-trash { margin-top: 6px; }
 
+/* Files grid view (files.js: layout, setView): fixed-size tiles, picture thumbnails, no animation. */
+.list.grid .row {
+  right: auto; height: 150px; padding: 10px 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px;
+  border-bottom: none; border-radius: var(--r-btn-1);
+}
+.list.grid .row .info, .list.grid .row .sz, .list.grid .row .dt { display: none; }
+.list.grid .row .ic { flex: 1; display: flex; align-items: center; font-size: 44px; line-height: 1; }
+.list.grid .row .ic::before { content: "📄"; }
+.list.grid .row.dir .ic::before { content: "📁"; }
+.list.grid .row.has-thumb .ic { display: none; }
+.list.grid .row .nm { width: 100%; text-align: center; font-size: 13px; }
+.row .thumb { display: none; }
+.list.grid .row .thumb:not([hidden]) { display: block; order: -1; flex: 1; min-height: 0; width: 100%; object-fit: contain; border-radius: var(--r-small); }
+
 /* Files search (js/search.js) */
 .search-box { display: flex; gap: 8px; align-items: center; }
 #file-search { width: 180px; }

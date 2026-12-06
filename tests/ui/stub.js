@@ -137,6 +137,8 @@
       batch.undone = true;
       return { restored, problems: [], dirs: [...new Set(dirs)] };
     },
+    // Grid thumbnails (art::thumbnails): a key for every picture, null for anything else.
+    thumbnails: ({ pictures }) => pictures.map((p) => (/\.(png|jpe?g|webp)$/i.test(p.path) ? `${String(p.size).padStart(32, "0")}.png` : null)),
     // Files search (files::search): names below root containing the query, ignoring case.
     search_files: ({ root, query }) => {
       const q = query.toLowerCase();

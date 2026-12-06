@@ -193,19 +193,60 @@ pub fn fetch(items: &[FetchItem]) -> Vec<bool> {
 }
 
 fn fetch_one(path: &str, target: &std::path::Path) -> Result<(), String> {
+    fetch_limited(path, target, MAX_ICON_BYTES)
+}
+
+/// Copies the picture `path` from the Thor to `target` if it is a JPEG, PNG or WebP of at most `max` bytes.
+fn fetch_limited(path: &str, target: &std::path::Path, max: usize) -> Result<(), String> {
     let mut child = adb::exec_out(&format!("cat {}", shell_quote(path))).map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
     if let Some(stdout) = child.stdout.take() {
-        stdout.take(MAX_ICON_BYTES as u64 + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+        stdout.take(max as u64 + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
     }
     let _ = child.kill();
     let _ = child.wait();
-    if bytes.is_empty() || bytes.len() > MAX_ICON_BYTES || image_type(&bytes).is_none() {
+    if bytes.is_empty() || bytes.len() > max || image_type(&bytes).is_none() {
         return Err("not an image".into());
     }
     let temp = target.with_extension("part");
     fs::write(&temp, &bytes).map_err(|e| e.to_string())?;
     fs::rename(&temp, target).map_err(|e| e.to_string())
+}
+
+/// Biggest picture shown as a thumbnail in the Files grid (bigger ones keep their icon).
+pub const MAX_PICTURE_BYTES: u64 = 16 * 1024 * 1024;
+
+/// A picture on the Thor the Files grid wants a thumbnail of.
+#[derive(Deserialize)]
+pub struct Picture {
+    pub path: String,
+    pub mtime: u64,
+    pub size: u64,
+}
+
+/// True if the Files grid shows `name` as a picture (the types the cache can serve).
+pub fn is_picture_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    [".jpg", ".jpeg", ".png", ".webp"].iter().any(|ext| lower.ends_with(ext))
+}
+
+/// Copies pictures into the cache (the same one as the covers) for the Files grid. One cache key
+/// per picture, `None` if it can't be shown (too big, not a picture, gone). The key changes with
+/// the picture's time and size, so an edited screenshot gets a fresh thumbnail.
+pub fn thumbnails(pictures: &[Picture]) -> Vec<Option<String>> {
+    let dir = cache_dir();
+    pictures
+        .iter()
+        .map(|picture| {
+            let name = picture.path.rsplit('/').next().unwrap_or("");
+            if !is_allowed_thor_path(&picture.path) || !is_picture_name(name) || picture.size == 0 || picture.size > MAX_PICTURE_BYTES {
+                return None;
+            }
+            let key = key_for(&ArtFile { path: picture.path.clone(), mtime: picture.mtime, size: picture.size });
+            let target = dir.join(&key);
+            (target.is_file() || fetch_limited(&picture.path, &target, MAX_PICTURE_BYTES as usize).is_ok()).then_some(key)
+        })
+        .collect()
 }
 
 /// MIME type from the first bytes (JPEG, PNG, WebP), `None` for anything else.
@@ -307,5 +348,17 @@ mod tests {
         assert!(!is_fetchable(&format!("{ROOT}/switch/X/../../../../../../../../data/icon.png")));
         assert_eq!(image_type(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
         assert_eq!(image_type(b"#!/bin/sh"), None);
+    }
+
+    #[test]
+    fn thumbnails_only_for_small_pictures_on_allowed_paths() {
+        assert!(is_picture_name("Screenshot_2026.PNG") && is_picture_name("a.webp") && !is_picture_name("a.gif"));
+        let refused = |path: &str, size: u64| thumbnails(&[Picture { path: path.into(), mtime: 1, size }]) == vec![None];
+        // All refused before any adb call: wrong type, too big, empty, a path outside the storages.
+        assert!(refused("/sdcard/Pictures/a.gif", 10));
+        assert!(refused("/sdcard/Pictures/a.png", MAX_PICTURE_BYTES + 1));
+        assert!(refused("/sdcard/Pictures/a.png", 0));
+        assert!(refused("/data/local/tmp/a.png", 10));
+        assert!(refused("/sdcard/../data/a.png", 10));
     }
 }

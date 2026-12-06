@@ -44,7 +44,7 @@ Für die Bildschirmspiegelung startet es `scrcpy`.
 | `movelog.rs` | Undo-Log für Verschieben und Kopieren auf dem Thor, im Format von `MoveLog.kt` der Android-App (`/sdcard/ThorBro/logs/moves-<Zeit>.jsonl`, eine Zeile pro Schritt, direkt nach dem Schritt auf dem Thor geschrieben). `undo` schiebt neueste zuerst zurück, ohne zu überschreiben; Kopien kommen in den Papierkorb. |
 | `emulators/` | Emulator-Profile (Update 9): deklarative JSON-Profile laden und prüfen (eingebaut aus `profiles/*.json`, eigene aus `<Config-Ordner>/thorBro/profiles`), Title-IDs, `profiles.dat`, ini-Werte parsen, Profile auf dem Thor auflösen. Format: `profiles/README.md`. |
 | `catalog.rs` | Spielekatalog für Start und „Add a game save“: Spiele der Bibliotheken, Emulatoren, Saves, Cover. |
-| `art.rs` | Cover aus den iiSU-Icons auf dem Thor: Index, PC-Cache, `thorart://`-Protokoll. |
+| `art.rs` | Cover aus den iiSU-Icons auf dem Thor: Index, PC-Cache, `thorart://`-Protokoll. Auch die Vorschaubilder der Rasteransicht in Files (`thumbnails`: JPEG/PNG/WebP bis 16 MB, gleicher Cache). |
 | `unpack.rs` | Archive entpacken (zip/7z/tar in Rust, sonst externes 7z/bsdtar/unrar), Dateinamen FAT-tauglich machen. |
 | `status.rs` | Thor-Status für die Startseite in EINEM `adb shell`-Aufruf: Akku (`dumpsys battery`), interner Speicher und SD-Karte (`df -k`), CPU-Zähler (`/proc/stat`), RAM (`/proc/meminfo`), heißeste CPU-Thermalzone. Nicht lesbare Werte bleiben `None`. |
 | `stream.rs` | Displays erkennen (`scrcpy --list-displays`), pro Display ein scrcpy-Fenster starten und beenden, festhalten, warum ein Stream fehlgeschlagen ist. |
