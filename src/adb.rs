@@ -10,7 +10,8 @@
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Child, Command, Output, Stdio};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -92,9 +93,84 @@ pub fn cmd(program: impl AsRef<std::ffi::OsStr>) -> Command {
     command
 }
 
-/// A `Command` that runs adb.
+/// A `Command` that runs adb, aimed at the chosen Thor (`ANDROID_SERIAL`, see `device_status`).
 fn adb_cmd() -> Command {
-    cmd(adb_path())
+    let mut command = cmd(adb_path());
+    apply_serial(&mut command);
+    command
+}
+
+/// A `Command` that runs adb (for callers that spawn it themselves: copy queue, logcat).
+pub fn command() -> Command {
+    adb_cmd()
+}
+
+/// The serial of the Thor all adb calls go to, chosen by `device_status`. `None` = let adb pick
+/// (only one device attached).
+static SERIAL: Mutex<Option<String>> = Mutex::new(None);
+
+fn current_serial() -> Option<String> {
+    SERIAL.lock().ok().and_then(|serial| serial.clone())
+}
+
+/// Points `command` (adb, or scrcpy which runs adb) at the chosen Thor. adb and scrcpy both
+/// read `ANDROID_SERIAL`, so the Thor can be on USB and wireless debugging at the same time.
+pub fn apply_serial(command: &mut Command) {
+    if let Some(serial) = current_serial() {
+        command.env("ANDROID_SERIAL", serial);
+    }
+}
+
+/// Is this adb serial a wireless connection (`192.168.1.5:5555`, `[fe80::1]:5555` or an mDNS
+/// name like `adb-R5CT…-AbCd._adb-tls-connect._tcp`)?
+pub fn is_wireless(serial: &str) -> bool {
+    serial.contains("._adb-tls-connect.") || serial.rsplit_once(':').is_some_and(|(_, port)| !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Which device of `adb devices` ThorBro talks to.
+#[derive(Debug, PartialEq)]
+enum Pick {
+    /// This ready device. USB wins over wireless: with the Thor on both, it's the same Thor and
+    /// USB is faster.
+    Use(String),
+    /// Several ready devices of the same kind: we can't tell which one is the Thor.
+    Many,
+    /// Nothing ready; the state of the first device, if any (`unauthorized`, `offline`, …).
+    NotReady(Option<String>),
+}
+
+fn pick_device(devices: &[(String, String)]) -> Pick {
+    let ready: Vec<&String> = devices.iter().filter(|(_, state)| state == "device").map(|(serial, _)| serial).collect();
+    let (wireless, usb): (Vec<&String>, Vec<&String>) = ready.into_iter().partition(|serial| is_wireless(serial));
+    match (usb.as_slice(), wireless.as_slice()) {
+        ([one], _) => Pick::Use(one.to_string()),
+        ([], [one]) => Pick::Use(one.to_string()),
+        ([], []) => Pick::NotReady(devices.first().map(|(_, state)| state.clone())),
+        _ => Pick::Many,
+    }
+}
+
+/// When ThorBro last tried to reconnect to the remembered wireless address.
+static LAST_RECONNECT: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// How often a lost wireless Thor is looked for again.
+const RECONNECT_EVERY: Duration = Duration::from_secs(15);
+
+/// `adb connect <address>` in the background, at most every `RECONNECT_EVERY`, so the device
+/// poll never waits for an unreachable address.
+fn reconnect_wireless(address: &str) {
+    let mut last = match LAST_RECONNECT.lock() {
+        Ok(last) => last,
+        Err(_) => return,
+    };
+    if last.is_some_and(|time| time.elapsed() < RECONNECT_EVERY) {
+        return;
+    }
+    *last = Some(Instant::now());
+    let address = address.to_string();
+    std::thread::spawn(move || {
+        let _ = cmd(adb_path()).args(["connect", &address]).stdin(Stdio::null()).output();
+    });
 }
 
 /// Result of an adb call: success flag plus captured output as text.
@@ -193,16 +269,19 @@ pub fn shell_quote(text: &str) -> String {
 pub struct Device {
     pub connected: bool,
     pub message: String,
+    /// Connected over wireless debugging (Wi-Fi), not USB.
+    pub wireless: bool,
 }
 
 /// Asks adb whether a Thor is connected and returns a user-facing status text.
 ///
-/// When connected, `message` is the device model name (`ro.product.model`).
-/// With more than one device attached, it reports "not connected" (see below).
+/// When connected, `message` is the device model name (`ro.product.model`). With the Thor on USB
+/// and Wi-Fi at the same time, USB is used; with two different devices it reports "not connected".
+/// Without any device, the remembered Wi-Fi address (settings) is tried again in the background.
 pub fn device_status() -> Device {
     let output = run(&["devices"]);
     if !output.ok && output.stdout.is_empty() {
-        return Device { connected: false, message: adb_missing_message().into() };
+        return Device { connected: false, message: adb_missing_message().into(), wireless: false };
     }
     // Output looks like: "List of devices attached\n<serial>\t<state>\n..."
     let devices: Vec<(String, String)> = output
@@ -212,27 +291,34 @@ pub fn device_status() -> Device {
         .filter_map(|line| line.split_once('\t'))
         .map(|(serial, state)| (serial.trim().to_string(), state.trim().to_string()))
         .collect();
-    // `let ... else` : if the pattern doesn't match (no first device), run the else block,
-    // which must leave the function. It's an early return that also unpacks the value.
-    let Some((_, state)) = devices.first() else {
-        return Device { connected: false, message: "No Thor found – is the cable plugged in and USB debugging on?".into() };
-    };
-    // All our adb calls go to "the" device without `-s <serial>`. With several devices attached
-    // (another phone, or the Thor via USB *and* wireless debugging) adb refuses every command
-    // with "more than one device/emulator", so don't pretend to be connected.
-    if devices.len() > 1 {
-        return Device {
-            connected: false,
-            message: "More than one Android device found – unplug the others or turn off wireless debugging".into(),
+    let pick = pick_device(&devices);
+    if let Ok(mut serial) = SERIAL.lock() {
+        *serial = match &pick {
+            Pick::Use(chosen) => Some(chosen.clone()),
+            _ => None,
         };
     }
-    match state.as_str() {
-        "device" => {
+    let not_connected = |message: String| Device { connected: false, message, wireless: false };
+    match pick {
+        Pick::Use(serial) => {
             let model = sh("getprop ro.product.model").stdout.trim().to_string();
-            Device { connected: true, message: if model.is_empty() { "Thor".into() } else { model } }
+            let wireless = is_wireless(&serial);
+            let name = if model.is_empty() { "Thor".to_string() } else { model };
+            Device { connected: true, message: if wireless { format!("{name} (Wi-Fi)") } else { name }, wireless }
         }
-        "unauthorized" => Device { connected: false, message: "Confirm the USB debugging prompt on the Thor".into() },
-        other => Device { connected: false, message: format!("Thor status: {other}") },
+        Pick::Many => not_connected("More than one Android device found – unplug the others".into()),
+        Pick::NotReady(state) => {
+            if !devices.iter().any(|(serial, _)| is_wireless(serial)) {
+                if let Some(address) = crate::settings::load().wifi_address {
+                    reconnect_wireless(&address);
+                }
+            }
+            match state.as_deref() {
+                None => not_connected("No Thor found – is the cable plugged in and USB debugging on?".into()),
+                Some("unauthorized") => not_connected("Confirm the USB debugging prompt on the Thor".into()),
+                Some(other) => not_connected(format!("Thor status: {other}")),
+            }
+        }
     }
 }
 
@@ -321,6 +407,30 @@ pub fn posix_dirname(path: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn devices(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter().map(|(serial, state)| (serial.to_string(), state.to_string())).collect()
+    }
+
+    #[test]
+    fn usb_wins_over_wifi_and_two_devices_are_refused() {
+        assert_eq!(pick_device(&devices(&[("R5CT1", "device")])), Pick::Use("R5CT1".into()));
+        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device"), ("R5CT1", "device")])), Pick::Use("R5CT1".into()));
+        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device")])), Pick::Use("192.168.1.5:5555".into()));
+        assert_eq!(pick_device(&devices(&[("R5CT1", "device"), ("PHONE2", "device")])), Pick::Many);
+        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device"), ("192.168.1.6:5555", "device")])), Pick::Many);
+        assert_eq!(pick_device(&devices(&[("R5CT1", "unauthorized")])), Pick::NotReady(Some("unauthorized".into())));
+        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "offline"), ("R5CT1", "device")])), Pick::Use("R5CT1".into()));
+        assert_eq!(pick_device(&[]), Pick::NotReady(None));
+    }
+
+    #[test]
+    fn wireless_serials() {
+        assert!(is_wireless("192.168.1.5:5555"));
+        assert!(is_wireless("adb-R5CT1-AbCdEf._adb-tls-connect._tcp"));
+        assert!(!is_wireless("R5CT1"));
+        assert!(!is_wireless("emulator-5554"));
+    }
 
     #[test]
     fn only_volume_ids_count_as_sd_cards() {

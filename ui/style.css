@@ -279,6 +279,11 @@ select:focus, input:focus { outline: var(--line) solid var(--orange); outline-of
   font-weight: 500; font-size: var(--fs-button); color: var(--mute);
   overflow: hidden; white-space: nowrap;
 }
+.wifi-btn { align-self: flex-start; margin-top: 6px; padding: 6px 12px; font-size: var(--fs-small); }
+.wifi section { margin: 12px 0; }
+.wifi h3 { margin: 0 0 4px; font-size: 16px; }
+.wifi-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.wifi-form input { flex: 1; min-width: 160px; }
 .device:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
 /* Not connected: hollow grey dot. Connected: solid outline, green dot, normal text. */
 .device .dot { width: 10px; height: 10px; border-radius: 50%; border: var(--line) solid var(--mute); background: transparent; flex: none; }

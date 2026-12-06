@@ -109,7 +109,7 @@ pub fn start(log: &SharedLog, level: &str, package: Option<&str>) -> Result<(), 
         }
         None => vec![],
     };
-    let mut command = adb::cmd(adb::adb_path());
+    let mut command = adb::command();
     command.arg("shell").args(logcat_args(level, &pids)?).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let mut child = command.spawn().map_err(|e| format!("Couldn't start adb logcat: {e}"))?;
     let stdout = child.stdout.take().ok_or("adb logcat has no output")?;

@@ -207,6 +207,7 @@ fn scrcpy() -> Option<PathBuf> {
 fn scrcpy_command(args: &[String]) -> Result<Command, String> {
     let exe = scrcpy().ok_or(SCRCPY_MISSING)?;
     let mut command = crate::adb::cmd(exe);
+    crate::adb::apply_serial(&mut command); // scrcpy picks the same Thor as ThorBro
 
     // Do not leak AppImage library paths into host scrcpy.
     command

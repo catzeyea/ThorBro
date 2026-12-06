@@ -43,6 +43,7 @@ async function pollDeviceOnce(force) {
   try { device = await invoke("device"); } catch (e) { invoke("log", { msg: "device: " + e }); return; }
   const changed = device.connected !== S.connected || force;
   S.connected = device.connected;
+  S.wireless = !!device.wireless;
   S.deviceMsg = device.message;
   renderDeviceStatus();
   if (changed) renderPool(); // pool.js: its actions need a connected Thor

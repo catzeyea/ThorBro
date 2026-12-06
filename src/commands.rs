@@ -65,6 +65,36 @@ pub async fn device() -> CmdResult<adb::Device> {
     run_blocking(|| Ok(adb::device_status())).await
 }
 
+/// The remembered Wi-Fi address of the Thor (`None` = USB only).
+#[tauri::command]
+pub fn wifi_address() -> Option<String> {
+    crate::wifi::remembered()
+}
+
+/// *Switch to Wi-Fi* (the Thor on USB): `adb tcpip`, then connect. Returns the address.
+#[tauri::command]
+pub async fn wifi_switch() -> CmdResult<String> {
+    run_blocking(crate::wifi::switch_to_wifi).await
+}
+
+/// *Pair with code* (Android 11+ wireless debugging), then connect. Returns the address.
+#[tauri::command]
+pub async fn wifi_pair(pair_address: String, code: String, connect_address: String) -> CmdResult<String> {
+    run_blocking(move || crate::wifi::pair(&pair_address, &code, &connect_address)).await
+}
+
+/// Connects to a typed address and remembers it.
+#[tauri::command]
+pub async fn wifi_connect(address: String) -> CmdResult<String> {
+    run_blocking(move || crate::wifi::connect_to(&address)).await
+}
+
+/// Forgets the Wi-Fi address and disconnects it.
+#[tauri::command]
+pub async fn wifi_forget() -> CmdResult<()> {
+    run_blocking(crate::wifi::forget).await
+}
+
 /// Battery, storage, SD card, CPU, RAM and temperature for the Start page (one adb call).
 /// Polled by the UI only while the Start page is open and a Thor is connected.
 #[tauri::command]
