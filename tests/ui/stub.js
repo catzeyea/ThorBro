@@ -204,7 +204,15 @@
     // Drop card: total size of the dragged-in PC files (commands::local_sizes). Fake: 2 KiB per path.
     local_sizes: ({ paths }) => paths.length * 2048,
     log: ({ msg }) => { H.logs = (H.logs || []).concat(msg); },
-    known_systems: () => [],
+    known_systems: () => (H.knownSystems || []),
+    common_systems: () => ["snes", "gba"],
+    // Create game folders (esde_import::create_library): folders appear in the fake file system.
+    create_game_folders: ({ library, systems }) => systems.map((id) => {
+      for (let dir = `${library}/${id}`; dir && !fs.has(dir); dir = dir.slice(0, dir.lastIndexOf("/"))) add(dir, true);
+      add(`${library}/${id}/systeminfo.txt`, false, 100);
+      return { folder: id, ok: true, text: "created" };
+    }),
+    add_library: ({ path }) => { H.addedLibraries = [...(H.addedLibraries || []), path]; return null; },
     // Pinned folders, like commands::pins / add_pin / remove_pin / pins_found (settings.rs: order kept, cap 12).
     pins: () => H.pins.map((p) => ({ ...p })),
     add_pin: ({ storage, path }) => {

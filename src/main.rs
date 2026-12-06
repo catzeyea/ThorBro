@@ -65,6 +65,8 @@ fn main() {
             commands::add_library,
             commands::remove_library,
             commands::known_systems,
+            commands::create_game_folders,
+            commands::common_systems,
             commands::set_folder_system,
             commands::pins,
             commands::add_pin,

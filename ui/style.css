@@ -774,6 +774,13 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .row .thumb { display: none; }
 .list.grid .row .thumb:not([hidden]) { display: block; order: -1; flex: 1; min-height: 0; width: 100%; object-fit: contain; border-radius: var(--r-small); }
 
+/* Create game folders (js/esde.js) */
+.create-folders { display: flex; flex-direction: column; gap: 12px; }
+.create-target { display: flex; gap: 10px; align-items: center; }
+.create-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; max-height: 45vh; overflow: auto; }
+.create-sys { display: flex; gap: 8px; align-items: center; font-size: var(--fs-small); }
+.create-preview { margin: 0; }
+
 /* Files search (js/search.js) */
 .search-box { display: flex; gap: 8px; align-items: center; }
 #file-search { width: 180px; }
