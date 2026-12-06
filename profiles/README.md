@@ -5,7 +5,8 @@ where things are; it can't run commands. ThorBro reads the Thor over adb and cop
 folders, nothing else.
 
 - Built-in profiles live in this folder and are compiled into ThorBro (`src/emulators/mod.rs`).
-  Only emulators whose save layout was checked on a real AYN Thor are shipped here.
+  Eden, Eden Duo, Peanuts and Azahar were checked on a real AYN Thor. Citron, Sudachi and yuzu use
+  Eden's NAND layout, as in the Thor app; they haven't been checked on a Thor yet.
 - Your own profiles go into `~/.config/thorBro/profiles/*.json` (Windows:
   `%APPDATA%\thorBro\profiles`, macOS: `~/Library/Application Support/thorBro/profiles`).
   A profile there with the same `id` as a built-in one replaces it.
