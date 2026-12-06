@@ -91,6 +91,8 @@
   };
   const handlers = {
     device: () => ({ ...H.device }),
+    check_updates: ({ connected }) => ({ pc: (H.updates || {}).pc || null, thor_app: connected ? (H.updates || {}).thor_app || null : null }),
+    open_release: ({ url }) => { H.openedRelease = url; return null; },
     thor_status: () => {
       const st = JSON.parse(JSON.stringify(H.thorStatus));
       if (H.thorStatus.cpu) { H.thorStatus.cpu.busy += H.cpuStep.busy; H.thorStatus.cpu.total += H.cpuStep.total; }

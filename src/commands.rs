@@ -1118,6 +1118,22 @@ pub async fn pc_stream_detect() -> CmdResult<pcstream::PcStatus> {
     run_blocking(|| Ok(pcstream::detect())).await
 }
 
+/// Newer releases of this app and of the Thor app (`connected`: also ask the Thor). Only a hint.
+#[tauri::command]
+pub async fn check_updates(connected: bool) -> CmdResult<crate::update::Updates> {
+    run_blocking(move || Ok(crate::update::check(connected))).await
+}
+
+/// Opens a release page of ThorBro or the Thor app in the browser (nothing else).
+#[tauri::command]
+pub fn open_release(url: String) -> CmdResult<()> {
+    let ours = ["https://github.com/catzeyea/ThorBro/releases/", "https://github.com/catzeyea/ThorBroAndroid/releases/"];
+    if !ours.iter().any(|prefix| url.starts_with(prefix)) {
+        return Err(format!("Not a ThorBro release page: {url}"));
+    }
+    pcstream::open_url(&url)
+}
+
 /// Opens one of the official pages from `pcstream::LINKS` (by id) in the browser.
 #[tauri::command]
 pub fn pc_stream_open_link(id: String) -> CmdResult<()> {

@@ -406,6 +406,28 @@
     refreshListing("/sdcard");
     await until(() => FM.status === "ready" && S.cwd === "/sdcard" && !names().includes("ROMs"));
 
+    // ---- update hint (update.js): only a line with links, nothing is installed
+    H.updates = {
+      pc: { current: "0.3.3", latest: "0.3.4", url: "https://github.com/catzeyea/ThorBro/releases/tag/v0.3.4", asset: "ThorBro_0.3.4_amd64.AppImage" },
+      thor_app: { current: "0.2.0", latest: "0.2.1", url: "https://github.com/catzeyea/ThorBroAndroid/releases/tag/v0.2.1", asset: "thorbro-android-0.2.1.apk" },
+    };
+    Object.assign(UPDATES, { checkedPc: false, checkedThor: false });
+    await checkUpdates();
+    const hintRows = [...document.querySelectorAll("#update-hint .update-row")];
+    check("update hint: ThorBro and the Thor app, each with what you have and a release link",
+      !$("#update-hint").classList.contains("hidden") && hintRows.length === 2 &&
+      hintRows[0].textContent.includes("ThorBro 0.3.4 is out") && hintRows[0].textContent.includes("you have 0.3.3") && hintRows[0].textContent.includes("after closing ThorBro") &&
+      hintRows[1].textContent.includes("The Thor app 0.2.1 is out"), $("#update-hint").textContent);
+    hintRows[0].querySelector("button").click();
+    await until(() => !!H.openedRelease);
+    check("update hint: the button opens the release page", H.openedRelease === H.updates.pc.url);
+    const updateCalls = callsOf("check_updates").length;
+    await checkUpdates();
+    check("update hint: checked only once per launch", callsOf("check_updates").length === updateCalls);
+    H.updates = null;
+    Object.assign(UPDATES, { pc: null, thorApp: null });
+    renderUpdateHint();
+
     // ---- Thor log (thorlog.js): live logcat lines, level and app filters, save to PC, the app's own logs
     H.log.lines = ["12-06 01:00:00.000  100  100 I Tag: hello", "12-06 01:00:01.000  100  100 E Tag: broken thing"];
     check("the log has its own tab, no sidebar button", !!document.querySelector('.tab[data-tab="log"]') && !$("#side-log"));
