@@ -40,6 +40,10 @@ const BUILTIN: &[(&str, &str)] = &[
     ("eden-duo.json", include_str!("../../profiles/eden-duo.json")),
     ("peanuts.json", include_str!("../../profiles/peanuts.json")),
     ("azahar.json", include_str!("../../profiles/azahar.json")),
+    // The other yuzu forks: the same NAND layout as Eden (as in the Android app's Emulators.kt).
+    ("citron.json", include_str!("../../profiles/citron.json")),
+    ("sudachi.json", include_str!("../../profiles/sudachi.json")),
+    ("yuzu.json", include_str!("../../profiles/yuzu.json")),
 ];
 
 /// Longest allowed path template / note (characters).
@@ -615,8 +619,15 @@ mod tests {
         let profiles = load_from(None);
         assert!(profiles.errors.is_empty(), "{:?}", profiles.errors);
         let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
-        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar"]);
+        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu"]);
         assert!(profiles.list.iter().all(|loaded| loaded.source == "builtin"));
+        // The yuzu forks differ from Eden only in id, name and package (the same NAND layout).
+        let eden = serde_json::to_value(builtin("eden").saves).unwrap();
+        for (id, package) in [("citron", "org.citron.citron_emu"), ("sudachi", "org.sudachi.sudachi_emu"), ("yuzu", "org.yuzu.yuzu_emu")] {
+            let fork = builtin(id);
+            assert_eq!(fork.package, package);
+            assert_eq!(serde_json::to_value(&fork.saves).unwrap(), eden, "{id}");
+        }
     }
 
     /// The Eden Duo profile as JSON value, to break it in the tests below.
@@ -719,7 +730,7 @@ mod tests {
         fs::write(dir.path().join("notes.txt"), "ignored").unwrap();
         let profiles = load_from(Some(dir.path()));
         let ids: Vec<&str> = profiles.iter().map(|profile| profile.id.as_str()).collect();
-        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "my-emu"]);
+        assert_eq!(ids, ["eden", "eden-duo", "peanuts", "azahar", "citron", "sudachi", "yuzu", "my-emu"]);
         assert_eq!(profiles.by_id("eden-duo").unwrap().name, "My Eden Duo");
         assert_eq!(profiles.list[1].source, "user");
         let failed: Vec<&str> = profiles.errors.iter().map(|error| error.file.as_str()).collect();
