@@ -323,6 +323,78 @@ pub(crate) fn source_dirs(sources: &[String]) -> Vec<bool> {
     answers
 }
 
+/// Most results of `search`; one more is asked for, to tell the UI the list was cut.
+pub const SEARCH_LIMIT: usize = 500;
+
+/// One hit of `search`.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Hit {
+    pub path: String,
+    pub dir: bool,
+}
+
+/// What `search` found: at most `SEARCH_LIMIT` hits; `more` if there were more.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Found {
+    pub hits: Vec<Hit>,
+    pub more: bool,
+}
+
+/// Finds files and folders below `root` on the Thor whose name contains `query` (ignoring case).
+/// `Android/` and ThorBro's Trash are left out (huge, and nothing to open there).
+pub fn search(root: &str, query: &str) -> Result<Found, String> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Ok(Found { hits: vec![], more: false });
+    }
+    let root = root.trim_end_matches('/');
+    let output = sh(&search_script(root, query));
+    if !output.ok && output.stdout.trim().is_empty() {
+        return Err(output.err_text());
+    }
+    Ok(parse_search(root, &output.stdout))
+}
+
+/// `find` pattern for "name contains `query`", with glob characters escaped.
+fn search_pattern(query: &str) -> String {
+    let mut pattern = String::from("*");
+    for c in query.chars() {
+        if matches!(c, '*' | '?' | '[' | ']' | '\\') {
+            pattern.push('\\');
+        }
+        pattern.push(c);
+    }
+    pattern.push('*');
+    pattern
+}
+
+/// Prints "d|./path" or "f|./path" per hit below `root`, one more than `SEARCH_LIMIT` at most.
+fn search_script(root: &str, query: &str) -> String {
+    format!(
+        "cd {root} || exit 1; find . \\( -path ./Android -o -path ./ThorBro/trash \\) -prune -o -iname {pattern} -print 2>/dev/null \
+         | head -n {count} | while IFS= read -r f; do if [ -d \"$f\" ]; then echo \"d|$f\"; else echo \"f|$f\"; fi; done; exit 0",
+        root = shell_quote(if root.is_empty() { "/" } else { root }),
+        pattern = shell_quote(&search_pattern(query)),
+        count = SEARCH_LIMIT + 1,
+    )
+}
+
+/// Reads `search_script`'s lines back into full paths, sorted case-insensitively.
+fn parse_search(root: &str, output: &str) -> Found {
+    let mut hits: Vec<Hit> = output
+        .lines()
+        .filter_map(|line| {
+            let (kind, path) = line.split_once('|')?;
+            let relative = path.strip_prefix("./")?;
+            Some(Hit { path: format!("{root}/{relative}"), dir: kind == "d" })
+        })
+        .collect();
+    let more = hits.len() > SEARCH_LIMIT;
+    hits.truncate(SEARCH_LIMIT);
+    hits.sort_by_key(|hit| hit.path.to_lowercase());
+    Found { hits, more }
+}
+
 /// Deletes entries on the Thor (recursively, no recycle bin).
 pub fn delete_paths(paths: &[String]) -> Vec<ItemResult> {
     let steps = paths.iter().map(|path| plan_delete(path)).collect();
@@ -1208,6 +1280,29 @@ pub fn remove_legacy_drag_cache() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_escapes_globs_and_skips_android() {
+        assert_eq!(search_pattern("mario"), "*mario*");
+        assert_eq!(search_pattern("a*b?[c]"), r"*a\*b\?\[c\]*");
+        let script = search_script("/sdcard", "it's");
+        assert!(script.starts_with("cd /sdcard || exit 1; find . \\( -path ./Android -o -path ./ThorBro/trash \\) -prune"), "{script}");
+        assert!(script.contains(r"-iname '*it'\''s*' -print"), "{script}");
+        assert!(script.contains("head -n 501"));
+    }
+
+    #[test]
+    fn search_output_becomes_full_paths() {
+        let found = parse_search("/sdcard", "f|./ROMs/gba/Zelda.gba\nd|./Zelda saves\njunk\n");
+        assert_eq!(
+            found,
+            Found { hits: vec![Hit { path: "/sdcard/ROMs/gba/Zelda.gba".into(), dir: false }, Hit { path: "/sdcard/Zelda saves".into(), dir: true }], more: false }
+        );
+        let many: String = (0..=SEARCH_LIMIT).map(|i| format!("f|./{i}\n")).collect();
+        let found = parse_search("/sdcard", &many);
+        assert!(found.more);
+        assert_eq!(found.hits.len(), SEARCH_LIMIT);
+    }
 
     #[test]
     fn pinned_folder_check_script_and_answer() {

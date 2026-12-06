@@ -46,6 +46,8 @@ const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", ti
 const FM = {
   /** Last move/copy batch that Ctrl+Z can undo: { log, label } (files-actions.js: undoLast). */
   undo: null,
+  /** Filter text of the search box (search.js): only names containing it are shown. */
+  query: "",
   picked: new Set(),   // names of the selected entries in the open folder
   anchor: null,        // name where a Shift range starts
   focus: null,         // name of the keyboard cursor row
@@ -272,6 +274,12 @@ function endOp(dirs) {
 
 // ---------------------------------------------------------------- Navigation
 
+/** Empties the search box filter (search.js): another folder was opened, or Escape. */
+function clearFilter() {
+  FM.query = "";
+  $("#file-search").value = "";
+}
+
 /**
  * Opens a folder (kept inside the current location). Shows the cached listing right away and
  * refreshes it in the background.
@@ -290,6 +298,7 @@ function go(path, { history = true, focus = null } = {}) {
       FM.fwd.length = 0;
     }
     S.cwd = path;
+    clearFilter(); // the filter of the search box belongs to one folder
     resetSelection();
     $("#filelist").scrollTop = 0;
   }
@@ -493,12 +502,17 @@ function updateSortHeader() {
 
 // ---------------------------------------------------------------- Rendering
 
-/** Filters (library root: hide systeminfo.txt and, optionally, empty systems) and sorts the listing. */
+/**
+ * Filters (library root: hide systeminfo.txt and, optionally, empty systems; the search box: names
+ * containing its text, ignoring case) and sorts the listing.
+ */
 function deriveShown() {
   const lib = libAt(S.cwd) || null;
   const hideEmpty = lib && $("#hide-empty").checked;
+  const query = FM.query.toLowerCase();
   const isEmptySystem = (entry) => entry.dir && lib.systems[entry.name] && lib.systems[entry.name].count === 0;
-  const shown = S.entries.filter((entry) => !(lib && entry.name === "systeminfo.txt") && !(hideEmpty && isEmptySystem(entry)));
+  const shown = S.entries.filter((entry) => !(lib && entry.name === "systeminfo.txt") && !(hideEmpty && isEmptySystem(entry))
+    && (!query || entry.name.toLowerCase().includes(query)));
   shown.sort(compareEntries);
   S.shown = shown;
   FM.lib = lib;
@@ -517,6 +531,7 @@ function listMessage(hideEmpty) {
   if (FM.status === "offline") return "No Thor connected";
   if (FM.status === "error") return "Couldn't open this folder";
   if (FM.status === "loading") return "";
+  if (FM.query && S.entries.length) return `Nothing in this folder matches “${FM.query}”`;
   if (hideEmpty && S.entries.length) return "All system folders are empty (hidden by “Hide empty”)";
   return "Empty folder";
 }
@@ -822,6 +837,7 @@ document.addEventListener("keydown", (e) => {
   } else if (ctrl && e.shiftKey && key === "n") newFolder();
   else if (ctrl && key === "o") pickFilesToSend(); // transfer.js (folders: right-click "Add folder…")
   else if (ctrl && key === "d") togglePin(); // pins.js
+  else if (ctrl && key === "f") focusSearch(); // search.js
   else if (ctrl && key === "a") selectAll();
   else if (ctrl && key === "x") setClip("cut");
   else if (ctrl && key === "c") setClip("copy");

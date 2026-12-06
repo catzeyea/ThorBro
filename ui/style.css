@@ -759,6 +759,15 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .trash-meta { font-size: 12px; white-space: nowrap; }
 #side-trash { margin-top: 6px; }
 
+/* Files search (js/search.js) */
+.search-box { display: flex; gap: 8px; align-items: center; }
+#file-search { width: 180px; }
+.search-hits { display: flex; flex-direction: column; max-height: 60vh; overflow: auto; border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-3); }
+.search-hit { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 12px; text-align: left; border: 0; border-radius: 0; background: none; }
+.search-hit:hover, .search-hit:focus { background: var(--ink-faint); }
+.search-hit .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-hit .why { font-size: 12px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Folder scan preview (js/scan.js) */
 .scan-list { display: flex; flex-direction: column; gap: 14px; max-height: 60vh; overflow: auto; }
 .scan-group { display: flex; flex-direction: column; gap: 6px; }

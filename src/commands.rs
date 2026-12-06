@@ -222,6 +222,12 @@ pub async fn list_dir(path: String) -> CmdResult<Vec<files::Entry>> {
     run_blocking(move || files::listdir(&path)).await
 }
 
+/// Finds files and folders below `root` whose name contains `query` (Files search, "Sub folders").
+#[tauri::command]
+pub async fn search_files(root: String, query: String) -> CmdResult<files::Found> {
+    run_blocking(move || files::search(&root, &query)).await
+}
+
 /// Remembers the folder the file manager shows, for the next start. Separate from `list_dir`,
 /// because the UI also lists folders in the background (cache refresh) and only it knows which
 /// folder is the current one.
