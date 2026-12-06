@@ -83,6 +83,8 @@
         <div class="side-card side-storage">
           <span class="label">storage</span>
           <div class="side-list" id="side-storage"></div>
+          <!-- The Trash of all storages, shared with the Thor app (js/trash.js). -->
+          <button type="button" class="side-item" id="side-trash" title="Restore or delete for good what was moved to the Trash"><span class="side-name">Trash</span></button>
         </div>
         <!-- Pinned Thor folders (js/pins.js). -->
         <div class="side-card side-pins">
@@ -141,7 +143,7 @@
               <div><dt>Cut</dt><dd><kbd>Ctrl + X</kbd></dd></div>
               <div><dt>Paste here</dt><dd><kbd>Ctrl + V</kbd></dd></div>
               <div><dt>Rename</dt><dd><kbd>F2</kbd></dd></div>
-              <div><dt>Delete</dt><dd><kbd>Delete</kbd></dd></div>
+              <div><dt>Move to Trash</dt><dd><kbd>Delete</kbd></dd></div>
               <div><dt>New folder</dt><dd><kbd>Ctrl + Shift + N</kbd></dd></div>
               <div><dt>Pin / unpin folder</dt><dd><kbd>Ctrl + D</kbd></dd></div>
               <div><dt>Menu for the selection</dt><dd><kbd>Shift + F10</kbd></dd></div>
@@ -355,6 +357,7 @@
   <script src="js/files.js"></script>
   <script src="js/files-actions.js"></script>
   <script src="js/pool.js"></script>
+  <script src="js/trash.js"></script>
   <script src="js/esde.js"></script>
   <script src="js/transfer.js"></script>
   <script src="js/catalog.js"></script>

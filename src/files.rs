@@ -178,7 +178,7 @@ fn clean_dir(dir: &str) -> &str {
 }
 
 /// `dir` + `/` + `name`, without a double slash for the root.
-fn join_remote(dir: &str, name: &str) -> String {
+pub(crate) fn join_remote(dir: &str, name: &str) -> String {
     let dir = clean_dir(dir);
     if dir == "/" { format!("/{name}") } else { format!("{dir}/{name}") }
 }
@@ -228,7 +228,7 @@ fn step_script(index: usize, command: &str, target: Option<&str>) -> String {
 }
 
 /// Reads the answers of a batch script: one `Option<Result>` per step (`None` = no answer).
-fn parse_batch_output(stdout: &str, count: usize) -> Vec<Option<Result<(), String>>> {
+pub(crate) fn parse_batch_output(stdout: &str, count: usize) -> Vec<Option<Result<(), String>>> {
     let mut answers = vec![None; count];
     for line in stdout.lines() {
         let mut fields = line.splitn(3, '|');
@@ -302,7 +302,7 @@ pub fn move_paths(sources: &[String], dest_dir: &str) -> Vec<ItemResult> {
 
 /// Which of `sources` on the Thor are folders (one adb call). A folder keeps its whole name in
 /// `keep_both` (`My.Game` -> `My.Game (2)`), a file its extension. Unknown counts as a file.
-fn source_dirs(sources: &[String]) -> Vec<bool> {
+pub(crate) fn source_dirs(sources: &[String]) -> Vec<bool> {
     let script: String = sources.iter().map(|src| format!("[ -d {} ] && echo d || echo f\n", shell_quote(src.trim_end_matches('/')))).collect();
     if script.is_empty() {
         return vec![];
@@ -576,7 +576,7 @@ fn report_finished(app: &AppHandle, text: String, dests: Vec<String>, error: Opt
 }
 
 /// Does a file/folder exist on the Thor?
-fn remote_exists(path: &str) -> bool {
+pub(crate) fn remote_exists(path: &str) -> bool {
     sh(&format!("test -e {}", shell_quote(path))).ok
 }
 

@@ -9,7 +9,7 @@
 //! `saves/`, `stream.rs`, `pcstream/` and `unpack.rs`.
 
 use crate::library::{self, Library};
-use crate::{adb, art, catalog, emulators, esde_import, files, pcstream, protection, saves, settings, status, stream, systems, unpack, util};
+use crate::{adb, art, catalog, emulators, esde_import, files, pcstream, protection, saves, trash, settings, status, stream, systems, unpack, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -268,6 +268,39 @@ fn guarded_batch(
 pub async fn delete_paths(state: State<'_, AppState>, paths: Vec<String>) -> CmdResult<Vec<files::ItemResult>> {
     let guard = guard(&state);
     run_blocking(move || Ok(guarded_batch(&paths, |path| guard.cut_refusal(path), files::delete_paths))).await
+}
+
+/// Moves entries into the Trash of their storage (`trash.rs`). One result per entry.
+#[tauri::command]
+pub async fn trash_paths(state: State<'_, AppState>, paths: Vec<String>) -> CmdResult<Vec<files::ItemResult>> {
+    let guard = guard(&state);
+    run_blocking(move || Ok(trash::move_in(&paths, &guard))).await
+}
+
+/// Everything in the Trash of every storage, newest first.
+#[tauri::command]
+pub async fn trash_list() -> CmdResult<Vec<trash::TrashItem>> {
+    run_blocking(move || {
+        let roots: Vec<String> = adb::storages().into_iter().map(|(_, root)| root).collect();
+        Ok(trash::list(&roots))
+    })
+    .await
+}
+
+/// Puts a Trash item back (or into `to`). `Err` carries `needs_location` when the saved place
+/// can't be used and the UI should offer another folder.
+#[tauri::command]
+pub async fn trash_restore(state: State<'_, AppState>, path: String, to: Option<String>) -> Result<String, trash::RestoreError> {
+    let guard = guard(&state);
+    tauri::async_runtime::spawn_blocking(move || trash::restore(&path, to.as_deref(), &guard))
+        .await
+        .unwrap_or_else(|e| Err(trash::RestoreError { reason: e.to_string(), needs_location: false }))
+}
+
+/// Deletes Trash items for good. One result per item.
+#[tauri::command]
+pub async fn trash_delete(paths: Vec<String>) -> CmdResult<Vec<files::ItemResult>> {
+    run_blocking(move || Ok(trash::delete(&paths))).await
 }
 
 #[tauri::command]

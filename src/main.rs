@@ -27,6 +27,7 @@ mod settings;
 mod status;
 mod stream;
 mod systems;
+mod trash;
 mod unpack;
 mod util;
 
@@ -72,6 +73,10 @@ fn main() {
             commands::list_dir,
             commands::remember_dir,
             commands::move_paths,
+            commands::trash_paths,
+            commands::trash_list,
+            commands::trash_restore,
+            commands::trash_delete,
             commands::delete_paths,
             commands::make_dir,
             commands::rename,
