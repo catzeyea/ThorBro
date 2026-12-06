@@ -20,7 +20,7 @@
     .filter(([p]) => p !== dir && p.startsWith(dir + "/") && !p.slice(dir.length + 1).includes("/"))
     .map(([p, e]) => ({ name: p.slice(dir.length + 1), dir: e.dir, size: e.size, mtime: e.mtime }));
 
-  const H = (window.HARNESS = { calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], maxPins: 12, bigSize: {}, trash: [] });
+  const H = (window.HARNESS = { calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], maxPins: 12, bigSize: {}, trash: [], batches: {} });
   // Answer of the "device" command (adb::Device). Tests flip it to fake plugging the Thor in or out.
   H.device = { connected: true, message: "Thor (fake)" };
   // Answer of "thor_status" (status::ThorStatus). Fake values with an SD card; tests replace it.
@@ -109,7 +109,7 @@
     },
     make_dir: ({ path }) => add(path, true),
     // Like files::move_paths: a taken name (ignoring case) gets a counter, "a.txt" -> "a (2).txt".
-    move_paths: ({ sources, dest }) => sources.map((src) => {
+    move_paths: ({ sources, dest, log }) => sources.map((src) => {
       const name = src.split("/").pop();
       const takenName = (n) => [...fs.keys()].some((p) => p.toLowerCase() === (dest + "/" + n).toLowerCase());
       let free = name;
@@ -120,8 +120,23 @@
       }
       const to = dest + "/" + free;
       for (const [p, v] of [...fs]) if (p === src || p.startsWith(src + "/")) { fs.delete(p); fs.set(to + p.slice(src.length), v); }
+      if (log && H.batches[log]) H.batches[log].steps.push({ from: src, to });
       return { path: src, error: null, target: to };
     }),
+    // Undo log (movelog.rs): H.batches[log] = { op, steps: [{ from, to }], undone }.
+    begin_batch: ({ op }) => { const log = `/sdcard/ThorBro/logs/moves-${Object.keys(H.batches).length + 1}.jsonl`; H.batches[log] = { op, steps: [], undone: false }; return log; },
+    undo_batch: ({ log }) => {
+      const batch = H.batches[log];
+      if (!batch || batch.undone) throw "This was undone already";
+      let restored = 0; const dirs = [];
+      for (const { from, to } of batch.steps.slice().reverse()) {
+        if (!fs.has(to) || fs.has(from)) continue;
+        for (const [p, v] of [...fs]) if (p === to || p.startsWith(to + "/")) { fs.delete(p); fs.set(from + p.slice(to.length), v); }
+        restored++; dirs.push(from.slice(0, from.lastIndexOf("/")), to.slice(0, to.lastIndexOf("/")));
+      }
+      batch.undone = true;
+      return { restored, problems: [], dirs: [...new Set(dirs)] };
+    },
     // Trash (trash.rs): items move under <storage>/ThorBro/trash/files, H.trash keeps their info.
     trash_paths: ({ paths }) => paths.map((p) => {
       const name = p.split("/").pop();

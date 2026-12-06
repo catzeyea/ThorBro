@@ -68,7 +68,7 @@ fn trash_dir(root: &str) -> String {
 }
 
 /// `origin` in the Android app's spelling: internal storage as `/storage/emulated/0`.
-fn android_path(path: &str) -> String {
+pub(crate) fn android_path(path: &str) -> String {
     match path.strip_prefix("/sdcard") {
         Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("/storage/emulated/0{rest}"),
         _ => path.to_string(),
@@ -76,7 +76,7 @@ fn android_path(path: &str) -> String {
 }
 
 /// `path` in the PC app's spelling (`/sdcard/...` for internal storage).
-fn pc_path(path: &str) -> String {
+pub(crate) fn pc_path(path: &str) -> String {
     match split_storage(path) {
         Some((root, parts)) if parts.is_empty() => canonical_root(&root),
         Some((root, parts)) => format!("{}/{}", canonical_root(&root), parts.join("/")),

@@ -44,6 +44,8 @@ const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", ti
  * `S.shown` if that row is selected, else -1.
  */
 const FM = {
+  /** Last move/copy batch that Ctrl+Z can undo: { log, label } (files-actions.js: undoLast). */
+  undo: null,
   picked: new Set(),   // names of the selected entries in the open folder
   anchor: null,        // name where a Shift range starts
   focus: null,         // name of the keyboard cursor row
@@ -824,6 +826,7 @@ document.addEventListener("keydown", (e) => {
   else if (ctrl && key === "x") setClip("cut");
   else if (ctrl && key === "c") setClip("copy");
   else if (ctrl && key === "v") pasteInto(S.cwd);
+  else if (ctrl && key === "z") undoLast(); // files-actions.js
   else if (ctrl && key === "r") refreshCurrent();
   else if (key === "F5") refreshCurrent();
   else if (key === "F2") renameFocused();

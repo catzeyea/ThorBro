@@ -98,18 +98,44 @@ async function transferInto(dest, items, move) {
   items = items.filter((item) => !intoItself(item));
   if (!items.length) return;
   const { instant, queued } = splitTransfer(dest, items, move); // pool.js
+  // Undo log of this batch on the Thor (movelog.rs, same format as the Thor app). Ctrl+Z undoes it.
+  // Started in parallel, so the optimistic rows of an instant move still appear at once.
+  const label = `${move ? "move" : "copy"} of ${itemsLabel(items.map((item) => item.entry || { name: basename(item.path) }))} to ${basename(dest) || dest}`;
+  const logReady = Promise.resolve(invoke("begin_batch", { op: move ? "move" : "copy", folder: dirname(items[0].path), target: dest }))
+    .then((log) => { FM.undo = { log, label }; return log; }, (e) => { console.warn("no undo log:", e); return null; });
   if (queued.length) {
     // Field names as in files::Job (Rust, snake_case).
-    enqueue(queued.map((item) => ({ ...job(item.path, dest), thor_copy: true, move_after: move })));
+    const log = await logReady;
+    enqueue(queued.map((item) => ({ ...job(item.path, dest), thor_copy: true, move_after: move, log })));
   }
-  if (instant.length) await moveInto(dest, instant);
+  if (instant.length) await moveInto(dest, instant, logReady);
   if (move) prunePool(); // pool.js: moved items are no longer where the pool remembers them
+}
+
+/**
+ * Ctrl+Z: undoes the last move or copy on the Thor (movelog.rs). Moves go back where they came
+ * from (never overwriting), copies go to the Trash. Works once per batch.
+ */
+async function undoLast() {
+  if (!FM.undo) return toast("Nothing to undo");
+  const { log, label } = FM.undo;
+  FM.undo = null;
+  try {
+    const result = await invoke("undo_batch", { log }); // → commands::undo_batch → movelog::undo
+    toastErrors(result.problems);
+    toast(result.restored ? `Undone: ${label}` : `Nothing could be undone (${label})`, !result.restored);
+    for (const dir of new Set([...result.dirs, S.cwd])) refreshListing(dir);
+    afterChange(result.dirs);
+    prunePool();
+  } catch (e) {
+    toast(`Couldn't undo: ${e}`, true);
+  }
 }
 
 // ---------------------------------------------------------------- Optimistic changes
 
 /** Moves entries (all on dest's storage) into `dest` with one adb call; failed ones are rolled back. */
-async function moveInto(dest, items) {
+async function moveInto(dest, items, logReady = null) {
   items = items.filter((item) => dirname(item.path) !== dest); // already there
   if (!items.length) return;
   // A taken name is never overwritten: Rust gives the entry a counter ("a (2).txt", files::keep_both)
@@ -130,7 +156,8 @@ async function moveInto(dest, items) {
   beginOp(dirs);
   try {
     // → commands::move_paths → files::move_paths (one result per entry)
-    const results = await invoke("move_paths", { sources: items.map((item) => item.path), dest });
+    const log = await logReady; // the batch's undo log (transferInto), null without one
+    const results = await invoke("move_paths", { sources: items.map((item) => item.path), dest, log });
     const failedPaths = new Set(results.filter((result) => result.error).map((result) => result.path));
     const failed = items.filter((item) => failedPaths.has(item.path));
     // Entries that got a counter appear under their new name, next to the one that was there.
