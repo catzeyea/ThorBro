@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "id": "dolphin",
+  "name": "Dolphin (Wii)",
+  "package": "org.dolphinemu.dolphinemu",
+  "console": "wii",
+  "saves": {
+    "folder": "{appdata}/files/Wii/title/00010000/{title_id_low}/data",
+    "title_id": "wii",
+    "write": true
+  },
+  "art": ["iisu"]
+}

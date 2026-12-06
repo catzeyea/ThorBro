@@ -172,6 +172,35 @@ pub fn cemu_title_list(xml: &str) -> Vec<(String, String)> {
     titles
 }
 
+/// Wii title ID of a disc image from its first bytes: `00010000` + the first four characters of
+/// the game ID as hex (`RMCP01` -> `00010000524D4350`), Dolphin's save folder for the disc. The disc
+/// header is at 0 (ISO), at 0x58 (WIA / RVZ) or at `1 << shift` (WBFS, shift at 0x08); it must
+/// carry the Wii magic at 0x18 (Dolphin's `docs/WiaAndRvz.md`, `WbfsBlob.cpp`). GameCube discs
+/// and anything else give `None`.
+pub fn wii_disc_title_id(bytes: &[u8]) -> Option<String> {
+    const WII_MAGIC: [u8; 4] = [0x5D, 0x1C, 0x9E, 0xA3];
+    let start = match bytes.get(0..4)? {
+        b"WIA\x01" | b"RVZ\x01" => 0x58,
+        b"WBFS" => {
+            let shift = *bytes.get(8)?;
+            if !(9..=16).contains(&shift) {
+                return None;
+            }
+            1usize << shift
+        }
+        _ => 0,
+    };
+    let header = bytes.get(start..start + 0x20)?;
+    if header[0x18..0x1C] != WII_MAGIC {
+        return None;
+    }
+    let game_id = &header[0..6];
+    if !game_id.iter().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit()) {
+        return None;
+    }
+    Some(format!("00010000{}", game_id[..4].iter().map(|byte| format!("{byte:02X}")).collect::<String>()))
+}
+
 /// PS Vita title ID of a ROM: in square brackets (`Persona 4 Golden [PCSE00120].vpk`, as in the
 /// Thor app) or the whole name without extension (a game folder called `PCSE00120`).
 pub fn vita_title_id(name: &str) -> Option<String> {
@@ -309,5 +338,31 @@ mod tests {
             [("00050000101C9500".to_string(), "Breath of the Wild".to_string()), ("0005000010145000".into(), "Super Mario 3D World + Bowser's Fury".into())]
         );
         assert!(cemu_title_list("not xml").is_empty());
+    }
+
+    #[test]
+    fn wii_title_ids_from_disc_headers() {
+        let disc = |id: &[u8]| {
+            let mut header = vec![0u8; 0x20];
+            header[..6].copy_from_slice(id);
+            header[0x18..0x1C].copy_from_slice(&[0x5D, 0x1C, 0x9E, 0xA3]);
+            header
+        };
+        let iso = disc(b"RMCP01");
+        assert_eq!(wii_disc_title_id(&iso).as_deref(), Some("00010000524D4350"));
+        let mut rvz = b"RVZ\x01".to_vec();
+        rvz.resize(0x58, 0);
+        rvz.extend(disc(b"SOUE01"));
+        assert_eq!(wii_disc_title_id(&rvz).as_deref(), Some("00010000534F5545"));
+        let mut wbfs = b"WBFS\0\0\0\0\x09".to_vec();
+        wbfs.resize(0x200, 0);
+        wbfs.extend(disc(b"RSBE01"));
+        assert_eq!(wii_disc_title_id(&wbfs).as_deref(), Some("0001000052534245"));
+        // GameCube (no Wii magic), a broken ID, a short file.
+        let mut gamecube = disc(b"GALE01");
+        gamecube[0x18..0x1C].copy_from_slice(&[0; 4]);
+        assert_eq!(wii_disc_title_id(&gamecube), None);
+        assert_eq!(wii_disc_title_id(&disc(b"rm cp\0")), None);
+        assert_eq!(wii_disc_title_id(b"WBFS"), None);
     }
 }
