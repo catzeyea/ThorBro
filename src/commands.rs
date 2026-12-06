@@ -856,7 +856,7 @@ pub fn set_save_folder(name: String, side: String, path: Option<String>) -> CmdR
 }
 
 /// PC folders that may hold the save of entry `name`. Folders named like the game's title ID
-/// (Switch: `01007EF00011E000`, 3DS: `000ee000`) come first, marked `[title ID]`.
+/// (Switch: `01007EF00011E000`, 3DS and Wii U: `000ee000`) come first, marked `[title ID]`.
 #[tauri::command]
 pub async fn scan_pc_for(name: String) -> CmdResult<Vec<saves::Cand>> {
     run_blocking(move || {
@@ -865,7 +865,7 @@ pub async fn scan_pc_for(name: String) -> CmdResult<Vec<saves::Cand>> {
         let found = saves::scan_pc(&title);
         let Some(title_id) = cfg.title_id.as_deref().map(str::to_lowercase) else { return Ok(found) };
         let low = title_id[title_id.len().saturating_sub(8)..].to_string();
-        let wanted: Vec<&str> = if title_id.starts_with("00040000") { vec![title_id.as_str(), low.as_str()] } else { vec![title_id.as_str()] };
+        let wanted: Vec<&str> = if title_id.starts_with("00040000") || title_id.starts_with("00050000") { vec![title_id.as_str(), low.as_str()] } else { vec![title_id.as_str()] };
         let (mut hits, rest): (Vec<saves::Cand>, Vec<saves::Cand>) = found
             .into_iter()
             .partition(|cand| cand.path.to_lowercase().split(['/', '\\']).any(|part| wanted.contains(&part)));

@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "id": "cemu",
+  "name": "Cemu",
+  "package": "info.cemu.cemu",
+  "console": "wiiu",
+  "games": { "title_list": "{appdata}/files/title_list_cache.xml" },
+  "saves": {
+    "folder": "{appdata}/files/mlc01/usr/save/00050000/{title_id_low}",
+    "title_id": "wiiu",
+    "write": true
+  },
+  "art": ["iisu"]
+}

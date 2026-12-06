@@ -154,6 +154,24 @@ pub fn clean_title(name: &str) -> String {
     if trimmed.is_empty() { without_ext.trim().to_string() } else { trimmed }
 }
 
+/// Game names from Cemu's game list (`title_list_cache.xml`, written after Cemu scanned the game
+/// folders): `(title ID in capitals, name)`, in file order, the first name per ID. Broken or empty
+/// files give nothing. Long names can hold a line break, it becomes a space.
+pub fn cemu_title_list(xml: &str) -> Vec<(String, String)> {
+    let Ok(doc) = roxmltree::Document::parse(xml) else { return vec![] };
+    let mut titles: Vec<(String, String)> = Vec::new();
+    for title in doc.descendants().filter(|node| node.has_tag_name("title")) {
+        let Some(id) = title.attribute("titleId").filter(|id| id.len() == 16 && id.chars().all(|c| c.is_ascii_hexdigit())) else { continue };
+        let id = id.to_uppercase();
+        let name = title.children().find(|node| node.has_tag_name("name")).and_then(|node| node.text()).unwrap_or("");
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !name.is_empty() && !titles.iter().any(|(known, _)| *known == id) {
+            titles.push((id, name));
+        }
+    }
+    titles
+}
+
 /// PS Vita title ID of a ROM: in square brackets (`Persona 4 Golden [PCSE00120].vpk`, as in the
 /// Thor app) or the whole name without extension (a game folder called `PCSE00120`).
 pub fn vita_title_id(name: &str) -> Option<String> {
@@ -270,5 +288,26 @@ mod tests {
         assert_eq!(vita_title_id("PCSB00245.psvita").as_deref(), Some("PCSB00245"));
         assert_eq!(vita_title_id("Some Game.vpk"), None);
         assert_eq!(vita_title_id("Game PCSE00120 v2.vpk"), None);
+    }
+
+    #[test]
+    fn cemu_game_names_from_its_title_list() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<title_list>
+  <title titleId="00050000101c9500" version="0" region="2" format="2" app_type="80000000">
+    <name>Breath of the Wild</name>
+    <path>/storage/emulated/0/ROMs/wiiu/BotW</path>
+  </title>
+  <title titleId="0005000010145000"><name>Super Mario 3D World
++ Bowser's Fury</name></title>
+  <title titleId="00050000101C9500"><name>Duplicate</name></title>
+  <title titleId="bad"><name>Broken</name></title>
+  <title titleId="000500001010ec00"/>
+</title_list>"#;
+        assert_eq!(
+            cemu_title_list(xml),
+            [("00050000101C9500".to_string(), "Breath of the Wild".to_string()), ("0005000010145000".into(), "Super Mario 3D World + Bowser's Fury".into())]
+        );
+        assert!(cemu_title_list("not xml").is_empty());
     }
 }
