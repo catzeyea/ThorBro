@@ -781,6 +781,18 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .create-sys { display: flex; gap: 8px; align-items: center; font-size: var(--fs-small); }
 .create-preview { margin: 0; }
 
+/* Thor log (js/thorlog.js) */
+.log-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 0 10px; }
+.log-bar input[type="search"] { flex: 1; min-width: 140px; }
+.log-view {
+  height: 55vh; margin: 0; overflow: auto; padding: 10px 12px; white-space: pre; font-size: 12px; line-height: 1.45;
+  border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-3); background: var(--ink-tint-soft);
+}
+.log-view .log-W { color: var(--orange); }
+.log-view .log-E, .log-view .log-F { color: var(--danger); font-weight: 600; }
+.log-view .log-V, .log-view .log-D { color: var(--mute); }
+.log-status { margin: 6px 0 0; }
+
 /* Files search (js/search.js) */
 .search-box { display: flex; gap: 8px; align-items: center; }
 #file-search { width: 180px; }

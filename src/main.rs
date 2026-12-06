@@ -20,6 +20,7 @@ mod emulators;
 mod esde_import;
 mod files;
 mod library;
+mod logcat;
 mod movelog;
 mod protection;
 mod pcstream;
@@ -93,6 +94,12 @@ fn main() {
             commands::classify,
             commands::scan_folder,
             commands::search_files,
+            commands::log_start,
+            commands::log_stop,
+            commands::log_read,
+            commands::log_save,
+            commands::app_logs,
+            commands::app_log,
             commands::thumbnails,
             commands::scan_move,
             commands::enqueue,

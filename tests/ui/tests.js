@@ -406,6 +406,43 @@
     refreshListing("/sdcard");
     await until(() => FM.status === "ready" && S.cwd === "/sdcard" && !names().includes("ROMs"));
 
+    // ---- Thor log (thorlog.js): live logcat lines, level and app filters, save to PC, the app's own logs
+    H.log.lines = ["12-06 01:00:00.000  100  100 I Tag: hello", "12-06 01:00:01.000  100  100 E Tag: broken thing"];
+    check("sidebar has a Thor log button", !$("#side-log").classList.contains("hidden"));
+    $("#side-log").click();
+    await until(() => S.modalOpen && document.querySelectorAll(".log-view span").length === 2);
+    check("the log shows logcat's lines, errors marked", document.querySelectorAll(".log-view span").length === 2 && !!document.querySelector(".log-view .log-E"),
+      $(".log-view")?.textContent);
+    check("logcat starts at Info and up for all apps", H.log.started[0]?.level === "I" && !H.log.started[0]?.package, JSON.stringify(H.log.started));
+    H.log.lines.push("12-06 01:00:02.000  100  100 W Tag: later");
+    await until(() => document.querySelectorAll(".log-view span").length === 3);
+    check("new lines arrive while it runs", document.querySelectorAll(".log-view span").length === 3);
+    $("#log-filter").value = "broken";
+    $("#log-filter").dispatchEvent(new Event("input"));
+    check("the text filter keeps matching lines only", document.querySelectorAll(".log-view span").length === 1);
+    $("#log-level").value = "E";
+    $("#log-level").dispatchEvent(new Event("change"));
+    await until(() => H.log.started.length === 2);
+    check("changing the level restarts logcat with it", H.log.started[1]?.level === "E");
+    H.log.notRunning = ["dev.catzeyea.thorbro"];
+    $("#log-app").value = "dev.catzeyea.thorbro";
+    $("#log-app").dispatchEvent(new Event("change"));
+    await until(() => $(".log-status").textContent.includes("isn't running"));
+    check("an app that doesn't run says so", $(".log-status").textContent.includes("isn't running"), $(".log-status").textContent);
+    H.savePath = "/home/me/thor-log.txt";
+    $("#log-save").click();
+    await until(() => H.log.saved);
+    check("Save log to PC writes to the chosen file", H.log.saved === "/home/me/thor-log.txt");
+    $("#log-filter").value = "";
+    $("#log-view").value = "app";
+    $("#log-view").dispatchEvent(new Event("change"));
+    await until(() => $(".log-view").textContent.includes("moves-2026"));
+    check("the ThorBro app's own logs can be read", $(".log-view").textContent.includes("moves-2026") && $("#log-level").classList.contains("hidden"));
+    $("#log-close").click();
+    await until(() => !S.modalOpen);
+    check("closing stops logcat", !H.log.running);
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
+
     // ---- grid view (files.js: setView): tiles side by side, thumbnails for pictures, arrows move by tile and line
     H.fs.set("/sdcard/Shot.png", { dir: false, size: 4242, mtime: 1700000000 });
     refreshListing("/sdcard");
