@@ -35,6 +35,7 @@ const AZAHAR_OPEN: &[&str] = &["load", "cheats"];
 
 const AZAHAR_CUT: &str = "Azahar data is protected";
 const AZAHAR_PASTE: &str = "Nothing can be put into Azahar data";
+const AZAHAR_SCAN: &str = "Azahar data is not sorted";
 
 /// Where a path is, seen from Azahar's data (see `AzaharData.Area` in the Android app).
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -186,6 +187,12 @@ impl<'a> Guard<'a> {
         (self.azahar_area(&root, &parts) == Area::Locked).then(|| AZAHAR_PASTE.into())
     }
 
+    /// Why a folder scan offers nothing in `dir` to move (Azahar's data, also `load` and `cheats`).
+    pub fn scan_refusal(&self, dir: &str) -> Option<String> {
+        let (root, parts) = split_storage(dir)?;
+        (self.azahar_area(&root, &parts) != Area::Outside).then(|| AZAHAR_SCAN.into())
+    }
+
     /// Why `src` can't be moved into `dest`: the source can't be cut or the target takes nothing.
     pub fn move_refusal(&self, src: &str, dest: &str) -> Option<String> {
         self.cut_refusal(src).or_else(|| self.paste_refusal(dest))
@@ -248,6 +255,11 @@ mod tests {
         // Games next to Azahar's folders stay free.
         assert_eq!(guard.cut_refusal("/sdcard/ROMs/n3ds/Zelda/game.3ds"), None);
         assert_eq!(guard.paste_refusal("/sdcard/ROMs/n3ds/Zelda"), None);
+        // A scan sorts nothing in Azahar's data, load and cheats included.
+        assert_eq!(guard.scan_refusal("/sdcard/ROMs/n3ds/sdmc").as_deref(), Some(AZAHAR_SCAN));
+        assert_eq!(guard.scan_refusal("/sdcard/ROMs/n3ds/load/mods").as_deref(), Some(AZAHAR_SCAN));
+        assert_eq!(guard.scan_refusal("/sdcard/ROMs/n3ds/Zelda"), None);
+        assert_eq!(guard.scan_refusal("/sdcard/Download"), None);
     }
 
     #[test]

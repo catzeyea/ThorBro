@@ -24,6 +24,7 @@ mod movelog;
 mod protection;
 mod pcstream;
 mod saves;
+mod scan;
 mod settings;
 mod status;
 mod stream;
@@ -88,6 +89,8 @@ fn main() {
             commands::paths_exist,
             commands::local_sizes,
             commands::classify,
+            commands::scan_folder,
+            commands::scan_move,
             commands::enqueue,
             commands::cancel_transfer,
             commands::games,

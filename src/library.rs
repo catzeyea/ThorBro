@@ -61,11 +61,11 @@ const PROGRAM_EXTS: &[&str] = &[".exe", ".bat", ".com", ".sh", ".desktop", ".lnk
 pub const ASK_SWITCH_REASON: &str = "Switch file without title ID: game, update or DLC?";
 
 /// Number of bytes read from the start of a file for header detection.
-const HEADER_SIZE: usize = 0x200;
+pub(crate) const HEADER_SIZE: usize = 0x200;
 
 /// Offset and size of the ISO 9660 "primary volume descriptor" (identifies CD/DVD images).
-const ISO_PVD_OFFSET: u64 = 0x8000;
-const ISO_PVD_SIZE: usize = 0x40;
+pub(crate) const ISO_PVD_OFFSET: u64 = 0x8000;
+pub(crate) const ISO_PVD_SIZE: usize = 0x40;
 
 /// PlayStation ISOs bigger than this are PS2 games (DVD), smaller ones PS1 (CD).
 const PS2_MIN_ISO_SIZE: u64 = 800 * 1024 * 1024;
@@ -296,7 +296,7 @@ fn parse_count_line(line: &str, systems: &mut BTreeMap<String, System>) {
 // --- Detection -------------------------------------------------------------------------------
 
 /// Lowercase extension of a file name including the dot (`"Game.NSP"` -> `".nsp"`), or `""`.
-fn ext_of(name: &str) -> String {
+pub(crate) fn ext_of(name: &str) -> String {
     Path::new(name)
         .extension()
         .map(|ext| format!(".{}", ext.to_string_lossy().to_lowercase()))
@@ -475,26 +475,93 @@ fn rank(lib: &Library, names: impl IntoIterator<Item = String>) -> Vec<String> {
 /// extension itself (e.g. arcade ROM sets) and it isn't a Switch update.
 pub fn classify(path: &Path, lib: &Library) -> Guess {
     let mut guess = classify_inner(path, lib);
-    guess.packed_ok = true;
-    if let Some(system) = &guess.system {
-        let ext = ext_of(&file_name(path));
-        if path.is_file() && ARCHIVES.contains(&ext.as_str()) {
-            if let Some(inner) = archive_inner(path) {
-                if !ARCHIVES.contains(&ext_of(&inner).as_str()) {
-                    let system_reads_archive = lib.systems.get(system).is_some_and(|s| s.exts.contains(&ext));
-                    guess.packed_ok = system_reads_archive && guess.sub.is_empty();
-                }
-            }
+    let inner = if path.is_file() { archive_inner(path) } else { None };
+    guess.packed_ok = packed_ok(&guess, lib, &file_name(path), inner.as_deref());
+    guess
+}
+
+/// May the archive `name` stay packed? Only if the chosen system reads the archive extension and
+/// the guess has no sub folder. Not an archive, or nothing known about its inside: yes.
+/// `inner`: name of the largest file inside the archive.
+fn packed_ok(guess: &Guess, lib: &Library, name: &str, inner: Option<&str>) -> bool {
+    let (Some(system), Some(inner)) = (&guess.system, inner) else { return true };
+    let ext = ext_of(name);
+    if !ARCHIVES.contains(&ext.as_str()) || ARCHIVES.contains(&ext_of(inner).as_str()) {
+        return true;
+    }
+    let system_reads_archive = lib.systems.get(system).is_some_and(|s| s.exts.contains(&ext));
+    system_reads_archive && guess.sub.is_empty()
+}
+
+/// What the Thor told about one of its files: name, size, the first bytes, the ISO volume
+/// descriptor and, for a .zip, the name of its largest file (`scan.rs` reads it all over adb).
+#[derive(Default, Clone)]
+pub struct RemoteFile {
+    pub name: String,
+    pub size: u64,
+    /// The first `HEADER_SIZE` bytes (fewer for a small file).
+    pub header: Vec<u8>,
+    /// `ISO_PVD_SIZE` bytes at `ISO_PVD_OFFSET`, empty if the file is too small.
+    pub iso_descriptor: Vec<u8>,
+    /// Largest file inside a .zip (see `zip_largest`), `None` if unknown.
+    pub zip_largest: Option<String>,
+}
+
+/// The same guess as `classify`, for a file on the Thor described by `file`.
+/// Archives other than .zip are judged by name only.
+pub fn classify_remote(file: &RemoteFile, lib: &Library) -> Guess {
+    let ext = ext_of(&file.name);
+    let mut probe = Probe { name: file.name.clone(), ext: ext.clone(), archive_ext: String::new(), via: String::new(), sniffed: None };
+    let inner = file.zip_largest.as_deref().filter(|inner| !ARCHIVES.contains(&ext_of(inner).as_str()));
+    match inner {
+        Some(inner) if ARCHIVES.contains(&ext.as_str()) => {
+            let inner_base = inner.rsplit('/').next().unwrap_or(inner).to_string();
+            probe.via = format!(" (in archive: {inner_base})");
+            probe.archive_ext = std::mem::replace(&mut probe.ext, ext_of(&inner_base));
+            probe.name = inner_base;
+        }
+        _ if ARCHIVES.contains(&ext.as_str()) => {}
+        _ => {
+            let descriptor = if file.size > ISO_PVD_OFFSET + ISO_PVD_SIZE as u64 { file.iso_descriptor.as_slice() } else { &[] };
+            probe.sniffed = sniff_console_header(&file.header).or_else(|| sniff_iso(descriptor, file.size));
         }
     }
+    let mut guess = decide(lib, &file.name, &probe);
+    guess.packed_ok = packed_ok(&guess, lib, &file.name, inner);
     guess
+}
+
+/// Name of the largest file in a .zip, from the last bytes of the file (`tail`): the end of
+/// central directory record and the central directory itself must both be in `tail`.
+/// `None` if they aren't (a very big directory, a zip64 archive or not a zip at all).
+pub fn zip_largest(tail: &[u8]) -> Option<String> {
+    const END: &[u8] = b"PK\x05\x06";
+    const ENTRY: &[u8] = b"PK\x01\x02";
+    let u16_at = |at: usize| bytes_at(tail, at, 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize);
+    let u32_at = |at: usize| bytes_at(tail, at, 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    // The record is 22 bytes plus a comment, so search backwards.
+    let end = (0..tail.len().saturating_sub(21)).rev().find(|&at| tail[at..].starts_with(END))?;
+    let dir_size = u32_at(end + 12)? as usize;
+    let mut at = end.checked_sub(dir_size)?;
+    let mut largest: Option<(u32, String)> = None;
+    while at < end {
+        if bytes_at(tail, at, 4)? != ENTRY {
+            return None;
+        }
+        let size = u32_at(at + 24)?;
+        let (name_len, extra_len, comment_len) = (u16_at(at + 28)?, u16_at(at + 30)?, u16_at(at + 32)?);
+        let name = String::from_utf8_lossy(bytes_at(tail, at + 46, name_len)?).into_owned();
+        if !name.ends_with('/') && largest.as_ref().is_none_or(|(largest_size, _)| size > *largest_size) {
+            largest = Some((size, name));
+        }
+        at += 46 + name_len + extra_len + comment_len;
+    }
+    largest.map(|(_, name)| name)
 }
 
 /// The file we actually look at to decide the system. For a folder that is its largest file;
 /// for an archive it is the largest file inside (described by name and extension only).
 struct Probe {
-    /// File on disk that is examined (the archive itself for archives).
-    path: PathBuf,
     /// Name of the examined file (for archives: the inner file's name).
     name: String,
     /// Extension used for matching (for archives: the inner file's extension).
@@ -503,6 +570,9 @@ struct Probe {
     archive_ext: String,
     /// Text appended to reasons, e.g. `" (in archive: game.iso)"`.
     via: String,
+    /// What the file header says (magic bytes): `(system id, reason)`. Only for real files, not
+    /// for files inside an archive.
+    sniffed: Option<(&'static str, &'static str)>,
 }
 
 /// Builds the `Probe` for `path`. Returns `None` for an empty folder.
@@ -532,7 +602,8 @@ fn probe_for(path: &Path) -> Option<Probe> {
             }
         }
     }
-    Some(Probe { path: probe_path, name, ext, archive_ext, via })
+    let sniffed = if probe_path.is_file() && archive_ext.is_empty() { sniff(&probe_path) } else { None };
+    Some(Probe { name, ext, archive_ext, via, sniffed })
 }
 
 /// The actual guessing, in order of confidence:
@@ -541,7 +612,12 @@ fn classify_inner(path: &Path, lib: &Library) -> Guess {
     let Some(probe) = probe_for(path) else {
         return Guess { reason: "Empty folder".into(), ..Default::default() };
     };
+    decide(lib, &file_name(path), &probe)
+}
 
+/// The rules shared by local files (`classify`) and files on the Thor (`classify_remote`).
+/// `dropped_name`: name of the dropped file or folder (may carry the title ID instead of `probe`).
+fn decide(lib: &Library, dropped_name: &str, probe: &Probe) -> Guess {
     // All systems that list this extension in their systeminfo.txt.
     let candidates: Vec<String> = lib
         .systems
@@ -553,20 +629,19 @@ fn classify_inner(path: &Path, lib: &Library) -> Guess {
     if probe.ext == CIA {
         return Guess { reason: format!("3DS install file (.cia): install it in the emulator{}", probe.via), ..Default::default() };
     }
-    let dropped_name = file_name(path);
-    let no_title_id = ids::switch_id(&dropped_name).is_none() && ids::switch_id(&probe.name).is_none();
-    if let Some(guess) = guess_switch(lib, &dropped_name, &probe, &candidates) {
+    let no_title_id = ids::switch_id(dropped_name).is_none() && ids::switch_id(&probe.name).is_none();
+    if let Some(guess) = guess_switch(lib, dropped_name, probe, &candidates) {
         return guess;
     }
     if no_title_id && SWITCH_EXTS.contains(&probe.ext.as_str()) {
-        if let Some(guess) = ask_switch(lib, &probe) {
+        if let Some(guess) = ask_switch(lib, probe) {
             return guess;
         }
     }
-    if let Some(guess) = guess_by_header(lib, &probe, &candidates, no_title_id) {
+    if let Some(guess) = guess_by_header(lib, probe, &candidates, no_title_id) {
         return guess;
     }
-    guess_by_extension(lib, &probe, candidates)
+    guess_by_extension(lib, probe, candidates)
 }
 
 /// Switch detection via the title ID in the file name.
@@ -611,12 +686,9 @@ fn ask_switch(lib: &Library, probe: &Probe) -> Option<Guess> {
     })
 }
 
-/// Detection via magic bytes. Only for real files, not for files inside an archive.
+/// Detection via magic bytes (`Probe::sniffed`).
 fn guess_by_header(lib: &Library, probe: &Probe, candidates: &[String], no_title_id: bool) -> Option<Guess> {
-    if !probe.path.is_file() || !probe.archive_ext.is_empty() {
-        return None;
-    }
-    let (system_id, why) = sniff(&probe.path)?;
+    let (system_id, why) = probe.sniffed?;
     if system_id == "switch" && no_title_id {
         if let Some(guess) = ask_switch(lib, probe) {
             return Some(guess);
@@ -692,6 +764,12 @@ fn guess_by_extension(lib: &Library, probe: &Probe, candidates: Vec<String>) -> 
     }
 }
 
+/// A `/sdcard/ROMs` library with these empty system folders, for the tests of other modules.
+#[cfg(test)]
+pub(crate) fn test_library(folders: &[&str]) -> Library {
+    tests::empty_rom_library(folders)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -699,7 +777,7 @@ mod tests {
 
     /// Library as `find_libraries` builds it for a `ROMs` folder whose system folders are all
     /// empty and have no systeminfo.txt (this is what the `list_library` script prints then).
-    fn empty_rom_library(folders: &[&str]) -> Library {
+    pub(super) fn empty_rom_library(folders: &[&str]) -> Library {
         let mut output = String::from("@@DIRS\n");
         for folder in folders {
             output += &format!("{folder}/\n");
@@ -1039,5 +1117,51 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let guess = classify(&touch(dir.path(), "SETUP.EXE"), &library_with(&[("dos", 0, None)]));
         assert_eq!((guess.system.as_deref(), guess.sure), (Some("dos"), false));
+    }
+
+    /// A zip in memory with these files (name, contents).
+    fn zip_bytes(files: &[(&str, usize)]) -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, size) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)).unwrap();
+            zip.write_all(&vec![0u8; *size]).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn zip_largest_reads_the_central_directory_from_the_tail() {
+        let bytes = zip_bytes(&[("readme.txt", 10), ("Game.gba", 4000), ("cover.png", 300)]);
+        assert_eq!(zip_largest(&bytes).as_deref(), Some("Game.gba"));
+        // Only the last 1 KiB: the directory is still in it.
+        assert_eq!(zip_largest(&bytes[bytes.len() - 1024..]).as_deref(), Some("Game.gba"));
+        // Too short to hold the directory, or no zip at all: unknown.
+        assert_eq!(zip_largest(&bytes[bytes.len() - 60..]), None);
+        assert_eq!(zip_largest(b"not a zip"), None);
+    }
+
+    #[test]
+    fn remote_files_get_the_same_guess_as_local_ones() {
+        let lib = empty_rom_library(&["wii", "ps2", "psx", "gba", "switch", "arcade"]);
+        let mut header = vec![0u8; HEADER_SIZE];
+        header[0x18..0x1C].copy_from_slice(WII_MAGIC.1);
+        let wii = classify_remote(&RemoteFile { name: "Game.iso".into(), size: MIB, header, ..Default::default() }, &lib);
+        assert_eq!(wii.system.as_deref(), Some("wii"));
+        assert!(wii.sure);
+
+        let ps2 = RemoteFile { name: "Game2.iso".into(), size: 900 * MIB, iso_descriptor: playstation_pvd(), ..Default::default() };
+        assert_eq!(classify_remote(&ps2, &lib).system.as_deref(), Some("ps2"));
+        let ps1 = RemoteFile { name: "Game.bin".into(), size: 300 * MIB, iso_descriptor: playstation_pvd(), ..Default::default() };
+        assert_eq!(classify_remote(&ps1, &lib).system.as_deref(), Some("psx"));
+
+        let gba = RemoteFile { name: "Pack.zip".into(), size: 5000, zip_largest: Some("roms/Game.gba".into()), ..Default::default() };
+        let guess = classify_remote(&gba, &lib);
+        assert_eq!(guess.system.as_deref(), Some("gba"));
+        assert!(guess.reason.contains("in archive: Game.gba"), "{}", guess.reason);
+
+        let nsp = classify_remote(&RemoteFile { name: "Mario Odyssey.nsp".into(), size: MIB, ..Default::default() }, &lib);
+        assert!(nsp.ask_switch);
+        let update = classify_remote(&RemoteFile { name: "Game [0100000000010800][v1].nsp".into(), size: MIB, ..Default::default() }, &lib);
+        assert_eq!((update.system.as_deref(), update.sub.as_str(), update.switch_kind), (Some("switch"), "update", Some("update")));
     }
 }

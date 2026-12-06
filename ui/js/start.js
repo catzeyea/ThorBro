@@ -213,6 +213,7 @@ function renderSidebar() {
     sideButton(entry.label, entry.count, entry === current, () => selectPlace(entry.lib.path, entry.path), entry.path)));
   $("#side-libs").closest(".side-card").classList.toggle("hidden", !entries.length);
   $("#side-trash").classList.toggle("hidden", !connected);
+  $("#side-scan").classList.toggle("hidden", !connected);
   renderSidePins(); // pins.js
   renderPinButton();
 }

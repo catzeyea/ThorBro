@@ -458,6 +458,7 @@ function rowMenuItems() {
     "-",
   ];
   if (one && !one.dir && ARCHIVE_RE.test(one.name)) items.push({ label: "Extract here", run: extractSelected });
+  if (folder && storageOf(folder)) items.push({ label: "Scan for games …", run: () => scanForGames(folder) }); // scan.js
   if (folder) {
     const lib = libAt(folder);
     if (!lib) items.push({ label: "Use as games folder …", run: () => setGamesFolder() });
@@ -481,6 +482,7 @@ function backgroundMenuItems() {
   ];
   if (FM.clip) items.push({ label: "Paste", kbd: "Ctrl+V", run: () => pasteInto(S.cwd) });
   items.push({ label: "New folder", kbd: "Ctrl+Shift+N", run: newFolder });
+  if (storageOf(S.cwd)) items.push("-", { label: "Scan this folder for games …", run: () => scanForGames(S.cwd) }); // scan.js
   if (inLibrary(S.cwd)) items.push("-", { label: "Import ES-DE info …", run: importEsdeInfo }); // esde.js
   return items;
 }

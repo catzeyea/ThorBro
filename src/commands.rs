@@ -9,7 +9,7 @@
 //! `saves/`, `stream.rs`, `pcstream/` and `unpack.rs`.
 
 use crate::library::{self, Library};
-use crate::{adb, art, catalog, emulators, esde_import, files, movelog, pcstream, protection, saves, trash, settings, status, stream, systems, unpack, util};
+use crate::{adb, art, catalog, emulators, esde_import, files, movelog, pcstream, protection, saves, scan, trash, settings, status, stream, systems, unpack, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -249,6 +249,67 @@ pub async fn begin_batch(op: String, folder: String, target: String) -> CmdResul
 pub async fn undo_batch(state: State<'_, AppState>, log: String) -> CmdResult<movelog::UndoResult> {
     let guard = guard(&state);
     run_blocking(move || movelog::undo(&log, &guard)).await
+}
+
+/// Scans the folder `folder` on the Thor for games (`scan.rs`): a preview, nothing is moved.
+/// Files are sorted into the main library (the one with the most games).
+#[tauri::command]
+pub async fn scan_folder(state: State<'_, AppState>, folder: String) -> CmdResult<scan::ScanResult> {
+    let guard = guard(&state);
+    let lib = state.libs.lock().unwrap().first().cloned();
+    run_blocking(move || scan::scan(&folder, lib.as_ref(), &guard)).await
+}
+
+/// One file of a scan to move: from `path` into the folder `target`.
+#[derive(serde::Deserialize)]
+pub struct ScanMove {
+    path: String,
+    target: String,
+}
+
+/// What `scan_move` did: the undo log of the whole scan and one result per file, in order.
+#[derive(Serialize)]
+pub struct ScanMoved {
+    log: Option<String>,
+    results: Vec<files::ItemResult>,
+}
+
+/// Moves the files of a scan into their folders (created if missing), all in one undo log, so
+/// Ctrl+Z puts the whole scan back.
+#[tauri::command]
+pub async fn scan_move(state: State<'_, AppState>, folder: String, moves: Vec<ScanMove>) -> CmdResult<ScanMoved> {
+    let guard = guard(&state);
+    run_blocking(move || {
+        let log = movelog::begin("move", &folder, &folder);
+        if let Err(why) = &log {
+            eprintln!("{why}");
+        }
+        let log = log.ok();
+        // Targets in the order they first appear; each one is a single `move_paths` batch.
+        let mut targets: Vec<&str> = Vec::new();
+        for item in &moves {
+            if !targets.contains(&item.target.as_str()) {
+                targets.push(&item.target);
+            }
+        }
+        let mut done: Vec<files::ItemResult> = Vec::new();
+        for target in targets {
+            let sources: Vec<String> = moves.iter().filter(|item| item.target == target).map(|item| item.path.clone()).collect();
+            let made = guard.paste_refusal(target).map_or_else(|| files::mkdir(target), Err);
+            if let Err(why) = made {
+                done.extend(sources.into_iter().map(|path| files::ItemResult { path, error: Some(why.clone()), target: None }));
+                continue;
+            }
+            done.extend(guarded_batch(&sources, |src| guard.move_refusal(src, target), |allowed| files::move_paths(allowed, target, log.as_deref())));
+        }
+        // Back in the order of `moves`.
+        let results = moves
+            .iter()
+            .filter_map(|item| done.iter().position(|result| result.path == item.path).map(|at| done.swap_remove(at)))
+            .collect();
+        Ok(ScanMoved { log, results })
+    })
+    .await
 }
 
 /// The protection rules (`protection.rs`) with the libraries found so far.
