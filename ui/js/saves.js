@@ -120,8 +120,13 @@ class GameCard {
   /** [label, action] pairs of the ⋮ menu. */
   menuItems() {
     const emulator = this.cfg.emulator ? `<b>Emulator</b><div>${esc(emulatorName(this.cfg.emulator))}${this.cfg.title_id ? ` · title ID ${esc(this.cfg.title_id)}` : ""}</div><br>` : "";
+    const profile = this.cfg.emulator ? profileById(this.cfg.emulator) : null;
+    const isFile = !!(profile && profile.file_ext);
+    const isCard = [this.cfg.pc, this.cfg.thor].some((path) => path && path.toLowerCase().endsWith(".ps2"));
     const items = [
-      ["Import save …", () => importWizard(this.name)],
+      // Import unpacks save folders; single save files are copied whole by "Continue on …".
+      ...(isFile ? [] : [["Import save …", () => importWizard(this.name)]]),
+      ...(isCard ? [["Games on this card", () => showCardGames(this)]] : []),
       ["Show folders", () => dialog({
         title: this.title,
         html: true,
@@ -231,12 +236,41 @@ async function choosePcFolder(card) {
     return false;
   }
   closeBusy();
-  const picked = await folderPicker(`Where is the save of ${card.title} on the PC?`, cands, { entryTitle: "Or type the PC folder (it may not exist yet)" });
+  // Single save files (melonDS .sav, PS2 memory cards): pick the PC folder, the file keeps the
+  // Thor file's name (the PC file may not exist yet).
+  const profile = card.cfg.emulator ? profileById(card.cfg.emulator) : null;
+  const fileName = profile && profile.file_ext && card.cfg.thor ? card.cfg.thor.split("/").pop() : null;
+  const question = fileName ? `Which PC folder holds ${fileName}?` : `Where is the save of ${card.title} on the PC?`;
+  const picked = await folderPicker(question, cands, { entryTitle: fileName ? "Or type the PC folder" : "Or type the PC folder (it may not exist yet)" });
   if (!picked || !picked.path) return false;
+  const sep = picked.path.includes("\\") && !picked.path.includes("/") ? "\\" : "/";
+  const path = fileName && !picked.path.endsWith(fileName) ? picked.path.replace(/[\\/]+$/, "") + sep + fileName : picked.path;
   // → commands::set_save_folder (games.json)
-  await call("set_save_folder", { name: card.name, side: "pc", path: picked.path });
-  card.cfg.pc = picked.path;
+  await call("set_save_folder", { name: card.name, side: "pc", path });
+  card.cfg.pc = path;
   return true;
+}
+
+/** Lists the games on the PS2 memory card on both sides (→ commands::ps2_cards). */
+async function showCardGames(card) {
+  const closeBusy = busyModal("Reading the memory card …");
+  let cards;
+  try {
+    cards = await call("ps2_cards", { name: card.name, connected: !!S.connected });
+  } catch {
+    closeBusy();
+    return;
+  }
+  closeBusy();
+  const side = (label, c) => {
+    if (!c) return `<b>${label}</b><div class="dim">${label === "Thor" && !S.connected ? "Thor not connected" : "No card set up"}</div>`;
+    if (c.status === "unformatted") return `<b>${label}</b><div class="dim">Empty card (never formatted)</div>`;
+    if (c.status === "unreadable") return `<b>${label}</b><div class="dim">Can't read this card</div>`;
+    if (!c.saves.length) return `<b>${label}</b><div class="dim">No saves on this card</div>`;
+    const rows = c.saves.map((save) => `<li>${esc(save.title || save.folder)}${save.serial ? ` <span class="dim">${esc(save.serial)}</span>` : ""}${save.modified ? ` <span class="dim">· ${esc(new Date(save.modified * 1000).toLocaleString())}</span>` : ""}</li>`);
+    return `<b>${label}</b> <span class="dim">(${c.saves.length})</span><ul class="card-diff">${rows.join("")}</ul>`;
+  };
+  dialog({ title: `${card.title}: games on the card`, html: true, body: `${side("PC", cards.pc)}<br>${side("Thor", cards.thor)}` });
 }
 
 // ---------------------------------------------------------------- Sync
@@ -264,6 +298,7 @@ async function startSync(card, target) {
     return card.refresh();
   }
   if (plan.blocked) return dialog({ title: "Can't write to this emulator yet", body: plan.blocked });
+  if (plan.card && plan.card.refused) return dialog({ title: `Can't copy this memory card`, body: plan.card.refused });
   const { title, body } = syncConfirmText(plan);
   const choice = await dialog({
     title, html: true, body,
@@ -282,12 +317,33 @@ function syncConfirmText(plan) {
     The old ${dst} save is backed up first.`;
   if (dst === "PC") body += "<br><br>Close the game on the PC first.";
   if (plan.running_pkg) body += `<br><br>⚠ <b>${esc(plan.running_pkg)}</b> is running on the Thor and will be closed. Save in-game first!`;
+  if (plan.card) body += cardDiffText(plan);
   let title = `Continue on the ${dst}?`;
   if (plan.dst_newer) {
     title = `Careful: the ${dst} save is newer!`;
     body = `Looks like you last played on the ${dst}. If you continue, this newer save gets overwritten (it goes into the backup though).<br><br>` + body;
   }
   return { title, body };
+}
+
+/**
+ * PS2 memory cards: a card holds the saves of all games, so the confirmation lists per game what
+ * the copy changes on the target card (what is lost first, as in the Android app).
+ */
+function cardDiffText(plan) {
+  const d = plan.card.diff, dst = plan.dst_name;
+  const name = (save) => esc(save.title || save.serial || save.folder);
+  const list = (label, saves, cls = "") => saves.length
+    ? `<br><b class="${cls}">${label}</b><ul class="card-diff">${saves.map((save) => `<li>${name(save)}</li>`).join("")}</ul>`
+    : "";
+  const lost = list(`Newer on the ${dst}, will be lost:`, d.newer_on_card.map((c) => c.card), "warn")
+    + list(`Only on the ${dst}, will be lost:`, d.only_on_card, "warn");
+  const gained = list("Newer save comes over:", d.newer_in_backup.map((c) => c.backup))
+    + list("Added:", d.only_in_backup);
+  const same = d.unchanged.length ? `<br>${d.unchanged.length} unchanged.` : "";
+  return `<br><br>A memory card holds the saves of <b>all</b> games on it. The whole card on the ${dst} is replaced.`
+    + (dst === "Thor" ? " Close NetherSX2 completely first (also swipe it away in recent apps)." : " Close the emulator on the PC first.")
+    + lost + gained + same;
 }
 
 /** Performs the confirmed sync and refreshes the card. */

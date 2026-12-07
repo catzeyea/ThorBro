@@ -65,6 +65,36 @@ pub async fn device() -> CmdResult<adb::Device> {
     run_blocking(|| Ok(adb::device_status())).await
 }
 
+/// The remembered Wi-Fi address of the Thor (`None` = USB only).
+#[tauri::command]
+pub fn wifi_address() -> Option<String> {
+    crate::wifi::remembered()
+}
+
+/// *Switch to Wi-Fi* (the Thor on USB): `adb tcpip`, then connect. Returns the address.
+#[tauri::command]
+pub async fn wifi_switch() -> CmdResult<String> {
+    run_blocking(crate::wifi::switch_to_wifi).await
+}
+
+/// *Pair with code* (Android 11+ wireless debugging), then connect. Returns the address.
+#[tauri::command]
+pub async fn wifi_pair(pair_address: String, code: String, connect_address: String) -> CmdResult<String> {
+    run_blocking(move || crate::wifi::pair(&pair_address, &code, &connect_address)).await
+}
+
+/// Connects to a typed address and remembers it.
+#[tauri::command]
+pub async fn wifi_connect(address: String) -> CmdResult<String> {
+    run_blocking(move || crate::wifi::connect_to(&address)).await
+}
+
+/// Forgets the Wi-Fi address and disconnects it.
+#[tauri::command]
+pub async fn wifi_forget() -> CmdResult<()> {
+    run_blocking(crate::wifi::forget).await
+}
+
 /// Battery, storage, SD card, CPU, RAM and temperature for the Start page (one adb call).
 /// Polled by the UI only while the Start page is open and a Thor is connected.
 #[tauri::command]
@@ -668,6 +698,28 @@ pub async fn plan_sync(name: String, target: String) -> CmdResult<saves::Plan> {
     run_blocking(move || Ok(saves::plan_sync(&saves::get_game(&name)?, &target))).await
 }
 
+/// Both PS2 memory cards of entry `name` (PC and, if connected, Thor) with the games on them.
+#[derive(Serialize)]
+pub struct Ps2Cards {
+    pc: Option<saves::Ps2Card>,
+    thor: Option<saves::Ps2Card>,
+}
+
+/// Reads the PS2 memory cards of a card entry (the Thor card is fetched first).
+#[tauri::command]
+pub async fn ps2_cards(name: String, connected: bool) -> CmdResult<Ps2Cards> {
+    run_blocking(move || {
+        let cfg = saves::get_game(&name)?;
+        if !saves::is_ps2_card(&cfg) {
+            return Err("This save isn't a PS2 memory card".into());
+        }
+        let pc = cfg.pc.as_deref().map(|path| saves::read_card("pc", Some(path)));
+        let thor = cfg.thor.as_deref().filter(|_| connected).map(|path| saves::read_card("thor", Some(path)));
+        Ok(Ps2Cards { pc, thor })
+    })
+    .await
+}
+
 /// Performs the sync. Returns the backup folder, if a backup was made.
 #[tauri::command]
 pub async fn run_sync(name: String, target: String, stop_pkg: Option<String>) -> CmdResult<Option<String>> {
@@ -751,6 +803,8 @@ pub struct ProfileSummary {
     write: bool,
     write_note: Option<String>,
     source: &'static str,
+    /// Saves are single files with this extension (`.sav`), `None` = save folders.
+    file_ext: Option<String>,
 }
 
 /// Answer of `emulator_profiles`.
@@ -778,6 +832,7 @@ pub fn emulator_profiles() -> ProfilesAnswer {
                 write: loaded.profile.saves.write,
                 write_note: loaded.profile.write_block(),
                 source: loaded.source,
+                file_ext: loaded.profile.saves.file_ext.clone(),
             })
             .collect(),
         errors: profiles.errors,
@@ -867,7 +922,7 @@ pub fn add_save(title: String, emulator: String, title_id: String, thor: String)
     if !catalog::title_id_fits(profile, &title_id) {
         return Err(format!("{title_id} isn't a {} title ID", profile.console));
     }
-    let title_id = title_id.to_uppercase();
+    let title_id = profile.saves.title_id.normalize(&title_id).ok_or_else(|| format!("{title_id} isn't a {} title ID", profile.console))?;
     let thor = emulators::normalize_thor_path(&thor);
     if !emulators::is_allowed_thor_path(&thor) {
         return Err(format!("ThorBro doesn't use {thor} as a save folder"));
@@ -1091,6 +1146,22 @@ pub fn stream_status(state: State<'_, AppState>) -> stream::StreamStatus {
 #[tauri::command]
 pub async fn pc_stream_detect() -> CmdResult<pcstream::PcStatus> {
     run_blocking(|| Ok(pcstream::detect())).await
+}
+
+/// Newer releases of this app and of the Thor app (`connected`: also ask the Thor). Only a hint.
+#[tauri::command]
+pub async fn check_updates(connected: bool) -> CmdResult<crate::update::Updates> {
+    run_blocking(move || Ok(crate::update::check(connected))).await
+}
+
+/// Opens a release page of ThorBro or the Thor app in the browser (nothing else).
+#[tauri::command]
+pub fn open_release(url: String) -> CmdResult<()> {
+    let ours = ["https://github.com/catzeyea/ThorBro/releases/", "https://github.com/catzeyea/ThorBroAndroid/releases/"];
+    if !ours.iter().any(|prefix| url.starts_with(prefix)) {
+        return Err(format!("Not a ThorBro release page: {url}"));
+    }
+    pcstream::open_url(&url)
 }
 
 /// Opens one of the official pages from `pcstream::LINKS` (by id) in the browser.

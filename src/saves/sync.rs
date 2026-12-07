@@ -9,9 +9,10 @@
 
 use super::config::{state_dir, GameCfg};
 use super::extdata::{self, extdata_folder};
+use super::ps2card;
 use super::side_label;
 use super::snapshot::{info, newest, pc_snapshot, same, thor_snapshot, Snap, SnapInfo};
-use super::transfer::{backup_dir, backup_side, ensure_thor_parent, is_running, prune_backups, pull_dir, push_dir, stop_thor_pkg};
+use super::transfer::{backup_dir, backup_side, ensure_thor_parent, is_file_on, is_running, prune_backups, pull_dir, pull_file, push_dir, push_file, stop_thor_pkg};
 use crate::{adb, emulators, util};
 use serde::Serialize;
 use std::fs;
@@ -52,6 +53,50 @@ pub struct Plan {
     /// Why ThorBro won't write this save to the Thor (profile with `write: false`), only when
     /// syncing to the Thor. `None` = fine.
     pub blocked: Option<String>,
+    /// PS2 memory cards: what is on both cards and what the sync changes per game.
+    pub card: Option<CardPlan>,
+}
+
+/// The two PS2 memory cards of a sync and the difference per game (`target` is replaced by `source`).
+#[derive(Serialize)]
+pub struct CardPlan {
+    pub source: ps2card::Card,
+    pub target: ps2card::Card,
+    pub diff: ps2card::Diff,
+    /// Why the source card can't be copied (empty or unreadable), or `None`.
+    pub refused: Option<String>,
+}
+
+/// Is this save a PS2 memory card (`.ps2` file)?
+pub fn is_ps2_card(cfg: &GameCfg) -> bool {
+    [&cfg.pc, &cfg.thor].into_iter().flatten().any(|path| path.to_lowercase().ends_with(".ps2"))
+}
+
+/// Reads the card at `path` on `side`; Thor cards are fetched into a temporary file first.
+pub fn read_card(side: &str, path: Option<&str>) -> ps2card::Card {
+    let Some(path) = path else { return ps2card::read(Path::new("")) };
+    if side == "pc" {
+        return ps2card::read(Path::new(path));
+    }
+    let temp = state_dir().join(format!("card-{}.ps2", std::process::id()));
+    let card = match pull_file(path, &temp) {
+        Ok(()) => ps2card::read(&temp),
+        Err(_) => ps2card::read(Path::new("")),
+    };
+    let _ = fs::remove_file(&temp);
+    card
+}
+
+/// The card plan of a sync towards `target`, or `None` if `cfg` is not a PS2 memory card.
+pub fn card_plan(cfg: &GameCfg, target: &str) -> Option<CardPlan> {
+    if !is_ps2_card(cfg) {
+        return None;
+    }
+    let source_side = if target == "pc" { "thor" } else { "pc" };
+    let source = read_card(source_side, cfg.side(source_side).map(String::as_str));
+    let target_card = read_card(target, cfg.side(target).map(String::as_str));
+    let diff = ps2card::diff(&target_card.saves, &source.saves);
+    Some(CardPlan { refused: source.source_refusal().map(String::from), source, target: target_card, diff })
 }
 
 /// Package of the emulator that owns the Thor folder of `cfg`: from its profile (this also
@@ -111,6 +156,7 @@ pub fn plan_sync(cfg: &GameCfg, target: &str) -> Plan {
         dst_newer: !is_missing_or_empty(&dst) && newest(&dst) > newest(&src),
         running_pkg: if target == "thor" { running_package(cfg) } else { None },
         blocked: if target == "thor" { thor_write_block(cfg) } else { None },
+        card: if is_missing_or_empty(&src) { None } else { card_plan(cfg, target) },
         src: info(&src),
         dst: info(&dst),
     }
@@ -137,6 +183,13 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
     if is_missing_or_empty(&src) {
         return Err("There's no save on the source side.".into());
     }
+    // An empty or unreadable PS2 card is never copied over a card that may hold saves.
+    if is_ps2_card(cfg) {
+        let source_side = if target == "pc" { "thor" } else { "pc" };
+        if let Some(reason) = read_card(source_side, cfg.side(source_side).map(String::as_str)).source_refusal() {
+            return Err(reason.into());
+        }
+    }
 
     let (backup_folder, timestamp) = backup_dir(game)?;
     let backup_path = if dst.is_some() {
@@ -154,16 +207,24 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
         None
     };
 
-    if target == "pc" {
+    let source_side = if target == "pc" { "thor" } else { "pc" };
+    let source_path = if target == "pc" { &thor_path } else { &pc_path };
+    let target_path = if target == "pc" { &pc_path } else { &thor_path };
+    // A single save file (melonDS, PS2 memory card) replaces the target file as a whole.
+    if is_file_on(source_side, source_path) {
+        if target == "pc" {
+            copy_file_thor_to_pc(&thor_path, &pc_path, &timestamp)?;
+        } else {
+            ensure_thor_parent(&thor_path);
+            push_file(Path::new(&pc_path), &thor_path)?;
+        }
+    } else if target == "pc" {
         copy_thor_to_pc(&thor_path, &pc_path, &timestamp)?;
     } else {
         copy_pc_to_thor(&pc_path, &thor_path)?;
     }
     // 3DS extdata travels with the save, but only if the source has some: a target's extdata is
     // never removed just because the other side has none (the game may simply not use any).
-    let source_side = if target == "pc" { "thor" } else { "pc" };
-    let source_path = if target == "pc" { &thor_path } else { &pc_path };
-    let target_path = if target == "pc" { &pc_path } else { &thor_path };
     if let (Some(src_folder), Some(dst_folder)) = (extdata_folder(source_path), extdata_folder(target_path)) {
         if folder_exists(source_side, &src_folder) {
             if target == "pc" {
@@ -195,6 +256,19 @@ fn copy_thor_to_pc(thor_path: &str, pc_path: &str, timestamp: &str) -> Result<()
     let temp: PathBuf = state_dir().join(format!("neu-{timestamp}"));
     let result = pull_dir(thor_path, &temp).and_then(|_| util::mirror(&temp, Path::new(pc_path)));
     let _ = fs::remove_dir_all(&temp);
+    result
+}
+
+/// Downloads a Thor save file next to the data folder, then copies it over the PC file.
+fn copy_file_thor_to_pc(thor_path: &str, pc_path: &str, timestamp: &str) -> Result<(), String> {
+    let temp: PathBuf = state_dir().join(format!("neu-{timestamp}.file"));
+    let result = pull_file(thor_path, &temp).and_then(|_| {
+        if let Some(parent) = Path::new(pc_path).parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::copy(&temp, pc_path).map(|_| ()).map_err(|e| e.to_string())
+    });
+    let _ = fs::remove_file(&temp);
     result
 }
 

@@ -147,16 +147,52 @@ impl Resolved<'_> {
         self.profile.vars(base, self.user.as_deref(), title_id)
     }
 
-    /// The save folder of `title_id`, one per base.
+    /// The save folder of `title_id`, one per base (for a file profile: the save file).
     pub fn folders_for(&self, title_id: &str) -> Vec<String> {
         if self.error.is_some() {
             return vec![];
+        }
+        if self.profile.is_file_save() {
+            let file = self.profile.save_file_name(title_id);
+            return self.file_dirs().into_iter().map(|dir| format!("{dir}/{file}")).collect();
         }
         self.base_options()
             .into_iter()
             .filter_map(|base| expand(&self.profile.saves.folder, &self.vars(base, Some(title_id))).ok())
             .map(|path| normalize_thor_path(&path))
             .collect()
+    }
+
+    /// File profiles: the folder that holds the save files, per base.
+    fn file_dirs(&self) -> Vec<String> {
+        if self.error.is_some() {
+            return vec![];
+        }
+        self.base_options()
+            .into_iter()
+            .filter_map(|base| expand(&self.profile.saves.folder, &self.vars(base, None)).ok())
+            .map(|path| normalize_thor_path(&path))
+            .collect()
+    }
+
+    /// File profiles: every existing save file as `(name without extension, path)`.
+    fn list_save_files(&self) -> Vec<(String, String)> {
+        let dirs = self.file_dirs();
+        let ext = self.profile.saves.file_ext.clone().unwrap_or_default();
+        let mut script = String::new();
+        for dir in &dirs {
+            script += &format!("for f in {}/*{}; do [ -f \"$f\" ] && echo \"$f\"; done\n", shell_quote(dir), shell_quote(&ext));
+        }
+        let mut found: Vec<(String, String)> = Vec::new();
+        for line in sh_script(&script).stdout.lines() {
+            if let Some(hit) = parse_save_file(&dirs, &ext, line, self.profile) {
+                if !found.contains(&hit) {
+                    found.push(hit);
+                }
+            }
+        }
+        found.sort();
+        found
     }
 
     /// The folder template with the title segment as `?` wildcards, per base.
@@ -183,6 +219,9 @@ impl Resolved<'_> {
     /// All existing save folders as `(title ID, path)`. Siblings like Peanuts' `<id>.work` and
     /// `<id>.lock` never match, because the title segment must be exactly 16 (or 8) hex digits.
     pub fn list_saves(&self) -> Vec<(String, String)> {
+        if self.profile.is_file_save() {
+            return self.list_save_files();
+        }
         let wildcards = self.wildcard_folders();
         if wildcards.is_empty() {
             return vec![];
@@ -239,7 +278,7 @@ impl Resolved<'_> {
     /// saves are inside it, otherwise the first base.
     pub fn data_root(&self) -> Option<String> {
         let appdata = self.profile.appdata();
-        let first = self.wildcard_folders().into_iter().next()?;
+        let first = if self.profile.is_file_save() { self.file_dirs().into_iter().next()? } else { self.wildcard_folders().into_iter().next()? };
         if first.starts_with(&format!("{appdata}/")) {
             return Some(appdata);
         }
@@ -248,10 +287,25 @@ impl Resolved<'_> {
 
     /// The folder that directly holds the per-game save folders (`…/saves`, `…/<user>`).
     pub fn save_root(&self) -> Option<String> {
+        if self.profile.is_file_save() {
+            return self.file_dirs().into_iter().next();
+        }
         let first = self.wildcard_folders().into_iter().next()?;
         let index = first.find(&self.wild_full()).or_else(|| first.find(WILD_LOW))?;
         Some(first[..index].trim_end_matches('/').to_string())
     }
+}
+
+/// `(name, path)` if `line` is a save file directly in one of `dirs` with extension `ext`.
+fn parse_save_file(dirs: &[String], ext: &str, line: &str, profile: &Profile) -> Option<(String, String)> {
+    let path = normalize_thor_path(line);
+    let (dir, file) = path.rsplit_once('/')?;
+    if !dirs.iter().any(|known| known == dir) {
+        return None;
+    }
+    let name = file.strip_suffix(ext)?;
+    let name = profile.saves.title_id.normalize(name).filter(|normal| normal == name)?;
+    Some((name, path))
 }
 
 /// A Thor path with `?` wildcard segments as a shell glob: literal segments quoted.
@@ -448,6 +502,37 @@ mod tests {
         // Nothing resolved = nothing listed.
         let broken = Resolved { profile: azahar, bases: vec![], user: None, error: Some("x".into()) };
         assert!(broken.folders_for("00040000000EE000").is_empty() && broken.wildcard_folders().is_empty());
+    }
+
+    #[test]
+    fn melonds_saves_are_files_next_to_the_roms() {
+        let profiles = load_from(None);
+        let melonds = profiles.by_id("melonds").unwrap();
+        let base = "/storage/EEFF-BF6C".to_string();
+        let resolved = Resolved { profile: melonds, bases: vec![base.clone()], user: None, error: None };
+        let dirs = resolved.file_dirs();
+        assert_eq!(dirs, ["/storage/EEFF-BF6C/ROMs/nds"]);
+        let file = "/storage/EEFF-BF6C/ROMs/nds/Pokemon - Platinum (Europe).sav";
+        assert_eq!(parse_save_file(&dirs, ".sav", file, melonds), Some(("Pokemon - Platinum (Europe)".into(), file.into())));
+        // Kept as written, not upper-cased.
+        assert_eq!(resolved.folders_for("Pokemon - Platinum (Europe)"), [file]);
+        assert_eq!(melonds.match_folder(file).as_deref(), Some("Pokemon - Platinum (Europe)"));
+        // Other files, sub folders and other folders are not saves.
+        for other in ["/storage/EEFF-BF6C/ROMs/nds/Pokemon.nds", "/storage/EEFF-BF6C/ROMs/nds/sub/x.sav", "/storage/X/ROMs/nds/x.sav"] {
+            assert_eq!(parse_save_file(&dirs, ".sav", other, melonds), None, "{other}");
+        }
+        assert_eq!(resolved.save_root().as_deref(), Some("/storage/EEFF-BF6C/ROMs/nds"));
+    }
+
+    #[test]
+    fn ps2_memory_cards_are_files() {
+        let profiles = load_from(None);
+        let aether = profiles.by_id("aethersx2").unwrap();
+        let resolved = Resolved { profile: aether, bases: vec![], user: None, error: None };
+        let card = "/sdcard/Android/data/xyz.aethersx2.android/files/memcards/Mcd001.ps2";
+        assert_eq!(resolved.folders_for("Mcd001"), [card]);
+        assert_eq!(parse_save_file(&resolved.file_dirs(), ".ps2", card, aether), Some(("Mcd001".into(), card.into())));
+        assert_eq!(resolved.data_root().as_deref(), Some("/sdcard/Android/data/xyz.aethersx2.android"));
     }
 
     #[test]
