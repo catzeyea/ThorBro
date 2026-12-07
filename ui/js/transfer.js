@@ -12,11 +12,11 @@ const job = (src, dest, unpack = false, flatten = false, remote = false) => ({ s
 const ARCHIVE_RE = /\.(zip|7z|rar|tar|tgz|txz|tbz2|tar\.(gz|xz|bz2|zst))$/i;
 
 /** Hands jobs to the Rust copy queue. Progress comes back as "transfer" events. */
-function enqueue(jobs) {
+function enqueue(jobs, confirmed = false) {
   if (!jobs.length) return;
   // → commands::enqueue → files::enqueue. Copies/moves on the Thor into or out of protected
   // folders (protection.rs) are left out; their reasons come back here.
-  Promise.resolve(invoke("enqueue", { jobs })).then((refused) => { if (refused && refused.length) toastErrors(refused); }, () => {});
+  Promise.resolve(invoke("enqueue", { jobs, confirmed })).then((refused) => { if (refused && refused.length) toastErrors(refused); }, () => {});
 }
 
 // ---------------------------------------------------------------- Sending

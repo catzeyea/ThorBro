@@ -13,6 +13,11 @@
 //!   contents are free. The 3DS folder can be the user folder itself, with the games next to
 //!   Azahar's folders, or have one directly inside.
 //!
+//! Emulator folders (`Android/`, Azahar's data) are only a *warning* for moving and pasting: the user
+//! may want to move game saves in or out. `Guard::confirmed()` is used once the UI has asked; without
+//! it the same rules refuse like the hard ones. Putting things into a folder is never refused for
+//! good; taking away storage roots and the library's own folders stays refused.
+//!
 //! Copying *from* anywhere stays allowed. Uploads from the PC are not refused here (a drop into
 //! `Android/data/<emulator>` for keys or firmware is a normal thing to do on the PC).
 //! Names are compared ignoring case, like the Thor's shared storage does.
@@ -83,6 +88,8 @@ pub struct Guard<'a> {
     libraries: Vec<String>,
     /// True if the folder holds both `nand` and `sdmc` (Azahar's user folder). Asks the Thor.
     is_azahar_user_folder: Box<dyn Fn(&str) -> bool + Send + 'a>,
+    /// The user confirmed the warning for emulator folders: they no longer refuse.
+    confirmed: bool,
 }
 
 impl<'a> Guard<'a> {
@@ -94,7 +101,14 @@ impl<'a> Guard<'a> {
                 let d = shell_quote(dir.trim_end_matches('/'));
                 sh(&format!("[ -d {d}/nand ] && [ -d {d}/sdmc ]")).ok
             }),
+            confirmed: false,
         }
+    }
+
+    /// The same guard once the user confirmed the warnings about emulator folders.
+    pub fn confirmed(mut self, confirmed: bool) -> Self {
+        self.confirmed = confirmed;
+        self
     }
 
     #[cfg(test)]
@@ -102,6 +116,7 @@ impl<'a> Guard<'a> {
         Guard {
             libraries: libraries.iter().map(|lib| lib.to_string()).collect(),
             is_azahar_user_folder: Box::new(move |dir: &str| azahar_user_folders.iter().any(|known| normalized(known) == normalized(dir))),
+            confirmed: false,
         }
     }
 
@@ -151,22 +166,16 @@ impl<'a> Guard<'a> {
         if is_open(&name) { open_area(below.len() - 1) } else { Area::Locked }
     }
 
-    /// Why `path` can't be cut, moved away, deleted or renamed. `None` if it can.
-    pub fn cut_refusal(&self, path: &str) -> Option<String> {
+    /// Warning (not a refusal) for taking `path` out of an emulator folder: `Android/` or Azahar's
+    /// data. The user can confirm it. `None` elsewhere.
+    pub fn cut_warning(&self, path: &str) -> Option<String> {
         let (root, parts) = split_storage(path)?;
-        let Some(top) = parts.first() else { return Some("A storage can't be moved".into()) };
+        let top = parts.first()?;
         if top.eq_ignore_ascii_case(ANDROID) {
-            return Some("Android/ is protected".into());
+            return Some("Android/ holds emulator data".into());
         }
         if top.eq_ignore_ascii_case(THORBRO) {
-            return Some("ThorBro/ is protected".into());
-        }
-        if let Some((_, below)) = self.library_parts(&root, &parts) {
-            match below.len() {
-                0 => return Some("The games folder is protected".into()),
-                1 => return Some("Things directly in the games folder are protected".into()),
-                _ => {}
-            }
+            return Some("ThorBro/ holds the app's logs, backups and Trash".into());
         }
         match self.azahar_area(&root, &parts) {
             Area::Locked | Area::OpenFolder => Some(AZAHAR_CUT.into()),
@@ -174,17 +183,72 @@ impl<'a> Guard<'a> {
         }
     }
 
-    /// Why nothing can be put into the folder `dir` (paste, move, new folder). `None` if it can.
-    pub fn paste_refusal(&self, dir: &str) -> Option<String> {
+    /// Warning for putting things into the folder `dir`: `Android/` or Azahar's data.
+    pub fn paste_warning(&self, dir: &str) -> Option<String> {
         let (root, parts) = split_storage(dir)?;
         let top = parts.first()?;
         if top.eq_ignore_ascii_case(ANDROID) {
-            return Some("Nothing can be put into Android/".into());
+            return Some("Android/ holds emulator data".into());
         }
         if top.eq_ignore_ascii_case(THORBRO) {
-            return Some("Nothing can be put into ThorBro/".into());
+            return Some("ThorBro/ holds the app's logs, backups and Trash".into());
         }
         (self.azahar_area(&root, &parts) == Area::Locked).then(|| AZAHAR_PASTE.into())
+    }
+
+    /// The warnings for moving or copying `sources` into `dest`: taking out of an emulator folder
+    /// (only for a move) and putting into one. Without duplicates.
+    pub fn transfer_warnings(&self, sources: &[String], dest: &str, is_move: bool) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut add = |text: String| {
+            if !out.contains(&text) {
+                out.push(text);
+            }
+        };
+        if is_move {
+            for src in sources {
+                if self.hard_cut_refusal(src).is_none() {
+                    if let Some(why) = self.cut_warning(src) {
+                        add(format!("{}: moving out of an emulator folder ({why})", crate::adb::posix_basename(src)));
+                    }
+                }
+            }
+        }
+        if self.hard_paste_refusal(dest).is_none() {
+            if let Some(why) = self.paste_warning(dest) {
+                add(format!("Moving into an emulator folder ({why})"));
+            }
+        }
+        out
+    }
+
+    /// Why `path` can't be cut, moved away, deleted or renamed. `None` if it can.
+    pub fn cut_refusal(&self, path: &str) -> Option<String> {
+        self.hard_cut_refusal(path).or_else(|| if self.confirmed { None } else { self.cut_warning(path) })
+    }
+
+    /// Refusals that no confirmation lifts.
+    fn hard_cut_refusal(&self, path: &str) -> Option<String> {
+        let (root, parts) = split_storage(path)?;
+        let Some(top) = parts.first() else { return Some("A storage can't be moved".into()) };
+        if let Some((_, below)) = self.library_parts(&root, &parts) {
+            match below.len() {
+                0 => return Some("The games folder is protected".into()),
+                1 => return Some("Things directly in the games folder are protected".into()),
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// Why nothing can be put into the folder `dir` (paste, move, new folder). `None` if it can.
+    pub fn paste_refusal(&self, dir: &str) -> Option<String> {
+        self.hard_paste_refusal(dir).or_else(|| if self.confirmed { None } else { self.paste_warning(dir) })
+    }
+
+    /// Nothing is refused for good when putting things into a folder: any folder can be a target.
+    fn hard_paste_refusal(&self, _dir: &str) -> Option<String> {
+        None
     }
 
     /// Why a folder scan offers nothing in `dir` to move (Azahar's data, also `load` and `cheats`).
@@ -280,6 +344,35 @@ mod tests {
         let guard = Guard::with(&[], NO_AZAHAR);
         assert_eq!(guard.cut_refusal("/sdcard/ROMs/n3ds/sdmc/x"), None);
         assert_eq!(guard.paste_refusal("/sdcard/ROMs/n3ds/nand"), None);
+    }
+
+    #[test]
+    fn emulator_folders_warn_and_can_be_confirmed() {
+        let user = ["/sdcard/ROMs/n3ds"];
+        let strict = Guard::with(&[], &user);
+        let ok = Guard::with(&[], &user).confirmed(true);
+        // Refused until confirmed.
+        assert!(strict.cut_refusal("/sdcard/Android/data/x").is_some());
+        assert!(strict.paste_refusal("/sdcard/Android/data").is_some());
+        assert_eq!(ok.cut_refusal("/sdcard/Android/data/x"), None);
+        assert_eq!(ok.paste_refusal("/sdcard/Android/data"), None);
+        assert_eq!(ok.cut_refusal("/sdcard/ROMs/n3ds/sdmc/x"), None);
+        assert_eq!(ok.paste_refusal("/sdcard/ROMs/n3ds/sdmc"), None);
+        // Still hard after confirming.
+        assert!(ok.cut_refusal("/sdcard").is_some());
+        assert_eq!(ok.cut_refusal("/sdcard/ThorBro/logs"), None);
+        assert_eq!(ok.paste_refusal("/sdcard/ThorBro"), None);
+        assert!(strict.paste_refusal("/sdcard/ThorBro").is_some());
+        assert!(ok.cut_refusal("/sdcard/ROMs/psx").is_some());
+        // Warnings: out and in, none for copies out, none elsewhere.
+        let w = strict.transfer_warnings(&["/sdcard/Android/data/x/save".into()], "/sdcard/Download", true);
+        assert_eq!(w.len(), 1);
+        assert!(strict.transfer_warnings(&["/sdcard/Android/data/x/save".into()], "/sdcard/Download", false).is_empty());
+        let w = strict.transfer_warnings(&["/sdcard/Download/a".into()], "/sdcard/ROMs/n3ds/sdmc", false);
+        assert_eq!(w.len(), 1);
+        assert!(strict.transfer_warnings(&["/sdcard/Download/a".into()], "/sdcard/Download", true).is_empty());
+        // Hard-protected things get no warning, they just refuse.
+        assert!(strict.transfer_warnings(&["/sdcard/ROMs/psx".into()], "/sdcard/Download", true).is_empty());
     }
 
     #[test]
