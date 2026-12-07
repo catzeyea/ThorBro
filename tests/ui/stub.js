@@ -208,7 +208,7 @@
       return { path: p, error: null };
     }),
     enqueue: () => null,
-    transfer_warnings: () => [],
+    protection_warnings: () => [],
     // Sizes for the Pool and the large-transfer check (files::remote_sizes). H.bigSize[path] fakes a huge folder.
     remote_sizes: ({ paths }) => paths.map((p) => {
       if (p in H.bigSize) return H.bigSize[p];

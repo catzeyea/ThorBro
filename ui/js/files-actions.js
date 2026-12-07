@@ -97,19 +97,9 @@ async function transferInto(dest, items, move) {
   if (items.some(intoItself)) toast("A folder can't be put into itself", true);
   items = items.filter((item) => !intoItself(item));
   if (!items.length) return;
-  // Emulator folders (Android/, Azahar data) in or out: a warning to confirm, not a block.
-  const warnings = await invoke("transfer_warnings", { sources: items.map((item) => item.path), dest, isMove: move }).catch(() => []);
-  if (warnings.length) {
-    const choice = await dialog({
-      title: "Emulator folder",
-      html: true,
-      body: `${warnings.map(esc).join("<br>")}<br><br>Moving things in or out can break the emulator. Moving save files is fine. Continue?`,
-      buttons: [["Cancel", null, ""], [move ? "Move anyway" : "Copy anyway", "go", "danger solid"]],
-      defaultValue: null,
-    });
-    if (choice !== "go") return;
-  }
-  const confirmed = warnings.length > 0;
+  // Protected places (Android/, Azahar data, the library …): a warning to confirm, not a block.
+  const confirmed = await confirmProtected(items.map((item) => item.path), dest, move, move ? "Move anyway" : "Copy anyway");
+  if (confirmed === null) return;
   const { instant, queued } = splitTransfer(dest, items, move); // pool.js
   // Undo log of this batch on the Thor (movelog.rs, same format as the Thor app). Ctrl+Z undoes it.
   // Started in parallel, so the optimistic rows of an instant move still appear at once.
@@ -146,6 +136,24 @@ async function undoLast() {
 }
 
 // ---------------------------------------------------------------- Optimistic changes
+
+/**
+ * Asks before an action touches a protected place (protection.rs, `protection_warnings`): the warning
+ * says what can go wrong, nothing is blocked. Resolves with false if there is nothing to ask,
+ * true if the user confirmed, null if they cancelled.
+ */
+async function confirmProtected(paths, dest, takesAway, goLabel) {
+  const warnings = await invoke("protection_warnings", { sources: paths, dest, takesAway }).catch(() => []);
+  if (!warnings.length) return false;
+  const choice = await dialog({
+    title: "Careful",
+    html: true,
+    body: warnings.map(esc).join("<br><br>"),
+    buttons: [["Cancel", null, ""], [goLabel, "go", "danger solid"]],
+    defaultValue: null,
+  });
+  return choice === "go" ? true : null;
+}
 
 /** Moves entries (all on dest's storage) into `dest` with one adb call; failed ones are rolled back. */
 async function moveInto(dest, items, logReady = null, confirmed = false) {
@@ -201,13 +209,15 @@ async function moveInto(dest, items, logReady = null, confirmed = false) {
 /** Renames an entry of the open folder (case-only renames are handled in files::rename). */
 async function renameEntry(oldName, newName) {
   const dir = S.cwd;
+  const confirmed = await confirmProtected([joinPath(dir, oldName)], null, true, "Rename anyway");
+  if (confirmed === null) return;
   const swap = (from, to) => (list) => list.map((entry) => (entry.name === from ? { ...entry, name: to } : entry));
   mutateListing(dir, swap(oldName, newName));
   if (FM.index.has(newName)) { selectOnly(newName); scrollToRow(FM.index.get(newName)); }
   beginOp([dir]);
   try {
     // → commands::rename → files::rename
-    await invoke("rename", { from: joinPath(dir, oldName), to: joinPath(dir, newName) });
+    await invoke("rename", { from: joinPath(dir, oldName), to: joinPath(dir, newName), confirmed });
     if (FM.clip && FM.clip.paths.has(joinPath(dir, oldName))) forgetClipPaths([joinPath(dir, oldName)]);
   } catch (e) {
     mutateListing(dir, swap(newName, oldName));
@@ -237,11 +247,16 @@ function newFolder() {
 /** Creates the folder for a placeholder row (see newFolder) under its final name. */
 async function createFolder(tempName, name) {
   const dir = S.cwd;
+  const confirmed = await confirmProtected([], dir, false, "Create anyway");
+  if (confirmed === null) {
+    mutateListing(dir, (list) => list.filter((entry) => entry.name !== tempName));
+    return;
+  }
   if (name !== tempName) mutateListing(dir, (list) => list.map((entry) => (entry.name === tempName ? { ...entry, name } : entry)));
   if (FM.index.has(name)) selectOnly(name);
   beginOp([dir]);
   try {
-    await invoke("make_dir", { path: joinPath(dir, name) }); // → commands::make_dir → files::mkdir
+    await invoke("make_dir", { path: joinPath(dir, name), confirmed }); // → commands::make_dir → files::mkdir
     mutateListing(dir, (list) => list.map((entry) => (entry.name === name ? { ...entry, pending: false } : entry)));
   } catch (e) {
     mutateListing(dir, (list) => list.filter((entry) => entry.name !== name));
@@ -337,10 +352,12 @@ async function deleteSelected() {
   const dir = S.cwd;
   const names = new Set(entries.map((entry) => entry.name));
   const paths = entries.map((entry) => joinPath(dir, entry.name));
+  const confirmed = await confirmProtected(paths, null, true, "Move to Trash anyway");
+  if (confirmed === null) return;
   mutateListing(dir, (list) => list.filter((entry) => !names.has(entry.name)));
   beginOp([dir]);
   try {
-    const results = await invoke("trash_paths", { paths }); // → commands::trash_paths → trash::move_in
+    const results = await invoke("trash_paths", { paths, confirmed }); // → commands::trash_paths → trash::move_in
     const errors = results.filter((result) => result.error);
     const failedNames = new Set(errors.map((result) => basename(result.path)));
     if (errors.length) mutateListing(dir, (list) => [...list, ...entries.filter((entry) => failedNames.has(entry.name))]);
@@ -369,10 +386,12 @@ async function deleteForGood(entries) {
   const dir = S.cwd;
   const names = new Set(entries.map((entry) => entry.name));
   const paths = entries.map((entry) => joinPath(dir, entry.name));
+  const confirmed = await confirmProtected(paths, null, true, "Delete anyway");
+  if (confirmed === null) return;
   mutateListing(dir, (list) => list.filter((entry) => !names.has(entry.name)));
   beginOp([dir]);
   try {
-    const results = await invoke("delete_paths", { paths }); // → commands::delete_paths → files::delete_paths
+    const results = await invoke("delete_paths", { paths, confirmed }); // → commands::delete_paths → files::delete_paths
     const errors = results.filter((result) => result.error);
     const failedNames = new Set(errors.map((result) => basename(result.path)));
     if (errors.length) mutateListing(dir, (list) => [...list, ...entries.filter((entry) => failedNames.has(entry.name))]);
