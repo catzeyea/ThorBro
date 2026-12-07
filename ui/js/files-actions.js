@@ -97,6 +97,19 @@ async function transferInto(dest, items, move) {
   if (items.some(intoItself)) toast("A folder can't be put into itself", true);
   items = items.filter((item) => !intoItself(item));
   if (!items.length) return;
+  // Emulator folders (Android/, Azahar data) in or out: a warning to confirm, not a block.
+  const warnings = await invoke("transfer_warnings", { sources: items.map((item) => item.path), dest, isMove: move }).catch(() => []);
+  if (warnings.length) {
+    const choice = await dialog({
+      title: "Emulator folder",
+      html: true,
+      body: `${warnings.map(esc).join("<br>")}<br><br>Moving things in or out can break the emulator. Moving save files is fine. Continue?`,
+      buttons: [["Cancel", null, ""], [move ? "Move anyway" : "Copy anyway", "go", "danger solid"]],
+      defaultValue: null,
+    });
+    if (choice !== "go") return;
+  }
+  const confirmed = warnings.length > 0;
   const { instant, queued } = splitTransfer(dest, items, move); // pool.js
   // Undo log of this batch on the Thor (movelog.rs, same format as the Thor app). Ctrl+Z undoes it.
   // Started in parallel, so the optimistic rows of an instant move still appear at once.
@@ -106,9 +119,9 @@ async function transferInto(dest, items, move) {
   if (queued.length) {
     // Field names as in files::Job (Rust, snake_case).
     const log = await logReady;
-    enqueue(queued.map((item) => ({ ...job(item.path, dest), thor_copy: true, move_after: move, log })));
+    enqueue(queued.map((item) => ({ ...job(item.path, dest), thor_copy: true, move_after: move, log })), confirmed);
   }
-  if (instant.length) await moveInto(dest, instant, logReady);
+  if (instant.length) await moveInto(dest, instant, logReady, confirmed);
   if (move) prunePool(); // pool.js: moved items are no longer where the pool remembers them
 }
 
@@ -135,7 +148,7 @@ async function undoLast() {
 // ---------------------------------------------------------------- Optimistic changes
 
 /** Moves entries (all on dest's storage) into `dest` with one adb call; failed ones are rolled back. */
-async function moveInto(dest, items, logReady = null) {
+async function moveInto(dest, items, logReady = null, confirmed = false) {
   items = items.filter((item) => dirname(item.path) !== dest); // already there
   if (!items.length) return;
   // A taken name is never overwritten: Rust gives the entry a counter ("a (2).txt", files::keep_both)
@@ -157,7 +170,7 @@ async function moveInto(dest, items, logReady = null) {
   try {
     // → commands::move_paths → files::move_paths (one result per entry)
     const log = await logReady; // the batch's undo log (transferInto), null without one
-    const results = await invoke("move_paths", { sources: items.map((item) => item.path), dest, log });
+    const results = await invoke("move_paths", { sources: items.map((item) => item.path), dest, log, confirmed });
     const failedPaths = new Set(results.filter((result) => result.error).map((result) => result.path));
     const failed = items.filter((item) => failedPaths.has(item.path));
     // Entries that got a counter appear under their new name, next to the one that was there.

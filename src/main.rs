@@ -80,6 +80,7 @@ fn main() {
             commands::list_dir,
             commands::remember_dir,
             commands::move_paths,
+            commands::transfer_warnings,
             commands::begin_batch,
             commands::undo_batch,
             commands::trash_paths,

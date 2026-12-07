@@ -290,8 +290,8 @@ pub fn remember_dir(path: String) {
 
 /// Moves entries into `dest` (one storage, plain `mv`). One result per entry.
 #[tauri::command]
-pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: String, log: Option<String>) -> CmdResult<Vec<files::ItemResult>> {
-    let guard = guard(&state);
+pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: String, log: Option<String>, confirmed: Option<bool>) -> CmdResult<Vec<files::ItemResult>> {
+    let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
     run_blocking(move || Ok(guarded_batch(&sources, |src| guard.move_refusal(src, &dest), |allowed| files::move_paths(allowed, &dest, log.as_deref())))).await
 }
 
@@ -305,7 +305,8 @@ pub async fn begin_batch(op: String, folder: String, target: String) -> CmdResul
 /// Undoes the batch of the undo log `log`.
 #[tauri::command]
 pub async fn undo_batch(state: State<'_, AppState>, log: String) -> CmdResult<movelog::UndoResult> {
-    let guard = guard(&state);
+    // The batch was confirmed by the user when it was made, so undoing it may touch emulator folders too.
+    let guard = guard(&state).confirmed(true);
     run_blocking(move || movelog::undo(&log, &guard)).await
 }
 
@@ -413,6 +414,14 @@ pub async fn app_log(name: String) -> CmdResult<String> {
 fn guard(state: &State<'_, AppState>) -> protection::Guard<'static> {
     let libraries = state.libs.lock().unwrap().iter().map(|lib| lib.path.clone()).collect();
     protection::Guard::on_thor(libraries)
+}
+
+/// Warnings the user should confirm before `sources` are moved or copied into `dest` on the Thor:
+/// emulator folders (`Android/`, Azahar's data) in or out. Empty means nothing to ask.
+#[tauri::command]
+pub async fn transfer_warnings(state: State<'_, AppState>, sources: Vec<String>, dest: String, is_move: bool) -> CmdResult<Vec<String>> {
+    let guard = guard(&state);
+    run_blocking(move || Ok(guard.transfer_warnings(&sources, &dest, is_move))).await
 }
 
 /// Runs `run` for the paths `refusal` allows and returns one result per path, in order; refused
@@ -644,8 +653,8 @@ pub async fn classify(state: State<'_, AppState>, paths: Vec<String>, cwd: Strin
 ///
 /// Copies and moves *on* the Thor are checked against the protection rules first (`protection.rs`):
 /// refused jobs are left out and their reasons returned, for the UI to show.
-pub fn enqueue(app: AppHandle, state: State<'_, AppState>, jobs: Vec<files::Job>) -> Vec<String> {
-    let guard = guard(&state);
+pub fn enqueue(app: AppHandle, state: State<'_, AppState>, jobs: Vec<files::Job>, confirmed: Option<bool>) -> Vec<String> {
+    let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
     let mut refused = Vec::new();
     let jobs = jobs
         .into_iter()
