@@ -416,12 +416,12 @@ fn guard(state: &State<'_, AppState>) -> protection::Guard<'static> {
     protection::Guard::on_thor(libraries)
 }
 
-/// Warnings the user should confirm before `sources` are moved or copied into `dest` on the Thor:
-/// emulator folders (`Android/`, Azahar's data) in or out. Empty means nothing to ask.
+/// Warnings the user should confirm before an action: what can go wrong when `sources` are taken
+/// away (`takes_away`: move, delete, rename) or things are put into `dest`. Empty: nothing to ask.
 #[tauri::command]
-pub async fn transfer_warnings(state: State<'_, AppState>, sources: Vec<String>, dest: String, is_move: bool) -> CmdResult<Vec<String>> {
+pub async fn protection_warnings(state: State<'_, AppState>, sources: Vec<String>, dest: Option<String>, takes_away: bool) -> CmdResult<Vec<String>> {
     let guard = guard(&state);
-    run_blocking(move || Ok(guard.transfer_warnings(&sources, &dest, is_move))).await
+    run_blocking(move || Ok(guard.warnings(&sources, dest.as_deref(), takes_away))).await
 }
 
 /// Runs `run` for the paths `refusal` allows and returns one result per path, in order; refused
@@ -446,15 +446,15 @@ fn guarded_batch(
 
 /// Deletes entries. One result per entry.
 #[tauri::command]
-pub async fn delete_paths(state: State<'_, AppState>, paths: Vec<String>) -> CmdResult<Vec<files::ItemResult>> {
-    let guard = guard(&state);
+pub async fn delete_paths(state: State<'_, AppState>, paths: Vec<String>, confirmed: Option<bool>) -> CmdResult<Vec<files::ItemResult>> {
+    let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
     run_blocking(move || Ok(guarded_batch(&paths, |path| guard.cut_refusal(path), files::delete_paths))).await
 }
 
 /// Moves entries into the Trash of their storage (`trash.rs`). One result per entry.
 #[tauri::command]
-pub async fn trash_paths(state: State<'_, AppState>, paths: Vec<String>) -> CmdResult<Vec<files::ItemResult>> {
-    let guard = guard(&state);
+pub async fn trash_paths(state: State<'_, AppState>, paths: Vec<String>, confirmed: Option<bool>) -> CmdResult<Vec<files::ItemResult>> {
+    let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
     run_blocking(move || Ok(trash::move_in(&paths, &guard))).await
 }
 
@@ -485,8 +485,8 @@ pub async fn trash_delete(paths: Vec<String>) -> CmdResult<Vec<files::ItemResult
 }
 
 #[tauri::command]
-pub async fn make_dir(state: State<'_, AppState>, path: String) -> CmdResult<()> {
-    let guard = guard(&state);
+pub async fn make_dir(state: State<'_, AppState>, path: String, confirmed: Option<bool>) -> CmdResult<()> {
+    let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
     run_blocking(move || {
         if let Some(why) = guard.paste_refusal(adb::posix_dirname(path.trim_end_matches('/'))) {
             return Err(why);
@@ -497,8 +497,8 @@ pub async fn make_dir(state: State<'_, AppState>, path: String) -> CmdResult<()>
 }
 
 #[tauri::command]
-pub async fn rename(state: State<'_, AppState>, from: String, to: String) -> CmdResult<()> {
-    let guard = guard(&state);
+pub async fn rename(state: State<'_, AppState>, from: String, to: String, confirmed: Option<bool>) -> CmdResult<()> {
+    let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
     run_blocking(move || {
         if let Some(why) = guard.cut_refusal(&from) {
             return Err(why);
@@ -509,8 +509,8 @@ pub async fn rename(state: State<'_, AppState>, from: String, to: String) -> Cmd
 }
 
 #[tauri::command]
-pub async fn delete(state: State<'_, AppState>, path: String) -> CmdResult<()> {
-    let guard = guard(&state);
+pub async fn delete(state: State<'_, AppState>, path: String, confirmed: Option<bool>) -> CmdResult<()> {
+    let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
     run_blocking(move || {
         if let Some(why) = guard.cut_refusal(&path) {
             return Err(why);
