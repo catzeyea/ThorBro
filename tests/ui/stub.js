@@ -266,8 +266,8 @@
     open_profiles_dir: () => null,
     stream_displays: () => JSON.parse(JSON.stringify(H.stream.displays)),
     stream_start_displays: ({ displays }) => { displays.forEach((d) => streamStartOne(d.id)); return streamStatus(); },
-    stream_start: ({ which, keyboard, controller }) => {
-      H.stream.lastInput = { keyboard, controller };
+    stream_start: ({ which, keyboard, controller, mouse }) => {
+      H.stream.lastInput = { keyboard, controller, mouse };
       (which === "top" ? [0] : which === "bottom" ? [4] : [0, 4]).forEach(streamStartOne); return streamStatus(); },
     stream_stop_display: ({ display }) => {
       H.stream.running = H.stream.running.filter((id) => id !== display);

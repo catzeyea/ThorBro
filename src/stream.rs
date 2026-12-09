@@ -52,6 +52,10 @@ const PROCESS_POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// scrcpy itself is gone; we don't wait for that forever.
 const PIPE_DRAIN_TIMEOUT: Duration = Duration::from_millis(500);
 
+/// A stream that fails within this time after the start with the real mouse pointer is started
+/// again once with the mouse as touch input.
+const MOUSE_FALLBACK_WINDOW: Duration = Duration::from_secs(10);
+
 /// Output lines kept per running stream, used to explain why a stream stopped.
 const STREAM_LOG_LINES: usize = 40;
 
@@ -82,12 +86,19 @@ pub struct StreamOptions {
     /// Forward connected game controllers of any type to the Thor (`--gamepad=uhid`). Never saved.
     #[serde(skip_serializing)]
     pub controller: bool,
+    /// Forward the PC mouse to the Thor (`--mouse=uhid`: a real mouse pointer). Never saved.
+    #[serde(skip_serializing)]
+    pub mouse: bool,
+    /// Set by `Streams` itself, never by the UI: the real pointer didn't work, so the mouse is
+    /// sent as touch input instead (`--mouse=sdk`: click = tap, drag = swipe).
+    #[serde(skip)]
+    pub mouse_as_touch: bool,
 }
 
 impl Default for StreamOptions {
     /// The values the stream used before options existed: original size, 16 Mbit/s.
     fn default() -> Self {
-        StreamOptions { max_size: 0, bitrate_mbps: 16, always_on_top: false, keyboard: false, controller: false }
+        StreamOptions { max_size: 0, bitrate_mbps: 16, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
     }
 }
 
@@ -171,21 +182,26 @@ fn window_title(id: u32, ids: &[u32]) -> String {
     }
 }
 
-/// The scrcpy arguments for keyboard / controller forwarding.
+/// The scrcpy arguments for keyboard / controller / mouse forwarding.
 ///
-/// Without either, scrcpy runs view only (`--no-control`). With one of them control must be on,
-/// so the other input kinds are switched off explicitly: the unused one, and the mouse (scrcpy
-/// would otherwise send clicks to the Thor). `uhid` makes the Thor see a real keyboard / gamepad;
+/// Without any, scrcpy runs view only (`--no-control`). With one of them control must be on,
+/// so the unused input kinds are switched off explicitly (scrcpy would otherwise send them).
+/// The mouse is a real pointer on the Thor (`uhid`), or touch input (`sdk`) as the fallback. `uhid` makes the Thor see a real keyboard / gamepad;
 /// scrcpy forwards any controller SDL recognises, so no controller type is excluded.
 fn input_args(options: &StreamOptions) -> Vec<String> {
-    if !options.keyboard && !options.controller {
+    if !options.keyboard && !options.controller && !options.mouse {
         return vec!["--no-control".into()];
     }
     let mode = |on: bool| if on { "uhid" } else { "disabled" };
+    let mouse = match (options.mouse, options.mouse_as_touch) {
+        (false, _) => "disabled",
+        (true, false) => "uhid",
+        (true, true) => "sdk",
+    };
     vec![
         format!("--keyboard={}", mode(options.keyboard)),
         format!("--gamepad={}", mode(options.controller)),
-        "--mouse=disabled".into(),
+        format!("--mouse={mouse}"),
     ]
 }
 
@@ -362,6 +378,9 @@ struct RunningStream {
     child: Child,
     /// Its recent output, to explain an unexpected exit.
     log: LogTail,
+    /// What it was started with, to retry with the mouse as touch input if the pointer fails.
+    options: StreamOptions,
+    started: Instant,
 }
 
 /// A stream that couldn't start or ended with an error. Shown in the UI until that display is
@@ -403,15 +422,30 @@ impl StreamsInner {
     /// unplugged, ...) is recorded as a failure; closing the window normally exits with 0.
     fn reap(&mut self) {
         let mut finished: Vec<(u32, ExitStatus, LogTail)> = Vec::new();
+        let mut retry: Vec<(u32, StreamOptions)> = Vec::new();
         // `retain_mut` keeps the elements for which the closure returns true.
         self.running.retain_mut(|stream| match stream.child.try_wait() {
             Ok(None) => true,
             Ok(Some(status)) => {
-                finished.push((stream.display, status, stream.log.clone()));
+                // The real mouse pointer (uhid) failed right at the start: try the mouse as touch.
+                if !status.success()
+                    && stream.options.mouse
+                    && !stream.options.mouse_as_touch
+                    && stream.started.elapsed() < MOUSE_FALLBACK_WINDOW
+                {
+                    retry.push((stream.display, StreamOptions { mouse_as_touch: true, ..stream.options }));
+                } else {
+                    finished.push((stream.display, status, stream.log.clone()));
+                }
                 false
             }
             Err(_) => false,
         });
+        for (display, options) in retry {
+            if let Err(message) = self.spawn(display, &options) {
+                self.record_failure(display, message);
+            }
+        }
         for (display, status, log) in finished {
             if status.success() {
                 continue;
@@ -424,6 +458,17 @@ impl StreamsInner {
             let details = error_summary(&lines);
             self.record_failure(display, if details.is_empty() { why } else { format!("{why}: {details}") });
         }
+    }
+
+    /// Starts scrcpy for `display` and adds it to `running`.
+    fn spawn(&mut self, display: u32, options: &StreamOptions) -> Result<(), String> {
+        let args = stream_args(display, options, &window_title(display, &self.detected));
+        // `and_then` chains a second fallible step: only spawn if the command could be built.
+        let mut child = scrcpy_command(&args)
+            .and_then(|mut command| command.spawn().map_err(|e| format!("couldn't start scrcpy for display {display}: {e}")))?;
+        let (log, _done) = capture_output(&mut child, STREAM_LOG_LINES);
+        self.running.push(RunningStream { display, child, log, options: *options, started: Instant::now() });
+        Ok(())
     }
 
     fn status(&self) -> StreamStatus {
@@ -461,16 +506,8 @@ impl Streams {
             return Ok(());
         }
         inner.failures.remove(&display);
-        let args = stream_args(display, options, &window_title(display, &inner.detected));
-        // `and_then` chains a second fallible step: only spawn if the command could be built.
-        let spawned = scrcpy_command(&args)
-            .and_then(|mut command| command.spawn().map_err(|e| format!("couldn't start scrcpy for display {display}: {e}")));
-        match spawned {
-            Ok(mut child) => {
-                let (log, _done) = capture_output(&mut child, STREAM_LOG_LINES);
-                inner.running.push(RunningStream { display, child, log });
-                Ok(())
-            }
+        match inner.spawn(display, options) {
+            Ok(()) => Ok(()),
             Err(message) => {
                 inner.record_failure(display, message.clone());
                 Err(message)
@@ -495,12 +532,12 @@ impl Streams {
     /// Starts the screens for the quick-start buttons and the CLI, with default options and the
     /// fixed ids `TOP_DISPLAY` / `BOTTOM_DISPLAY`.
     ///
-    /// `keyboard` / `controller`: forward them to the Thor (off = view only).
+    /// `keyboard` / `controller` / `mouse`: forward them to the Thor (off = view only).
     ///
     /// `which`: `"both"`, `"top"` or `"bottom"` (the old German `"beide"` / `"oben"` / `"unten"`
     /// still work for the CLI). If one screen fails to start, the other keeps running and the
     /// error is returned.
-    pub fn start(&self, which: &str, keyboard: bool, controller: bool) -> Result<(), String> {
+    pub fn start(&self, which: &str, keyboard: bool, controller: bool, mouse: bool) -> Result<(), String> {
         let wanted: &[u32] = match which {
             "top" | "oben" => &[TOP_DISPLAY],
             "bottom" | "unten" => &[BOTTOM_DISPLAY],
@@ -508,7 +545,7 @@ impl Streams {
         };
         let errors: Vec<String> = wanted
             .iter()
-            .filter_map(|display| self.start_display(*display, &StreamOptions { keyboard, controller, ..Default::default() }).err())
+            .filter_map(|display| self.start_display(*display, &StreamOptions { keyboard, controller, mouse, ..Default::default() }).err())
             .collect();
         if errors.is_empty() {
             Ok(())
@@ -659,6 +696,24 @@ mod tests {
         assert!(controller.contains(&"--gamepad=uhid".to_string()));
         let both = with(true, true);
         assert!(both.contains(&"--keyboard=uhid".to_string()) && both.contains(&"--gamepad=uhid".to_string()));
+    }
+
+    #[test]
+    fn mouse_forwarding_args() {
+        let args = |mouse, mouse_as_touch| {
+            stream_args(0, &StreamOptions { mouse, mouse_as_touch, ..Default::default() }, "T")
+        };
+        let real = args(true, false);
+        assert!(!real.contains(&"--no-control".to_string()));
+        assert!(real.contains(&"--mouse=uhid".to_string()));
+        assert!(real.contains(&"--keyboard=disabled".to_string()));
+        assert!(args(true, true).contains(&"--mouse=sdk".to_string()));
+        // Mouse together with keyboard and controller.
+        let all = stream_args(0, &StreamOptions { keyboard: true, controller: true, mouse: true, ..Default::default() }, "T");
+        for expected in ["--keyboard=uhid", "--gamepad=uhid", "--mouse=uhid"] {
+            assert!(all.contains(&expected.to_string()), "missing {expected}");
+        }
+        assert!(args(false, false).contains(&"--no-control".to_string()));
     }
 
     #[test]

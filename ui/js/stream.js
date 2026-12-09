@@ -53,8 +53,9 @@ document.querySelectorAll(".stream-btn").forEach((button) => (button.onclick = a
   // → commands::stream_start → stream::Streams::start
   const status = await call("stream_start", {
     which: button.dataset.which,
-    keyboard: $("#stream-keyboard").checked, // not saved: both start unchecked at every app start
+    keyboard: $("#stream-keyboard").checked, // not saved: all start unchecked at every app start
     controller: $("#stream-controller").checked,
+    mouse: $("#stream-mouse").checked,
   }).catch(() => null);
   if (status) showStreams(status);
   STREAM_RECHECK_MS.forEach((ms) => setTimeout(streamStatus, ms));

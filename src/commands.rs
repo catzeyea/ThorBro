@@ -1124,9 +1124,9 @@ pub fn stream_start_displays(state: State<'_, AppState>, displays: Vec<StreamReq
 /// Quick start with the fixed display ids (`which` = `"both"`, `"top"`, `"bottom"`) and default
 /// options. If a screen fails, it is listed in `failures` of the result.
 #[tauri::command]
-pub fn stream_start(state: State<'_, AppState>, which: String, keyboard: bool, controller: bool) -> CmdResult<stream::StreamStatus> {
+pub fn stream_start(state: State<'_, AppState>, which: String, keyboard: bool, controller: bool, mouse: bool) -> CmdResult<stream::StreamStatus> {
     // The error text is part of the status (failures), so it isn't returned twice.
-    let _ = state.streams.start(&which, keyboard, controller);
+    let _ = state.streams.start(&which, keyboard, controller, mouse);
     Ok(state.streams.status())
 }
 
