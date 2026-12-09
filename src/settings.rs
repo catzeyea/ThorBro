@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn stream_options_round_trip() {
         let mut settings = Settings::default();
-        settings.stream.insert(4, StreamOptions { max_size: 1280, bitrate_mbps: 8, always_on_top: true });
+        settings.stream.insert(4, StreamOptions { max_size: 1280, bitrate_mbps: 8, always_on_top: true, ..Default::default() });
         let json = serde_json::to_string(&settings).unwrap();
         assert!(json.contains("\"4\""), "{json}");
         let loaded: Settings = serde_json::from_str(&json).unwrap();

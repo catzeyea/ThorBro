@@ -31,8 +31,8 @@ pub const TOP_DISPLAY: u32 = 0;
 /// and `thorbro stream bottom`, which don't run the detection first.
 pub const BOTTOM_DISPLAY: u32 = 4;
 
-/// scrcpy options for every stream: view only, 60 fps.
-const COMMON_ARGS: &[&str] = &["--no-control", "--max-fps=60"];
+/// scrcpy options for every stream: 60 fps. Input forwarding is added per stream (`input_args`).
+const COMMON_ARGS: &[&str] = &["--max-fps=60"];
 
 /// Allowed video bitrates in Mbit/s (scrcpy itself accepts more, this guards against typos).
 const BITRATE_RANGE_MBPS: RangeInclusive<u32> = 1..=200;
@@ -75,12 +75,19 @@ pub struct StreamOptions {
     pub bitrate_mbps: u32,
     /// `--always-on-top`.
     pub always_on_top: bool,
+    /// Forward the PC keyboard to the Thor (`--keyboard=uhid`). Never saved: `skip_serializing`
+    /// keeps it out of `settings.json`, so it is off again at every app start.
+    #[serde(skip_serializing)]
+    pub keyboard: bool,
+    /// Forward connected game controllers of any type to the Thor (`--gamepad=uhid`). Never saved.
+    #[serde(skip_serializing)]
+    pub controller: bool,
 }
 
 impl Default for StreamOptions {
     /// The values the stream used before options existed: original size, 16 Mbit/s.
     fn default() -> Self {
-        StreamOptions { max_size: 0, bitrate_mbps: 16, always_on_top: false }
+        StreamOptions { max_size: 0, bitrate_mbps: 16, always_on_top: false, keyboard: false, controller: false }
     }
 }
 
@@ -164,9 +171,28 @@ fn window_title(id: u32, ids: &[u32]) -> String {
     }
 }
 
+/// The scrcpy arguments for keyboard / controller forwarding.
+///
+/// Without either, scrcpy runs view only (`--no-control`). With one of them control must be on,
+/// so the other input kinds are switched off explicitly: the unused one, and the mouse (scrcpy
+/// would otherwise send clicks to the Thor). `uhid` makes the Thor see a real keyboard / gamepad;
+/// scrcpy forwards any controller SDL recognises, so no controller type is excluded.
+fn input_args(options: &StreamOptions) -> Vec<String> {
+    if !options.keyboard && !options.controller {
+        return vec!["--no-control".into()];
+    }
+    let mode = |on: bool| if on { "uhid" } else { "disabled" };
+    vec![
+        format!("--keyboard={}", mode(options.keyboard)),
+        format!("--gamepad={}", mode(options.controller)),
+        "--mouse=disabled".into(),
+    ]
+}
+
 /// The scrcpy arguments for one stream (no shell involved: each element is one argument).
 fn stream_args(id: u32, options: &StreamOptions, title: &str) -> Vec<String> {
     let mut args: Vec<String> = COMMON_ARGS.iter().map(|arg| arg.to_string()).collect();
+    args.extend(input_args(options));
     args.push(format!("--video-bit-rate={}M", options.bitrate_mbps));
     args.push(format!("--display-id={id}"));
     args.push(format!("--window-title={title}"));
@@ -469,10 +495,12 @@ impl Streams {
     /// Starts the screens for the quick-start buttons and the CLI, with default options and the
     /// fixed ids `TOP_DISPLAY` / `BOTTOM_DISPLAY`.
     ///
+    /// `keyboard` / `controller`: forward them to the Thor (off = view only).
+    ///
     /// `which`: `"both"`, `"top"` or `"bottom"` (the old German `"beide"` / `"oben"` / `"unten"`
     /// still work for the CLI). If one screen fails to start, the other keeps running and the
     /// error is returned.
-    pub fn start(&self, which: &str) -> Result<(), String> {
+    pub fn start(&self, which: &str, keyboard: bool, controller: bool) -> Result<(), String> {
         let wanted: &[u32] = match which {
             "top" | "oben" => &[TOP_DISPLAY],
             "bottom" | "unten" => &[BOTTOM_DISPLAY],
@@ -480,7 +508,7 @@ impl Streams {
         };
         let errors: Vec<String> = wanted
             .iter()
-            .filter_map(|display| self.start_display(*display, &StreamOptions::default()).err())
+            .filter_map(|display| self.start_display(*display, &StreamOptions { keyboard, controller, ..Default::default() }).err())
             .collect();
         if errors.is_empty() {
             Ok(())
@@ -607,12 +635,30 @@ mod tests {
 
     #[test]
     fn options_become_args() {
-        let options = StreamOptions { max_size: 1280, bitrate_mbps: 8, always_on_top: true };
+        let options = StreamOptions { max_size: 1280, bitrate_mbps: 8, always_on_top: true, ..Default::default() };
         let args = stream_args(0, &options, "T");
         for expected in ["--max-size=1280", "--video-bit-rate=8M", "--always-on-top"] {
             assert!(args.contains(&expected.to_string()), "missing {expected}");
         }
         assert!(!args.contains(&"--no-audio".to_string()));
+    }
+
+    #[test]
+    fn input_forwarding_args() {
+        let with = |keyboard, controller| {
+            stream_args(0, &StreamOptions { keyboard, controller, ..Default::default() }, "T")
+        };
+        assert!(with(false, false).contains(&"--no-control".to_string()));
+        let keyboard = with(true, false);
+        assert!(!keyboard.contains(&"--no-control".to_string()));
+        assert!(keyboard.contains(&"--keyboard=uhid".to_string()));
+        assert!(keyboard.contains(&"--gamepad=disabled".to_string()));
+        assert!(keyboard.contains(&"--mouse=disabled".to_string()));
+        let controller = with(false, true);
+        assert!(controller.contains(&"--keyboard=disabled".to_string()));
+        assert!(controller.contains(&"--gamepad=uhid".to_string()));
+        let both = with(true, true);
+        assert!(both.contains(&"--keyboard=uhid".to_string()) && both.contains(&"--gamepad=uhid".to_string()));
     }
 
     #[test]
@@ -634,7 +680,7 @@ mod tests {
         streams.set_detected(ids.clone());
         let requests: Vec<(u32, StreamOptions)> = ids
             .iter()
-            .map(|id| (*id, StreamOptions { max_size: 720, bitrate_mbps: 4, always_on_top: false }))
+            .map(|id| (*id, StreamOptions { max_size: 720, bitrate_mbps: 4, always_on_top: false, ..Default::default() }))
             .collect();
         streams.start_many(&requests).unwrap();
         // Long enough for scrcpy to fail if it is going to (no display, encoder error, ...).

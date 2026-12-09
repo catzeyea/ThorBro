@@ -999,6 +999,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .scr { display: block; border: 3px solid var(--sage); border-radius: 6px; background: var(--sage-fill); }
 .scr.top { width: 96px; height: 54px; }
 .scr.bottom { width: 76px; height: 62px; }
+.mirror-input { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; border: var(--line) solid var(--ink-line); border-radius: var(--r-2); padding: 10px 16px; }
+.mirror-input legend { font-weight: 700; padding: 0 6px; }
+.mirror-input label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 #mirror-state { flex: 1 1 240px; min-width: 0; }
 #mirror-state .mascot { width: 170px; height: 170px; }
 .stream-error { color: var(--danger); font-size: var(--fs-small); white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
