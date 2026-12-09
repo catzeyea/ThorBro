@@ -51,7 +51,11 @@ function displayName(id) {
 document.querySelectorAll(".stream-btn").forEach((button) => (button.onclick = async () => {
   if (!S.connected) return toast("Thor is not connected", true);
   // → commands::stream_start → stream::Streams::start
-  const status = await call("stream_start", { which: button.dataset.which }).catch(() => null);
+  const status = await call("stream_start", {
+    which: button.dataset.which,
+    keyboard: $("#stream-keyboard").checked, // not saved: both start unchecked at every app start
+    controller: $("#stream-controller").checked,
+  }).catch(() => null);
   if (status) showStreams(status);
   STREAM_RECHECK_MS.forEach((ms) => setTimeout(streamStatus, ms));
 }));

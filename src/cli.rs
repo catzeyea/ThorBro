@@ -81,7 +81,7 @@ fn pick_game(query: &str) -> Option<String> {
 /// If one screen fails, the other keeps running; the exit code is then 1.
 fn cli_stream(which: &str) -> i32 {
     let streams = stream::Streams::default();
-    let mut failed = streams.start(which).is_err();
+    let mut failed = streams.start(which, false, false).is_err();
     let mut reported = 0;
     loop {
         let status = streams.status();
