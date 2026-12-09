@@ -536,6 +536,42 @@ async function pcLoadApps() {
   renderGames();
 }
 
+/** "Scan PC games": finds installed Steam games, the user picks, they become Sunshine apps. */
+$("#pc-games-scan").onclick = async () => {
+  if (!PCS.login || PCS.login.state !== "ok") return toast("Save a working Sunshine login first", true);
+  const button = $("#pc-games-scan");
+  button.disabled = true;
+  let games;
+  try {
+    games = await call("pc_stream_scan_library");
+  } catch {
+    return;
+  } finally {
+    button.disabled = false;
+  }
+  if (!games.length) return toast("No Steam games found on this PC");
+  const picked = await modal((box, close) => {
+    box.append(el(`<div class="modal-head"><h2>Add games to the Thor</h2></div>`));
+    const body = el(`<div class="modal-body"><p class="pc-hint">Picked games become Sunshine apps, so the Thor can start them with one tap.</p></div>`);
+    games.forEach((game, index) => body.append(el(
+      `<label class="check"><input type="checkbox" data-i="${index}" ${game.in_sunshine ? "disabled checked" : ""}>
+        <span>${esc(game.name)} <span class="dim">${esc(game.source)}${game.in_sunshine ? ", already added" : ""}</span></span></label>`)));
+    box.append(body);
+    const foot = el(`<div class="modal-foot"><button>Cancel</button><button class="primary">Add selected</button></div>`);
+    foot.children[0].onclick = () => close(null);
+    foot.children[1].onclick = () => close([...body.querySelectorAll("input:checked:not(:disabled)")].map((i) => games[Number(i.dataset.i)]));
+    box.append(foot);
+  }, { wide: true });
+  if (!picked || !picked.length) return;
+  try {
+    const added = await call("pc_stream_add_games", { games: picked });
+    toast(`${added} game${added === 1 ? "" : "s"} added. Use "Send to Thor app" to update the app's list.`);
+  } catch {
+    // shown as a toast
+  }
+  pcLoadApps();
+};
+
 /** Why "Play on Thor" can't work right now, or "" if it can. */
 function playBlocker() {
   if (!PCS.thor || !PCS.thor.connected) return "Connect the Thor over USB to start games from here.";

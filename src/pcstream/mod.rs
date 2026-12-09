@@ -20,6 +20,7 @@
 //! The Tauri commands that use these live in `commands.rs` (section "Stream PC games").
 
 pub mod admin;
+pub mod games;
 pub mod network;
 pub mod profile;
 pub mod sunshine;
