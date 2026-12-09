@@ -59,7 +59,7 @@ pub const KNOWN: &[KnownSystem] = &[
     sys("ps2", "Sony PlayStation 2", &["ps2", "playstation2"], ".iso .chd .cso .zso .bin .cue .gz .m3u"),
     sys("ps3", "Sony PlayStation 3", &["ps3", "playstation3"], ".ps3 .ps3dir .iso"),
     sys("psp", "Sony PlayStation Portable", &["psp", "playstationportable"], ".iso .cso .pbp .chd"),
-    sys("psvita", "Sony PlayStation Vita", &["psvita", "vita", "playstationvita"], ".vpk .psvita"),
+    sys("psvita", "Sony PlayStation Vita", &["psvita", "vita", "playstationvita"], ".vpk .psvita .pkg"),
     sys("mastersystem", "Sega Master System", &["mastersystem", "sms", "segamastersystem"], ".sms .bin .zip .7z"),
     sys("gamegear", "Sega Game Gear", &["gamegear", "gg", "segagamegear"], ".gg .bin .zip .7z"),
     sys("megadrive", "Sega Mega Drive", &["megadrive", "md", "segamegadrive"], ".md .gen .smd .bin .zip .7z"),

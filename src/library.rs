@@ -367,6 +367,14 @@ fn sniff_console_header(header: &[u8]) -> Option<(&'static str, &'static str)> {
     if bytes_at(header, 0x18, 4) == Some(&[0x5D, 0x1C, 0x9E, 0xA3]) || bytes_at(header, 0, 4) == Some(b"WBFS") {
         return Some(("wii", "Wii header"));
     }
+    // `.pkg` install packages: type 2 (offset 0x0C) is PSP/Vita, type 1 is PS3.
+    if bytes_at(header, 0, 4) == Some(b"\x7fPKG") {
+        match bytes_at(header, 0x0C, 2) {
+            Some([0, 2]) => return Some(("psvita", "Vita PKG header")),
+            Some([0, 1]) => return Some(("ps3", "PS3 PKG header")),
+            _ => {}
+        }
+    }
     // A `CISO` header does not decide the system: PS2 and PSP both use .cso, so the extension does.
     None
 }
