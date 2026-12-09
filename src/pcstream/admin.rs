@@ -528,6 +528,38 @@ pub fn app_names(admin_port: u16) -> Result<Vec<String>, String> {
     parse_app_names(&body)
 }
 
+/// JSON body for `POST /api/apps` that adds an app starting `detached_cmd` (no console, no wait).
+pub fn new_app_body(name: &str, detached_cmd: &str) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() || name.len() > 200 || super::has_control_chars(name) || super::has_control_chars(detached_cmd) {
+        return Err("Invalid game name".into());
+    }
+    Ok(serde_json::json!({
+        "name": name,
+        "cmd": "",
+        "output": "",
+        "detached": [detached_cmd],
+        "prep-cmd": [],
+        "exclude-global-prep-cmd": false,
+        "elevated": false,
+        "auto-detach": true,
+        "wait-all": true,
+        "exit-timeout": 5,
+        "image-path": "",
+        "index": -1
+    })
+    .to_string())
+}
+
+/// Adds one Sunshine app (`POST /api/apps`).
+pub fn add_app(admin_port: u16, name: &str, detached_cmd: &str) -> Result<(), String> {
+    let body = new_app_body(name, detached_cmd)?;
+    let login = require_login()?;
+    let response = send(admin_port, &post_json_request(&login, "/api/apps", body, CALL_TIMEOUT))?;
+    classify(&response)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

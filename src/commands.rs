@@ -1248,6 +1248,36 @@ pub async fn pc_stream_apps() -> CmdResult<Vec<String>> {
     run_blocking(|| pcstream::admin::app_names(sunshine_admin_port())).await
 }
 
+/// Scans the PC's game library (Steam) and marks games Sunshine already has.
+#[tauri::command]
+pub async fn pc_stream_scan_library() -> CmdResult<Vec<pcstream::games::LibraryGame>> {
+    run_blocking(|| {
+        let apps = pcstream::admin::app_names(sunshine_admin_port()).unwrap_or_default();
+        Ok(pcstream::games::scan(&apps))
+    })
+    .await
+}
+
+/// Adds the picked Steam games (app ids) as Sunshine apps. Returns how many were added.
+#[tauri::command]
+pub async fn pc_stream_add_games(games: Vec<pcstream::games::LibraryGame>) -> CmdResult<usize> {
+    run_blocking(move || {
+        let port = sunshine_admin_port();
+        let existing = pcstream::admin::app_names(port)?;
+        let mut added = 0;
+        for game in games.iter().filter(|g| g.source == "Steam") {
+            if existing.iter().any(|app| app.trim().eq_ignore_ascii_case(game.name.trim())) {
+                continue;
+            }
+            let command = pcstream::games::steam_launch_command(&game.id)?;
+            pcstream::admin::add_app(port, &game.name, &command)?;
+            added += 1;
+        }
+        Ok(added)
+    })
+    .await
+}
+
 /// "Play on Thor": starts the Sunshine app `app_name` in Moonlight on the Thor (adb, Moonlight's
 /// `ShortcutTrampoline`). `display`: experimental, a display id from the screen detection.
 #[tauri::command]

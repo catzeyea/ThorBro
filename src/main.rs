@@ -158,6 +158,8 @@ fn main() {
             commands::pc_stream_pairings,
             commands::pc_stream_submit_pin,
             commands::pc_stream_apps,
+            commands::pc_stream_scan_library,
+            commands::pc_stream_add_games,
             commands::pc_stream_play,
             commands::pc_stream_profile,
             commands::pc_stream_send_profile
