@@ -392,6 +392,36 @@ pub fn log_read(state: State<'_, AppState>, since: u64) -> logcat::Chunk {
     logcat::read(&state.log, since)
 }
 
+/// Back up / restore the Thor setup (`saves/setup.rs`): folders that could go into a backup.
+#[tauri::command]
+pub async fn setup_candidates() -> CmdResult<Vec<saves::setup::Candidate>> {
+    run_blocking(saves::setup::candidates).await
+}
+
+/// Existing setup backups on the PC, newest first.
+#[tauri::command]
+pub fn setup_backups() -> Vec<saves::setup::BackupFile> {
+    saves::setup::list_backups()
+}
+
+/// Creates one dated zip with the ticked folders (ids from `setup_candidates`).
+#[tauri::command]
+pub async fn setup_backup(ids: Vec<String>) -> CmdResult<saves::setup::BackupFile> {
+    run_blocking(move || saves::setup::backup(&ids)).await
+}
+
+/// What restoring `archive` would change (nothing is written).
+#[tauri::command]
+pub async fn setup_preview(archive: String) -> CmdResult<Vec<saves::setup::ItemPreview>> {
+    run_blocking(move || saves::setup::preview(Path::new(&archive))).await
+}
+
+/// Restores the ticked folders of `archive`, after a safety backup. Returns the safety backup's path.
+#[tauri::command]
+pub async fn setup_restore(archive: String, ids: Vec<String>) -> CmdResult<String> {
+    run_blocking(move || saves::setup::restore(Path::new(&archive), &ids)).await
+}
+
 /// Start page: does each installed emulator have its keys / firmware / BIOS (`bioscheck.rs`)?
 /// Looks only, never copies or downloads anything.
 #[tauri::command]

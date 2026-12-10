@@ -1156,3 +1156,9 @@ b.warn { color: var(--warn, #e0a030); }
 .syncall-row.conflict { outline: 2px solid #F0A94B; outline-offset: -2px; border-radius: 6px; }
 .syncall-row.warn .syncall-note { color: #F0A94B; }
 .syncall-row.same { opacity: 0.6; }
+
+/* Setup backup dialog (js/setup-backup.js) */
+.setupbk-sec h3 { margin: 0 0 4px; font-size: 15px; }
+.setupbk-sec h4 { margin: 10px 0 4px; font-size: 14px; }
+.setupbk-actions { margin-top: 8px; }
+.setupbk-file { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }

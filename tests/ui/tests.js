@@ -457,6 +457,37 @@
       document.querySelectorAll(".toast").forEach((t) => t.remove());
     }
 
+    // ---- Backup setup (setup-backup.js): ticked folders only, preview before restore, restore only ticked
+    {
+      H.setupCands = [
+        { id: "esde-gamelists@sdcard", label: "ES-DE gamelists and favorites (Internal storage)", path: "/sdcard/ES-DE/gamelists", default_on: true, size: 2048, checked: false },
+        { id: "emu-eden", label: "Eden settings", path: "/sdcard/Android/data/x/files/config", default_on: false, size: 100, checked: true },
+      ];
+      H.setupBackups = [{ path: "/x/b.zip", name: "ThorBro-setup-test.zip", size: 10, modified: 1 }];
+      H.setupPreview = [
+        { id: "esde-gamelists@sdcard", label: "ES-DE gamelists", path: "/sdcard/ES-DE/gamelists", files: 5, new: 1, changed: 2, same: 2, changed_examples: ["snes/gamelist.xml"], missing_root: false },
+        { id: "emu-eden", label: "Eden settings", path: "/x", files: 1, new: 0, changed: 0, same: 1, changed_examples: [], missing_root: true },
+      ];
+      openSetupBackup();
+      await until(() => document.querySelectorAll(".setupbk-pick").length === 2 && document.querySelectorAll(".setupbk-file").length === 1);
+      check("backup setup: ES-DE is ticked by default, emulator settings are not",
+        [...document.querySelectorAll(".setupbk-pick")].map((i) => i.checked).join() === "true,false");
+      document.querySelector(".setupbk-actions button").click();
+      await until(() => !!H.setupMade);
+      check("backup setup: only the ticked folders are backed up", H.setupMade.join() === "esde-gamelists@sdcard");
+      document.querySelector(".setupbk-file button").click();
+      await until(() => document.querySelectorAll(".setupbk-rpick").length === 2);
+      check("backup setup: the preview shows new / overwritten / same per folder and skips a missing storage",
+        document.querySelector(".setupbk-preview").textContent.includes("1 new · 2 overwritten · 2 same") && document.querySelectorAll(".setupbk-rpick")[1].disabled && !document.querySelectorAll(".setupbk-rpick")[1].checked);
+      check("backup setup: nothing is restored before the button is pressed", !H.setupRestored);
+      document.querySelector(".setupbk-preview .danger").click();
+      await until(() => !!H.setupRestored);
+      check("backup setup: restore sends the archive and only the ticked folders", H.setupRestored.archive === "/x/b.zip" && H.setupRestored.ids.join() === "esde-gamelists@sdcard");
+      $("#setupbk-close").click();
+      await until(() => !S.modalOpen);
+      document.querySelectorAll(".toast").forEach((t) => t.remove());
+    }
+
     // ---- Copy debug info (debuginfo.js): the report is copied, or shown in a dialog if the clipboard is blocked
     rememberError("fake failure for the report");
     $("#btn-debug").click();
