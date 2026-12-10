@@ -30,6 +30,7 @@ mod protection;
 mod pcstream;
 mod saves;
 mod scan;
+mod shots;
 mod settings;
 mod status;
 mod stream;
@@ -134,6 +135,9 @@ fn main() {
             commands::game_status,
             commands::plan_sync,
             commands::wifi_address,
+            commands::shots_list,
+            commands::shots_displays,
+            commands::shots_take,
             commands::device_choose,
             commands::wifi_switch,
             commands::wifi_pair,

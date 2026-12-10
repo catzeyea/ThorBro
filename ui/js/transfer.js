@@ -210,6 +210,7 @@ T.event.listen("transfer", async ({ payload: progress }) => {
  * so the open folder is refreshed after every copy batch, not only when it was the target.
  */
 async function onTransferFinished(progress) {
+  if (typeof shotsAfterTransfer === "function") shotsAfterTransfer(progress); // shots.js: trash the copied screenshots
   if (progress.error) toast(progress.error, true);
   else toast(progress.text);
   if (progress.dests.length) {
