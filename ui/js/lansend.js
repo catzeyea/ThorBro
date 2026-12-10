@@ -11,7 +11,8 @@ async function openLanSend() {
   LAN.checked = null;
   await modal((box, close) => {
     box.append(el(`<div class="modal-head"><h2>Send to the Thor over Wi-Fi</h2>
-      <p class="dim">No cable and no USB debugging. On the Thor open the ThorBro app, go to the ThorBro tab and press “Start receiving”. Both devices must be on the same Wi-Fi.</p></div>`));
+      <p class="dim">No cable and no USB debugging. Both devices must be on the same Wi-Fi. Do this:</p>
+      <ol class="dim wifi-steps"><li>On the Thor: open the ThorBro app, go to the ThorBro tab and press “Start receiving”. It shows a 6-digit code.</li><li>Here: press “Find my Thor” and pick it (or type the address the Thor shows).</li><li>Type the 6-digit code, add the files and press “Send”.</li></ol></div>`));
     const body = el(`<div class="modal-body lansend"></div>`);
     box.append(body);
     const foot = el(`<div class="modal-foot"><button id="lan-send" class="primary" disabled>Send</button><button id="lan-cancel" class="hidden">Cancel</button><span class="dim lan-sel"></span><span style="flex:1"></span><button id="lan-close">Close</button></div>`);
@@ -34,8 +35,8 @@ async function openLanSend() {
     row1.append(addr, find);
     const row2 = el(`<div class="media-row"></div>`);
     row2.append(addFiles, addFolder);
-    body.append(el(`<div><b>1. The Thor</b></div>`), row1, found, code, status,
-      el(`<div><b>2. What to send</b></div>`), row2, list, dir, bar);
+    body.append(el(`<div><b>Step 1 and 2: the Thor and its code</b></div>`), row1, found, code, status,
+      el(`<div><b>Step 3: what to send</b></div>`), row2, list, dir, bar);
 
     const updateFoot = () => {
       $("#lan-send", foot).disabled = LAN.sending || !LAN.paths.length || !addr.value.trim() || code.value.trim().length !== 6;
