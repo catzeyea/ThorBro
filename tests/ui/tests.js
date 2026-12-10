@@ -486,6 +486,8 @@
       await until(() => callsOf("trash_paths").length === 1);
       check("screenshots: after a clean copy they go to the Trash (not deleted)", callsOf("trash_paths")[0].args.paths.join() === "/sdcard/Pictures/Screenshots/a.png");
       document.querySelectorAll(".toast").forEach((t) => t.remove());
+    }
+
     // ---- Device picker (device.js, issue #99): two adb devices, choice is sent and shown
     {
       const saved = { ...H.device };
