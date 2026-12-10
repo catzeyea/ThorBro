@@ -68,6 +68,14 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 3.9 | Any | Game not on the Thor → *The game isn't on the Thor*. | Search over PC and Thor folders finds candidates. | |
 | 3.10 | Any | Open the game on the Thor after a push. | The emulator loads the pushed save. | |
 
+### Sync all
+
+| # | Do | Expected | Result |
+|---|---|---|---|
+| 3.11 | Saves → *Sync all …* with 3+ games set up. | One list, newer side preselected per game, same-age differences highlighted and on *Skip*. | |
+| 3.12 | Skip one game, confirm the rest. | Only ticked games are copied, each with a backup; the skipped one is untouched. | |
+| 3.13 | Include a game whose emulator is running. | Confirmation names it, it is closed before the copy. | |
+
 ## 4. Wi-Fi, log, update
 
 | # | Do | Expected | Result |
