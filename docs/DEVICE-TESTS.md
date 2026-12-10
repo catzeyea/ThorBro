@@ -125,6 +125,14 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 7.3 | Put a truncated zip (cut a copy in half) and an empty `.7z` into a console folder. | Both listed as broken with a reason; good archives are not listed. | |
 | 7.4 | Add `readme.txt` next to games, and one inside a DOS game folder. | Only the first is listed as junk. `systeminfo.txt` never. | |
 
+## 8. ES-DE media
+
+| # | Do | Expected | Result |
+|---|---|---|---|
+| 8.1 | Start → *Copy ES-DE media …* with media on the PC. | Estimate per type; games not on the Thor are not counted. | |
+| 8.2 | Copy covers only. Open ES-DE on the Thor. | Covers show for the games; videos untouched. | |
+| 8.3 | Run the dialog again. | Covers say "already there", nothing to copy. | |
+
 ## Honest status
 
 After each run, update the *Verified on a real Thor* table in the [README](../README.md#status).

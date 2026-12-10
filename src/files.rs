@@ -562,6 +562,16 @@ pub struct Job {
     /// Undo log of the batch this job belongs to (`movelog::begin`), for Thor-side copies/moves.
     #[serde(default)]
     pub log: Option<String>,
+    /// ES-DE media sync (`media.rs`): `src` is a staging folder of links; its CONTENTS are pushed into
+    /// `dest`, replacing files with the same name and keeping everything else. The staging folder
+    /// is removed afterwards.
+    #[serde(default)]
+    pub merge: bool,
+    /// Size of what a `merge` job copies (for progress), and a name for the progress line.
+    #[serde(default)]
+    pub bytes: u64,
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 /// Waiting jobs plus a flag whether a worker thread is currently running.
@@ -804,6 +814,37 @@ fn push_one(app: &AppHandle, queue: &SharedQueue, src: &Path, dest: &str, more: 
         return Err(JobError::Cancelled(clean_up_partial(&target)));
     }
 
+    match child.wait_with_output() {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(JobError::Failed(transfer_error(&name, &output))),
+        Err(e) => Err(JobError::Failed(format!("{name}: {e}"))),
+    }
+}
+
+/// ES-DE media sync: pushes the contents of the staging folder `job.src` into `job.dest` (existing
+/// files with the same name are replaced, nothing else is touched). Progress is measured by how
+/// much `dest` has grown. A cancel keeps what already arrived: those files are complete media files.
+fn push_merge(app: &AppHandle, queue: &SharedQueue, job: &Job, more: &str) -> Result<(), JobError> {
+    if is_cancelled(queue) {
+        return Err(JobError::Cancelled(String::new()));
+    }
+    let name = job.label.clone().unwrap_or_else(|| local_name(Path::new(&job.src)));
+    let total = job.bytes.max(1);
+    let dest = job.dest.trim_end_matches('/');
+    let _ = sh(&format!("mkdir -p {}", shell_quote(dest)));
+    let before = remote_size(dest);
+    report_busy(app, format!("Copying {name} ({})", human(total)), format!("to {dest}{more}"), 0.0);
+    let from = format!("{}/.", job.src.trim_end_matches(['/', '\\']));
+    let mut child = spawn_adb(&["push", &from, &format!("{dest}/")]).map_err(|e| format!("{name}: {e}"))?;
+    let started = Instant::now();
+    let cancelled = wait_with_polling(&mut child, PUSH_SLEEP, PUSH_POLL_INTERVAL, || is_cancelled(queue), || {
+        let done = remote_size(dest).saturating_sub(before).min(total);
+        let (detail, fraction) = transfer_detail(done, total, started);
+        report_busy(app, format!("Copying {name}"), format!("{detail}{more}"), fraction);
+    });
+    if cancelled {
+        return Err(JobError::Cancelled("Files that already arrived stay".into()));
+    }
     match child.wait_with_output() {
         Ok(output) if output.status.success() => Ok(()),
         Ok(output) => Err(JobError::Failed(transfer_error(&name, &output))),
@@ -1202,6 +1243,13 @@ fn worker(app: AppHandle, queue: SharedQueue) {
             }
         } else if job.thor_copy {
             match thor_copy_one(&app, &queue, &job, &more) {
+                Ok(()) => (1, Ok(())),
+                Err(e) => (0, Err(e)),
+            }
+        } else if job.merge {
+            let result = push_merge(&app, &queue, &job, &more);
+            let _ = std::fs::remove_dir_all(&job.src);
+            match result {
                 Ok(()) => (1, Ok(())),
                 Err(e) => (0, Err(e)),
             }

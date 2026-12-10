@@ -39,6 +39,11 @@ pub use scan::{scan_pc, scan_thor, Cand};
 pub(crate) use scan::thor_stats;
 pub use snapshot::{info, snapshot, SnapInfo};
 pub use ps2card::Card as Ps2Card;
+/// A fresh temporary folder in the data folder for staging (the caller removes it).
+pub fn setup_stage_dir(prefix: &str) -> Result<std::path::PathBuf, String> {
+    transfer::tempdir(prefix)
+}
+
 pub use sync::{is_ps2_card, plan_sync, read_card, run_sync, status, Plan, Status};
 
 use regex::Regex;

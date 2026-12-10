@@ -23,6 +23,7 @@ mod emulators;
 mod esde_import;
 mod files;
 mod library;
+mod media;
 mod logcat;
 mod movelog;
 mod protection;
@@ -100,6 +101,9 @@ fn main() {
             commands::classify,
             commands::scan_folder,
             commands::search_files,
+            commands::media_defaults,
+            commands::media_plan,
+            commands::media_start,
             commands::setup_candidates,
             commands::setup_backups,
             commands::setup_backup,

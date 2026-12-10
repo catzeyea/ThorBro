@@ -488,6 +488,30 @@
       document.querySelectorAll(".toast").forEach((t) => t.remove());
     }
 
+    // ---- Copy ES-DE media (media.js): size estimate first, big types opt-in, only ticked types are sent
+    {
+      H.mediaPlan = { games: 12, systems: 2, types: [
+        { id: "covers", label: "Box covers", files: 10, bytes: 2000000, up_to_date: 4 },
+        { id: "videos", label: "Videos", files: 5, bytes: 90000000, up_to_date: 0 },
+        { id: "marquees", label: "Marquees / logos", files: 0, bytes: 0, up_to_date: 6 },
+      ] };
+      H.mediaStart = null;
+      openMediaSync();
+      await until(() => document.querySelectorAll(".media-pick").length === 3);
+      const picks = () => [...document.querySelectorAll(".media-pick")];
+      check("media: the PC folder is filled in and compared, nothing is copied yet", $("#media-pc").value.endsWith("downloaded_media") && H.mediaPlanArgs.thorRoot === "/sdcard/ES-DE/downloaded_media" && !H.mediaStart);
+      check("media: covers are ticked, videos (big) are opt-in, a type with nothing to copy is disabled",
+        picks().map((i) => `${i.dataset.id}:${i.checked}:${i.disabled}`).join() === "covers:true:false,videos:false:false,marquees:false:true", picks().map((i) => `${i.dataset.id}:${i.checked}:${i.disabled}`).join());
+      check("media: the footer shows the size of what is ticked", $(".media-sel").textContent.includes("1.9"), $(".media-sel").textContent);
+      picks()[1].click();
+      check("media: ticking videos adds their size", $(".media-sel").textContent.includes("MB") && !$(".media-sel").textContent.includes("1.9 MB"), $(".media-sel").textContent);
+      $("#media-go").click();
+      await until(() => !!H.mediaStart);
+      check("media: only the ticked types are sent", H.mediaStart.types.join() === "covers,videos" && H.mediaStart.pcRoot.endsWith("downloaded_media"), JSON.stringify(H.mediaStart));
+      await until(() => !S.modalOpen);
+      document.querySelectorAll(".toast").forEach((t) => t.remove());
+    }
+
     // ---- Copy debug info (debuginfo.js): the report is copied, or shown in a dialog if the clipboard is blocked
     rememberError("fake failure for the report");
     $("#btn-debug").click();
