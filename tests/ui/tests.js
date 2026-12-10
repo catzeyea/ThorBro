@@ -524,6 +524,10 @@
       check("i18n: German translates texts, numbers (patterns) and placeholders, and skips user data",
         probe.querySelector("button").textContent === "Abbrechen" && spans[0].textContent === "12 Spiele" && spans[1].textContent === "Cancel" &&
         probe.querySelector("input").placeholder === "Zeilen filtern" && probe.querySelectorAll("button")[1].title === "Aktualisieren (F5)", probe.innerHTML);
+      check("i18n: messages with names and numbers are translated, names stay",
+        t("3 items moved to the Trash") === "3 Elemente in den Papierkorb verschoben" && t("a.sfc moved to the Trash") === "a.sfc in den Papierkorb verschoben" &&
+        t("Couldn't rename Zelda: Permission denied") === "Zelda konnte nicht umbenannt werden: Permission denied" && t("Moved 2 files (Ctrl+Z puts them back)") === "2 Dateien verschoben (Strg+Z holt sie zurück)",
+        t("3 items moved to the Trash") + " | " + t("Moved 2 files (Ctrl+Z puts them back)"));
       check("i18n: t() gives German in German mode and the English text when there is none", t("Cancel") === "Abbrechen" && t("Some unknown text") === "Some unknown text");
       probe.remove();
       I18N.lang = "en";
