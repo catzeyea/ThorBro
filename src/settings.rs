@@ -32,6 +32,10 @@ pub struct Settings {
     /// automatically when no Thor is attached (`adb::device_status`). `None` = USB only.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wifi_address: Option<String>,
+    /// adb serial the user picked when several devices are attached (issue #99). Used again
+    /// whenever that device is ready; `None` = ThorBro decides (USB before Wi-Fi).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adb_serial: Option<String>,
 }
 
 /// Most folders that can be pinned. More would no longer fit the sidebar card and the Start row.

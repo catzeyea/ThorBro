@@ -486,6 +486,25 @@
       await until(() => callsOf("trash_paths").length === 1);
       check("screenshots: after a clean copy they go to the Trash (not deleted)", callsOf("trash_paths")[0].args.paths.join() === "/sdcard/Pictures/Screenshots/a.png");
       document.querySelectorAll(".toast").forEach((t) => t.remove());
+    // ---- Device picker (device.js, issue #99): two adb devices, choice is sent and shown
+    {
+      const saved = { ...H.device };
+      H.device.devices = [
+        { serial: "R5CT1", state: "device", model: "AYN Thor", wireless: false, active: true },
+        { serial: "PHONE2", state: "device", model: "Pixel 7", wireless: true, active: false },
+      ];
+      await pollDevice(true);
+      check("device picker: the pill says how many devices there are", /2 devices/.test($("#device-text").textContent));
+      $("#device").click();
+      await until(() => S.modalOpen && document.querySelectorAll(".device-option").length === 2);
+      check("device picker: lists model, connection and serial and marks the one in use",
+        /AYN Thor · USB · R5CT1 · in use/.test(document.querySelectorAll(".device-option")[0].textContent) && /Pixel 7 · Wi-Fi · PHONE2/.test(document.querySelectorAll(".device-option")[1].textContent));
+      document.querySelectorAll(".device-option")[1].click();
+      await until(() => H.chosenSerial === "PHONE2" && !S.modalOpen);
+      check("device picker: the choice is sent to Rust", H.chosenSerial === "PHONE2");
+      H.device = saved;
+      await pollDevice(true);
+      check("device picker: back to one device the pill is plain again", !/devices/.test($("#device-text").textContent));
     }
 
     // ---- Send over Wi-Fi (lansend.js): find the Thor, check the code, send, "kept both"

@@ -97,6 +97,7 @@
     shots_list: () => JSON.parse(JSON.stringify(H.shots || [])),
     shots_displays: () => H.shotDisplays || [],
     shots_take: ({ display }) => { H.shotTaken = display; return "/sdcard/Pictures/Screenshots/ThorBro_x.png"; },
+    device_choose: ({ serial }) => { H.chosenSerial = serial; const d = H.device; d.devices = (d.devices || []).map((x) => ({ ...x, active: x.serial === serial })); d.connected = !!serial || d.connected; d.state = "ready"; d.message = "Thor"; return { ...d }; },
     lansend_discover: () => JSON.parse(JSON.stringify(H.lanFound || [])),
     lansend_check: ({ addr, code }) => { H.lanCheck = { addr, code }; if (code !== "123456") throw "Wrong code. Look at the 6 digit code on the Thor."; return { api: 2, version: "0.2.0", free_bytes: 5000, backups: true }; },
     lansend_send: ({ addr, code, paths, dir }) => { H.lanSent = { addr, code, paths, dir }; H.emit("lansend-progress", { index: 1, count: paths.length, name: "a.nsp", done_bytes: 5, total_bytes: 10 }); return { files: paths.length, bytes: 10, renamed: [["a.nsp", "a (2).nsp"]], cancelled: false }; },

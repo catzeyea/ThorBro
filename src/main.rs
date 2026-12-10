@@ -138,6 +138,7 @@ fn main() {
             commands::shots_list,
             commands::shots_displays,
             commands::shots_take,
+            commands::device_choose,
             commands::wifi_switch,
             commands::wifi_pair,
             commands::wifi_connect,

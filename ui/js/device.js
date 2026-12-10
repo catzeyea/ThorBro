@@ -45,6 +45,7 @@ async function pollDeviceOnce(force) {
   S.connected = device.connected;
   S.wireless = !!device.wireless;
   S.deviceMsg = device.message;
+  S.devices = device.devices || []; // two or more adb devices: the picker (pickDevice)
   const stateChanged = S.deviceState !== device.state;
   S.deviceState = device.state;
   renderDeviceStatus();
@@ -58,7 +59,33 @@ async function pollDeviceOnce(force) {
     if (S.tab === "stream" && PCS.sub !== "mirror") pcThorApps();
   }
 }
-$("#device").onclick = () => pollDevice(true);
+$("#device").onclick = () => (S.devices && S.devices.length >= 2 ? pickDevice() : pollDevice(true));
+
+/** The device picker (issue #99): shown instead of "check again" when two or more adb devices are attached. */
+async function pickDevice() {
+  await modal((box, close) => {
+    box.append(el(`<div class="modal-head"><h2>Which device?</h2><p class="dim">More than one Android device is attached. ThorBro remembers your choice.</p></div>`));
+    const body = el(`<div class="modal-body device-pick"></div>`);
+    for (const d of S.devices) {
+      const ready = d.state === "device";
+      const b = el(`<button type="button" class="device-option"></button>`);
+      b.textContent = `${d.model || "Unknown device"} · ${d.wireless ? "Wi-Fi" : "USB"} · ${d.serial}${d.active ? " · in use" : ""}${ready ? "" : ` · ${d.state}`}`;
+      b.disabled = !ready;
+      b.classList.toggle("active", d.active);
+      b.onclick = async () => {
+        close();
+        try { await invoke("device_choose", { serial: d.serial }); } catch (e) { toast(String(e), true); } // → commands::device_choose
+        await pollDevice(true);
+      };
+      body.append(b);
+    }
+    box.append(body);
+    const foot = el(`<div class="modal-foot"><button id="device-auto" type="button" class="flat">Choose automatically</button><span style="flex:1"></span><button id="device-pick-close">Close</button></div>`);
+    $("#device-auto", foot).onclick = async () => { close(); await invoke("device_choose", { serial: null }); await pollDevice(true); };
+    $("#device-pick-close", foot).onclick = () => close();
+    box.append(foot);
+  });
+}
 
 /**
  * Shows S.connected / S.deviceMsg in the header: the pill ("Connected: <model>" or "Not connected",
@@ -69,8 +96,9 @@ function renderDeviceStatus() {
   const on = S.connected;
   $("#status").classList.toggle("on", on);
   $("#device").classList.toggle("on", on);
-  $("#device-text").textContent = on ? `Connected: ${S.deviceMsg}` : "Not connected";
+  const several = S.devices && S.devices.length >= 2;
+  $("#device-text").textContent = on ? `Connected: ${S.deviceMsg}${several ? ` · ${S.devices.length} devices` : ""}` : (several ? "Choose a device" : "Not connected");
   // The pill text may be cut off with "…" in small windows, so the tooltip has it in full.
-  $("#device").title = on ? `Connected: ${S.deviceMsg}\nClick to reconnect.` : `${S.deviceMsg}\nClick to check again.`;
+  $("#device").title = several ? `${on ? `Using: ${S.deviceMsg}` : S.deviceMsg}\nClick to choose which device.` : (on ? `Connected: ${S.deviceMsg}\nClick to reconnect.` : `${S.deviceMsg}\nClick to check again.`);
   renderHeaderMood(); // status.js
 }
