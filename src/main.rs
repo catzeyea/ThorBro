@@ -16,6 +16,7 @@ mod art;
 mod catalog;
 mod cli;
 mod commands;
+mod debuginfo;
 mod emulators;
 mod esde_import;
 mod files;
@@ -97,6 +98,7 @@ fn main() {
             commands::classify,
             commands::scan_folder,
             commands::search_files,
+            commands::debug_info,
             commands::log_start,
             commands::log_stop,
             commands::log_read,

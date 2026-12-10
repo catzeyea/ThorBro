@@ -85,8 +85,16 @@ const S = {
 
 // ---------------------------------------------------------------- Toasts & error handling
 
+/** The last error toasts, kept for "Copy debug info" (js/debuginfo.js). */
+const RECENT_ERRORS = [];
+function rememberError(text) {
+  RECENT_ERRORS.push(`${new Date().toISOString().slice(11, 19)} ${text}`);
+  if (RECENT_ERRORS.length > 15) RECENT_ERRORS.shift();
+}
+
 /** Shows a short message in the corner. Errors stay longer. */
 function toast(text, err = false) {
+  if (err) rememberError(text);
   const toastEl = document.createElement("div");
   toastEl.className = "toast" + (err ? " err" : "");
   toastEl.textContent = text;

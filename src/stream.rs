@@ -228,6 +228,10 @@ fn stream_args(id: u32, options: &StreamOptions, title: &str) -> Vec<String> {
 
 /// Finds scrcpy: next to the ThorBro executable, in the bundled `tools/` folder (Windows
 /// release), or in `PATH`.
+pub fn scrcpy_path() -> Option<PathBuf> {
+    scrcpy()
+}
+
 fn scrcpy() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(exe_dir) = exe.parent() {
