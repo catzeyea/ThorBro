@@ -1902,6 +1902,17 @@
       await until(() => !S.modalOpen);
       document.querySelectorAll(".toast").forEach((t) => t.remove());
 
+      // Save watch (saves-watch.js): opt-in, read-only, badge on the Saves tab
+      H.calls.length = 0;
+      check("save watch: off by default, nothing is checked", !watchOn() && (await watchSaves(), callsOf("game_status").length === 0));
+      $("#saves-watch").checked = true; $("#saves-watch").dispatchEvent(new Event("change"));
+      await until(() => !WATCH.running && WATCH.result);
+      check("save watch: checks every save but copies nothing", callsOf("game_status").length >= 2 && callsOf("run_sync").length === 0 && callsOf("plan_sync").length === 0);
+      const badgeBefore = document.querySelector('.tab[data-tab="saves"] .tab-badge');
+      check("save watch: the Saves tab shows a count with an explaining tooltip", !!badgeBefore && Number(badgeBefore.textContent) >= 1 && /newer on the/.test(document.querySelector('.tab[data-tab="saves"]').title), badgeBefore && badgeBefore.textContent);
+      $("#saves-watch").checked = false; $("#saves-watch").dispatchEvent(new Event("change"));
+      check("save watch: switching it off removes the badge", !document.querySelector('.tab[data-tab="saves"] .tab-badge') && !watchOn());
+
       // PS2 memory cards: the confirmation lists per game what the copy changes, losses first.
       const cs = (folder, title) => ({ folder, title, serial: null, modified: 1 });
       const cardText = cardDiffText({ dst_name: "Thor", card: { diff: {

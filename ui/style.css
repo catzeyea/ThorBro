@@ -1182,6 +1182,9 @@ b.warn { color: var(--warn, #e0a030); }
 .setup-steps li { padding: 2px 0; }
 .setup-steps li.now { font-weight: 700; color: #F0A94B; }
 
+/* Save watch badge (saves-watch.js) */
+.tab-badge { margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; background: var(--accent, #c9a227); color: #111; }
+.saves-watch { display: block; margin-top: 4px; font-size: 12px; }
 /* Screenshots and recordings gallery (shots.js) */
 .shots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; max-height: 52vh; overflow: auto; }
 .shot { display: grid; gap: 2px; padding: 4px; border: 1px solid var(--line, #444); border-radius: 6px; cursor: pointer; }
