@@ -392,6 +392,29 @@ pub fn log_read(state: State<'_, AppState>, since: u64) -> logcat::Chunk {
     logcat::read(&state.log, since)
 }
 
+/// ES-DE media sync: the PC folder (if found) and the Thor's `downloaded_media` folders.
+#[tauri::command]
+pub async fn media_defaults() -> CmdResult<crate::media::Defaults> {
+    run_blocking(|| Ok(crate::media::defaults())).await
+}
+
+/// The size estimate of the media sync per media type. Nothing is copied.
+#[tauri::command]
+pub async fn media_plan(state: State<'_, AppState>, pc_root: String, thor_root: String) -> CmdResult<crate::media::Plan> {
+    let libs: Vec<String> = state.libs.lock().unwrap().iter().map(|lib| lib.path.clone()).collect();
+    run_blocking(move || crate::media::plan(&pc_root, &thor_root, &libs)).await
+}
+
+/// Copies the chosen media types to the Thor through the copy queue (progress and Cancel as usual).
+#[tauri::command]
+pub async fn media_start(app: AppHandle, state: State<'_, AppState>, pc_root: String, thor_root: String, types: Vec<String>) -> CmdResult<usize> {
+    let libs: Vec<String> = state.libs.lock().unwrap().iter().map(|lib| lib.path.clone()).collect();
+    let jobs = run_blocking(move || crate::media::jobs(&pc_root, &thor_root, &libs, &types)).await?;
+    let count = jobs.len();
+    files::enqueue(app, state.queue.clone(), jobs);
+    Ok(count)
+}
+
 /// Back up / restore the Thor setup (`saves/setup.rs`): folders that could go into a backup.
 #[tauri::command]
 pub async fn setup_candidates() -> CmdResult<Vec<saves::setup::Candidate>> {

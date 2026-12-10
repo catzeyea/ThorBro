@@ -230,7 +230,10 @@ pub fn backup(ids: &[String]) -> Result<BackupFile, String> {
 }
 
 /// Reads `manifest.json` and the file list `(item id, path inside the item, size)` of a backup.
-pub fn read_backup(archive: &Path) -> Result<(Manifest, Vec<(String, String, u64)>), String> {
+/// One file of a backup: item id, path inside the item, size.
+type BackupFileEntry = (String, String, u64);
+
+pub fn read_backup(archive: &Path) -> Result<(Manifest, Vec<BackupFileEntry>), String> {
     let file = fs::File::open(archive).map_err(|e| e.to_string())?;
     let mut zip = zip::ZipArchive::new(file).map_err(|e| format!("Not a ThorBro backup: {e}"))?;
     let manifest: Manifest = {
