@@ -109,5 +109,5 @@ async function openLanSend() {
       updateFoot();
     };
     redrawList();
-  });
+  }, { wide: true });
 }

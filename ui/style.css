@@ -1197,3 +1197,14 @@ b.warn { color: var(--warn, #e0a030); }
 .wifi h4 { margin: 10px 0 2px; font-size: 14px; }
 .wifi-steps { margin: 2px 0 6px 20px; padding: 0; }
 .wifi-more { margin-top: 8px; }
+
+/* More room in the Wi-Fi dialogs (wifi.js, lansend.js) */
+.wifi, .lansend { gap: 14px; padding-bottom: 20px; }
+.wifi p, .wifi li, .lansend p, .lansend li, .modal-head .wifi-steps li { line-height: 1.6; }
+.wifi section { margin: 22px 0; }
+.wifi h4 { margin: 18px 0 6px; }
+.wifi-steps { margin: 6px 0 12px 24px; }
+.wifi-steps li { margin-bottom: 6px; }
+.wifi .wifi-form { margin: 8px 0 12px; gap: 10px; }
+.wifi button, .lansend button { margin-top: 4px; }
+.lansend .media-row { gap: 10px; margin: 6px 0; }

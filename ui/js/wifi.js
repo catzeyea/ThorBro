@@ -78,7 +78,7 @@ async function openWifi() {
       close(null);
     };
     $("#wifi-close", foot).onclick = () => close(null);
-  });
+  }, { wide: true });
 }
 
 $("#btn-wifi").onclick = openWifi;
