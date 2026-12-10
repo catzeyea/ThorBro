@@ -88,7 +88,7 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 5.2 | Drop a `.pkg` for PS Vita (with zRIF). | Converted and placed in the Vita folder. | |
 | 5.3 | Mirror top / bottom / both screens. | Windows open, bottom screen is display id 4. | |
 | 5.4 | Stream tab with Sunshine + Moonlight: pair, *Play on Thor*. | Game starts on the Thor. | |
-| 5.5 | Linux/Wayland: drag a file out of the Thor list onto the desktop. | File copied, or a clear message. | |
+| 5.5 | Linux/Wayland: add a Thor file to the File pool, *Copy to PC…*. | File arrives on the PC. | |
 | 5.6 | Windows: unplug and replug without the Google USB driver. | Message explains the driver. | |
 
 ## Honest status

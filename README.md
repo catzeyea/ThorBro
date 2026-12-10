@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="../../releases/latest"><b>⬇ Download</b></a> ·
+  <a href="docs/GUIDE.md">Guide</a> ·
   <a href="#setup">Setup</a> ·
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
@@ -304,7 +305,9 @@ Game names can be shortened: `thorbro pc totk`, `thorbro status zelda`.
 | **No games on Start / no game folders** | Launch ES-DE on the Thor once so it creates `ROMs/`. Or open your games folder in Files and press **Set games folder**. |
 | **Bottom screen doesn't start or stays black** | Check that the bottom screen is on. Run `thorbro displays` to list the ids scrcpy sees. If the bottom screen isn't id 4, please [open an issue](../../issues). |
 
-Found a bug? [Open an issue](../../issues). Include your OS, the ThorBro version and what happened.
+More problems and a short walk-through: [docs/GUIDE.md](docs/GUIDE.md).
+
+Found a bug? Press *Copy debug info* on Start and paste it into a [new issue](../../issues), together with what happened.
 
 ---
 
