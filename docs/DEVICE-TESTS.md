@@ -133,6 +133,13 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 8.2 | Copy covers only. Open ES-DE on the Thor. | Covers show for the games; videos untouched. | |
 | 8.3 | Run the dialog again. | Covers say "already there", nothing to copy. | |
 
+## 9. Language
+
+| # | Do | Expected | Result |
+|---|---|---|---|
+| 9.1 | Start → language select → *Deutsch*. | The page reloads in German: tabs, Start, Files, Saves, Stream, Log, dialogs. File and game names stay as they are. | |
+| 9.2 | Note English text that stays in a German page. | Add it to `ui/js/i18n.js` (or list it in an issue). | |
+
 ## Honest status
 
 After each run, update the *Verified on a real Thor* table in the [README](../README.md#status).

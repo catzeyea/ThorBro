@@ -1,0 +1,322 @@
+// ThorBro UI – languages (issue #80). English is the default and the text in the code. German is
+// a table that maps the English text to German; the page is translated in place when the language
+// is German (text, title, placeholder and aria-label), including everything built later
+// (dialogs, toasts, lists), so no code changes per string are needed.
+//
+// - Language: "auto" (follows the system language), "en" or "de". The choice is stored in
+//   localStorage and changed with the select on the Start page (the page reloads).
+// - Exact texts live in DE, texts with numbers or names in DE_PATTERNS (regular expressions).
+// - What is user data is never translated: file names, game titles, paths (SKIP selectors).
+// - A text without a German entry stays English. `I18N.missing` lists them, to see what to add.
+// - The command line and log files stay English.
+"use strict";
+
+const DE = {
+  // ---- header, tabs, start
+  "Start": "Start", "Files": "Dateien", "Saves": "Spielstände", "Stream": "Stream", "Log": "Log",
+  "Looking for Thor …": "Suche den Thor …",
+  "Zzz…": "Zzz…",
+  "Waiting for my Thor. Plug it in with USB.": "Ich warte auf meinen Thor. Steck ihn per USB an.",
+  "Use over Wi-Fi …": "Über WLAN nutzen …",
+  "Copy debug info": "Debug-Infos kopieren",
+  "Drop files anywhere in ThorBro": "Dateien einfach irgendwo in ThorBro ablegen",
+  "On any page. Games, updates and DLC go into the right folder on your Thor, other files into the folder open in Files.": "Auf jeder Seite. Spiele, Updates und DLC landen im richtigen Ordner auf dem Thor, andere Dateien im Ordner, der unter Dateien offen ist.",
+  "pinned": "angepinnt", "Games": "Spiele", "by console, with covers from the launchers on your Thor": "nach Konsole, mit Covern aus den Launchern auf deinem Thor",
+  "storage": "Speicher", "Trash": "Papierkorb", "Scan Download": "Download scannen",
+  "Pin the open folder with the pin button.": "Pinne den offenen Ordner mit der Pin-Taste.",
+  "libraries": "Bibliotheken", "File pool": "Dateisammlung",
+  "Collect files and folders from the Thor here, then copy them all to your PC in one go. Drag them in from the list. The Thor stays untouched.": "Sammle hier Dateien und Ordner vom Thor und kopiere sie dann auf einmal auf deinen PC. Zieh sie aus der Liste hinein. Der Thor bleibt unverändert.",
+  "Drop here": "Hier ablegen", "You pick the folder on your PC next. Nothing on the Thor changes.": "Als Nächstes wählst du den Ordner auf deinem PC. Auf dem Thor ändert sich nichts.",
+  "Copy to PC…": "Auf den PC kopieren …", "Clear pool": "Sammlung leeren",
+  "Sub folders": "Unterordner", "Hide empty": "Leere ausblenden", "Grid": "Raster", "List": "Liste", "New folder": "Neuer Ordner",
+  "keyboard shortcuts": "Tastenkürzel", "Keyboard shortcuts": "Tastenkürzel",
+  "Add files from the PC": "Dateien vom PC hinzufügen", "Open": "Öffnen", "Up one folder": "Eine Ebene höher", "Back / forward": "Zurück / vor",
+  "Refresh": "Aktualisieren", "Filter this folder": "Diesen Ordner filtern", "Select all": "Alles auswählen", "Copy": "Kopieren", "Cut": "Ausschneiden",
+  "Paste here": "Hier einfügen", "Undo last move or copy": "Letztes Verschieben oder Kopieren rückgängig", "Rename": "Umbenennen",
+  "Move to Trash": "In den Papierkorb", "Delete": "Löschen", "Pin / unpin folder": "Ordner anpinnen / lösen", "Menu for the selection": "Menü für die Auswahl",
+  "No games folder found.": "Kein Spieleordner gefunden.",
+  "ThorBro looks for a": "ThorBro sucht auf jedem Speicher nach einem",
+  "folder on every storage. If your games are somewhere else (e.g.": "-Ordner. Liegen deine Spiele woanders (z. B.",
+  "), open or select that folder below.": "), öffne oder wähle diesen Ordner unten aus.",
+  "Create game folders …": "Spieleordner anlegen …", "Set games folder": "Spieleordner festlegen",
+  "Name": "Name", "Size": "Größe", "Modified": "Geändert",
+  "No Thor connected": "Kein Thor verbunden",
+  "Plug the Thor in with USB and make sure USB debugging is on. ThorBro wakes up as soon as it sees it.": "Steck den Thor per USB an und prüfe, ob USB-Debugging an ist. ThorBro wacht auf, sobald er ihn sieht.",
+  "Drop to add to the Thor": "Loslassen, um auf den Thor zu kopieren", "Goes into": "Kommt nach", "Cancel": "Abbrechen",
+  "Move a save between PC and Thor with one click. Every copy makes a backup first.": "Verschiebe einen Spielstand mit einem Klick zwischen PC und Thor. Vor jedem Kopieren wird ein Backup gemacht.",
+  "Backup setup …": "Setup sichern …", "Sync all …": "Alle abgleichen …", "+ Add a game save": "+ Spielstand hinzufügen",
+  "No saves yet": "Noch keine Spielstände", "Add a game save: search the game, pick the emulator that has your save, done.": "Spielstand hinzufügen: Spiel suchen, den Emulator mit deinem Spielstand wählen, fertig.",
+  "Thor log": "Thor-Log", "The Thor's system log (adb logcat), for bug reports. Start an app first to follow only its lines.": "Das Systemlog des Thor (adb logcat), für Fehlerberichte. Starte zuerst eine App, um nur ihre Zeilen zu verfolgen.",
+  "Save log to PC …": "Log auf dem PC speichern …", "System log": "Systemlog", "ThorBro app logs": "Logs der ThorBro-App", "All apps": "Alle Apps", "Pause": "Pause",
+  "Stream PC games": "PC-Spiele streamen", "Mirror Thor screens": "Thor-Bildschirme spiegeln", "Help": "Hilfe", "Check again": "Erneut prüfen",
+  "Play on Thor": "Auf dem Thor spielen", "Scan PC games": "PC-Spiele suchen",
+  "Pick what the Thor should start. It opens Moonlight and connects.": "Wähle, was der Thor starten soll. Er öffnet Moonlight und verbindet sich.",
+  "Not checked yet.": "Noch nicht geprüft.", "Thor app": "Thor-App", "Sends this PC and your game list to ThorBro on the Thor.": "Schickt diesen PC und deine Spieleliste an ThorBro auf dem Thor.",
+  "Send to Thor app": "An die Thor-App senden", "Pair Moonlight": "Moonlight koppeln", "Pairing is only needed once.": "Das Koppeln ist nur einmal nötig.",
+  "Nothing is streaming right now.": "Gerade läuft kein Stream.", "Mirror screens": "Bildschirme spiegeln",
+  "Shows the Thor's screens on your PC over USB (scrcpy). View only unless you forward the keyboard, controllers or mouse below. Audio comes with the top screen.": "Zeigt die Bildschirme des Thor per USB auf deinem PC (scrcpy). Nur Ansicht, außer du leitest unten Tastatur, Controller oder Maus weiter. Der Ton kommt mit dem oberen Bildschirm.",
+  "Both screens": "Beide Bildschirme", "Top only": "Nur oben", "Bottom only": "Nur unten", "Forward to the Thor": "An den Thor weiterleiten",
+  "Keyboard": "Tastatur", "Controller": "Controller", "Mouse": "Maus", "Nothing running right now.": "Gerade läuft nichts.", "Stop mirroring": "Spiegeln beenden",
+  "← Back to Stream": "← Zurück zu Stream", "Help and details": "Hilfe und Details",
+  "Everything you rarely need. Open a section when something does not work.": "Alles, was du selten brauchst. Öffne einen Abschnitt, wenn etwas nicht klappt.",
+  "Open Moonlight on the Thor and tap this PC.": "Öffne Moonlight auf dem Thor und tippe auf diesen PC.", "Moonlight shows a 4-digit PIN.": "Moonlight zeigt eine vierstellige PIN.",
+  "Type the PIN in ThorBro (Stream, Pair Moonlight) and press Pair. ThorBro hands it to Sunshine.": "Gib die PIN in ThorBro ein (Stream, Moonlight koppeln) und drücke Koppeln. ThorBro gibt sie an Sunshine weiter.",
+  "PC not listed? Tap + in Moonlight and type the PC's address (see Addresses below).": "PC nicht in der Liste? Tippe in Moonlight auf + und gib die Adresse des PCs ein (siehe Adressen unten).",
+  "Addresses of this PC": "Adressen dieses PCs", "Sunshine on this PC": "Sunshine auf diesem PC", "Sunshine login": "Sunshine-Login", "Apps on the Thor": "Apps auf dem Thor",
+  "Starting games": "Spiele starten", "Shown once a Sunshine login is saved.": "Wird angezeigt, sobald ein Sunshine-Login gespeichert ist.",
+  "Low-latency checklist": "Checkliste für geringe Latenz", "PC on a cable.": "PC am Kabel.", "Connect it to the router by Ethernet.": "Verbinde ihn per Ethernet mit dem Router.",
+  "Thor on 5 GHz Wi-Fi": "Thor im 5-GHz-WLAN", ", close to the router.": ", nah am Router.", "GPU sync:": "GPU-Sync:",
+  "Measure it:": "Miss nach:", "Try 120 FPS": "Probiere 120 FPS",
+  "Moonlight setup guide ↗": "Moonlight-Einrichtung ↗", "What the stats mean ↗": "Was die Statistik bedeutet ↗", "Sunshine performance tuning ↗": "Sunshine-Leistung optimieren ↗", "Troubleshooting ↗": "Fehlersuche ↗",
+  "Stream profile": "Stream-Profil", "Show stream profile": "Stream-Profil anzeigen", "Drop to send": "Zum Senden loslassen",
+  "Main": "Hauptbereich", "Reconnect": "Neu verbinden", "Thor status": "Thor-Status", "Use the Thor without a cable": "Den Thor ohne Kabel nutzen",
+  "Copy version, system and device info for a bug report": "Version, System- und Geräteinfos für einen Fehlerbericht kopieren",
+  "Updates": "Updates", "Drop files anywhere": "Dateien überall ablegen", "Pinned folders": "Angepinnte Ordner", "Locations": "Orte",
+  "Restore or delete for good what was moved to the Trash": "Verschobenes aus dem Papierkorb wiederherstellen oder endgültig löschen",
+  "Empties the pool. Files on the Thor are not touched.": "Leert die Sammlung. Dateien auf dem Thor bleiben unberührt.",
+  "Location": "Ort", "Back (Alt+Left)": "Zurück (Alt+Links)", "Back": "Zurück", "Forward (Alt+Right)": "Vor (Alt+Rechts)", "Forward": "Vor",
+  "Refresh (F5)": "Aktualisieren (F5)", "Pin this folder (Ctrl+D)": "Diesen Ordner anpinnen (Strg+D)", "Pin this folder": "Diesen Ordner anpinnen",
+  "Filter (Ctrl+F)": "Filtern (Strg+F)", "Enter also searches the sub folders": "Enter durchsucht auch die Unterordner",
+  "Hide system folders without games in this games folder": "Systemordner ohne Spiele in diesem Spieleordner ausblenden",
+  "No ES-DE on the Thor? Create a ROMs folder with one folder per console": "Kein ES-DE auf dem Thor? Lege einen ROMs-Ordner mit je einem Ordner pro Konsole an",
+  "Transfer progress": "Übertragungsfortschritt",
+  "Back up ES-DE gamelists, favorites and emulator settings, or restore them": "ES-DE-Gamelists, Favoriten und Emulator-Einstellungen sichern oder wiederherstellen",
+  "Check every save and copy the newer side in one go": "Alle Spielstände prüfen und die neuere Seite in einem Rutsch kopieren",
+  "Which log": "Welches Log", "App": "App", "Lowest level": "Niedrigste Stufe", "Filter lines": "Zeilen filtern", "Log file": "Logdatei",
+  "Check Sunshine, Tailscale and the Thor again": "Sunshine, Tailscale und den Thor erneut prüfen",
+  "Scan this PC's Steam library and pick games to add": "Die Steam-Bibliothek dieses PCs durchsuchen und Spiele zum Hinzufügen wählen",
+  "Reload the game list": "Spieleliste neu laden",
+  "A real mouse pointer on the Thor; if that doesn't work, clicks and drags act as touch": "Ein echter Mauszeiger auf dem Thor; wenn das nicht klappt, wirken Klicks und Ziehen wie Berührungen",
+  "Language": "Sprache", "Auto (system language)": "Automatisch (Systemsprache)",
+
+  // ---- new dialogs (cleanup, sync all, backups, media, BIOS, debug)
+  "Clean up the library …": "Bibliothek aufräumen …", "Clean up the library": "Bibliothek aufräumen",
+  "Sizes, duplicates, broken archives and junk": "Größen, Duplikate, kaputte Archive und Müll",
+  "Copy ES-DE media …": "ES-DE-Medien kopieren …", "Copy covers, marquees and videos from ES-DE on the PC": "Cover, Marquees und Videos von ES-DE auf dem PC kopieren",
+  "Move to Trash anyway": "Trotzdem in den Papierkorb",
+  "Scan again": "Erneut scannen", "Close": "Schließen", "Size per console": "Größe pro Konsole", "Duplicates": "Duplikate", "Broken archives": "Kaputte Archive", "Junk next to games": "Müll neben den Spielen",
+  "Identical content": "Gleicher Inhalt", "Same name, different file": "Gleicher Name, andere Datei", "Tick all but the first": "Alle außer dem ersten anhaken", "Tick all": "Alle anhaken",
+  "Files like .nfo, .txt and .url directly inside a console folder. systeminfo.txt is never listed.": "Dateien wie .nfo, .txt und .url direkt in einem Konsolenordner. systeminfo.txt wird nie aufgeführt.",
+  "Identical: same size and checksum. Same name: the same game name and file type with another region or version. Keep one per group.": "Identisch: gleiche Größe und Prüfsumme. Gleicher Name: derselbe Spielname und Dateityp mit anderer Region oder Version. Behalte eine Datei pro Gruppe.",
+  "Empty files and archives with a wrong header or a missing end (often unfinished downloads). This looks at the header and the end of the file; it can't check every byte.": "Leere Dateien und Archive mit falschem Kopf oder fehlendem Ende (oft unfertige Downloads). Geprüft werden Anfang und Ende der Datei, nicht jedes Byte.",
+  "Looking through the games folder on the Thor … this can take a minute for large libraries.": "Durchsuche den Spieleordner auf dem Thor … bei großen Bibliotheken kann das eine Minute dauern.",
+  "Sync all saves": "Alle Spielstände abgleichen", "Checking all saves …": "Prüfe alle Spielstände …", "Everything is in sync.": "Alles ist abgeglichen.",
+  "Skip": "Überspringen", "PC → Thor": "PC → Thor", "Thor → PC": "Thor → PC", "Copy these saves?": "Diese Spielstände kopieren?", "Let's go": "Los geht's",
+  "Checking what will happen …": "Prüfe, was passieren wird …", "In sync": "Abgeglichen", "Only on the Thor": "Nur auf dem Thor", "Only on the PC": "Nur auf dem PC",
+  "Thor save is newer": "Thor-Spielstand ist neuer", "PC save is newer": "PC-Spielstand ist neuer", "No save on either side": "Auf keiner Seite ein Spielstand",
+  "Different, but the same age: decide for yourself": "Unterschiedlich, aber gleich alt: entscheide selbst",
+  "Back up and restore the Thor setup": "Thor-Setup sichern und wiederherstellen", "Back up": "Sichern", "Restore": "Wiederherstellen", "Create backup": "Backup erstellen",
+  "Looking at the Thor …": "Schaue auf dem Thor nach …", "Tick what to include.": "Hake an, was dabei sein soll.", "No backups yet.": "Noch keine Backups.",
+  "Preview restore": "Wiederherstellung ansehen", "Choose another backup file …": "Andere Backup-Datei wählen …", "Restore ticked": "Angehakte wiederherstellen",
+  "Comparing with the Thor …": "Vergleiche mit dem Thor …",
+  "Pick a backup. You see what would change before anything is written, and the current state is backed up first.": "Wähle ein Backup. Du siehst vorher, was sich ändern würde, und der aktuelle Stand wird zuerst gesichert.",
+  "Files from the backup replace files with the same name. Files that are only on the Thor stay. Your current state is backed up first.": "Dateien aus dem Backup ersetzen gleichnamige Dateien. Dateien, die nur auf dem Thor liegen, bleiben. Dein aktueller Stand wird zuerst gesichert.",
+  "Done. Restart ES-DE on the Thor to see the changes.": "Fertig. Starte ES-DE auf dem Thor neu, um die Änderungen zu sehen.",
+  "Copy ES-DE covers and media to the Thor": "ES-DE-Cover und -Medien auf den Thor kopieren", "On the PC": "Auf dem PC", "On the Thor": "Auf dem Thor",
+  "Check what is missing": "Prüfen, was fehlt", "Choose …": "Wählen …", "Choose the ES-DE media folder on the PC first.": "Wähle zuerst den ES-DE-Medienordner auf dem PC.",
+  "Comparing the PC with the Thor …": "Vergleiche den PC mit dem Thor …", "Everything for the games on the Thor is already there.": "Alles für die Spiele auf dem Thor ist schon da.",
+  "No media on the PC matches the games on the Thor.": "Keine Medien auf dem PC passen zu den Spielen auf dem Thor.",
+  "No ~/ES-DE/downloaded_media found. Choose the folder where ES-DE on your PC keeps its media.": "Kein ~/ES-DE/downloaded_media gefunden. Wähle den Ordner, in dem ES-DE auf deinem PC die Medien ablegt.",
+  "keys, firmware and BIOS look ready": "Keys, Firmware und BIOS sehen bereit aus", "files needed": "benötigte Dateien", "emulators": "Emulatoren",
+  "Debug info": "Debug-Infos", "Copy this text into your bug report.": "Kopiere diesen Text in deinen Fehlerbericht.",
+  "Debug info copied. Paste it into your bug report.": "Debug-Infos kopiert. Füge sie in deinen Fehlerbericht ein.",
+
+  // ---- status and mood (status.js, device.js)
+  "I feel great!": "Mir geht's super!", "Working hard!": "Ich arbeite hart!", "I'm tired…": "Ich bin müde …", "I'm stuffed!": "Ich bin vollgestopft!",
+  "All good here.": "Alles gut hier.", "Plenty of battery, plenty of room.": "Viel Akku, viel Platz.",
+  "Plenty of battery, plenty of room. Nothing heavy running.": "Viel Akku, viel Platz. Nichts Schweres läuft.",
+  "Charging up, plenty of room. Nothing heavy running.": "Lädt, viel Platz. Nichts Schweres läuft.", "Charging up.": "Lädt.", "Nothing heavy running.": "Nichts Schweres läuft.",
+  "battery": "Akku", "internal storage": "interner Speicher", "SD card": "SD-Karte", "free": "frei", "cpu": "CPU", "ram": "RAM", "temperature": "Temperatur",
+  "cool and calm": "kühl und ruhig", "Internal storage": "Interner Speicher",
+  "Connect your Thor to see its games.": "Verbinde deinen Thor, um seine Spiele zu sehen.", "Looking at the games on your Thor …": "Schaue mir die Spiele auf deinem Thor an …",
+  "No games folder found yet. Set one up in Files with “Set games folder”.": "Noch kein Spieleordner gefunden. Richte einen unter Dateien mit „Spieleordner festlegen“ ein.",
+  "Your games folder has no games yet. Drop some above.": "In deinem Spieleordner sind noch keine Spiele. Leg oben welche ab.",
+  "Drag files or folders from your PC into this window to add them to this folder. No drag and drop? Press Ctrl+O or right-click the list.": "Zieh Dateien oder Ordner vom PC in dieses Fenster, um sie diesem Ordner hinzuzufügen. Kein Drag & Drop? Drück Strg+O oder klick mit rechts auf die Liste.",
+  "Restart": "Neu starten", "Starting …": "Starte …",
+  "Verbose and up": "Ausführlich und höher", "Debug and up": "Debug und höher", "Info and up": "Info und höher", "Warning and up": "Warnung und höher", "Error and up": "Fehler und höher", "Fatal and up": "Fatal und höher",
+  "English": "English", "Deutsch": "Deutsch",
+  "Moonlight on the Thor, Settings, \"Show performance stats while streaming\".": "Moonlight auf dem Thor, Einstellungen, „Leistungsstatistik beim Streamen anzeigen“.",
+  "in Moonlight: the Thor's top screen supports 120 Hz at 1920×1080.": "in Moonlight: Der obere Bildschirm des Thor schafft 120 Hz bei 1920×1080.",
+  "(Windows).": "(Windows).", ", AMD": ", AMD", "NVIDIA": "NVIDIA", "Fast Sync": "Fast Sync", "Enhanced Sync": "Enhanced Sync",
+  "The data the ThorBro app on the Thor needs to start PC games: PC name, host ID, addresses, port and game names. No passwords or keys. Format: docs/STREAM-PROFILE.md.": "Die Daten, die die ThorBro-App auf dem Thor braucht, um PC-Spiele zu starten: PC-Name, Host-ID, Adressen, Port und Spielnamen. Keine Passwörter oder Schlüssel. Format: docs/STREAM-PROFILE.md.",
+
+  // ---- common toasts, dialog titles and buttons
+  "OK": "OK", "Remove": "Entfernen", "Use this folder": "Diesen Ordner verwenden", "Import": "Importieren", "Scan": "Scannen", "Reload": "Neu laden",
+  "Open Files": "Dateien öffnen", "Open profiles folder": "Profilordner öffnen", "Choose folder…": "Ordner wählen …", "Create login": "Login anlegen", "Restart Sunshine now": "Sunshine jetzt neu starten",
+  "Copy here": "Hier kopieren", "Keep copying": "Weiter kopieren", "Cancel this one, copy the rest": "Dieses abbrechen, Rest kopieren", "Cancel everything": "Alles abbrechen",
+  "Use open folder as games folder": "Offenen Ordner als Spieleordner verwenden",
+  "No games folder found yet.": "Noch kein Spieleordner gefunden.", "Thor is not connected": "Der Thor ist nicht verbunden", "The Thor is not connected.": "Der Thor ist nicht verbunden.",
+  "Nothing selected": "Nichts ausgewählt", "No storage found on the Thor": "Kein Speicher auf dem Thor gefunden", "Select an entry first": "Wähle zuerst einen Eintrag", "Nothing to paste": "Nichts zum Einfügen",
+  "A folder can't be put into itself": "Ein Ordner lässt sich nicht in sich selbst legen", "Nothing to undo": "Nichts rückgängig zu machen", "The folder is still loading": "Der Ordner wird noch geladen",
+  "That's not an archive (zip, 7z, rar, tar …)": "Das ist kein Archiv (zip, 7z, rar, tar …)", "Careful": "Vorsicht",
+  "This folder is already used as games folder": "Dieser Ordner ist schon ein Spieleordner", "Games folder removed": "Spieleordner entfernt",
+  "Stop using this games folder?": "Diesen Spieleordner nicht mehr verwenden?", "Use this as games folder?": "Das als Spieleordner verwenden?",
+  "Enter username and password": "Gib Benutzername und Passwort ein", "Login works and is saved in the keychain": "Login funktioniert und ist im Schlüsselbund gespeichert",
+  "Sunshine restarted": "Sunshine neu gestartet", "The PIN has 4 digits; Moonlight shows it on the Thor": "Die PIN hat 4 Stellen; Moonlight zeigt sie auf dem Thor",
+  "Tap the PC in Moonlight first": "Tippe zuerst in Moonlight auf den PC", "Paired. Moonlight on the Thor can now stream from this PC.": "Gekoppelt. Moonlight auf dem Thor kann jetzt von diesem PC streamen.",
+  "Save a working Sunshine login first": "Speichere zuerst einen funktionierenden Sunshine-Login", "No Steam games found on this PC": "Keine Steam-Spiele auf diesem PC gefunden",
+  "This folder can't be pinned": "Dieser Ordner lässt sich nicht anpinnen", "Connect the Thor first (USB debugging on)": "Verbinde zuerst den Thor (USB-Debugging an)",
+  "No saves set up yet.": "Noch keine Spielstände eingerichtet.", "Choose save": "Spielstand wählen", "Folder containing the save": "Ordner mit dem Spielstand",
+  "Import failed": "Import fehlgeschlagen", "Import save?": "Spielstand importieren?", "No backups for this game yet": "Noch keine Backups für dieses Spiel",
+  "Can't write to this emulator yet": "In diesen Emulator kann noch nicht geschrieben werden", "Something went wrong": "Etwas ist schiefgelaufen",
+  "Switch: game, update or DLC?": "Switch: Spiel, Update oder DLC?", "Updates": "Updates", "DLC": "DLC", "Mods & patches": "Mods & Patches", "Already in place": "Schon am richtigen Platz",
+  "Unclear: stays where it is": "Unklar: bleibt, wo es ist", "Still downloading": "Wird noch heruntergeladen", "Scan a folder for games": "Einen Ordner nach Spielen durchsuchen",
+  "Tick something first.": "Hake zuerst etwas an.", "Add a console or a folder": "Konsole oder Ordner hinzufügen", "+ Add a console or a folder": "+ Konsole oder Ordner hinzufügen",
+  "Save the Thor log": "Thor-Log speichern", "No games folder set up": "Kein Spieleordner eingerichtet", "Cancel the transfer?": "Übertragung abbrechen?",
+  "Wi-Fi forgotten. ThorBro uses USB only.": "WLAN vergessen. ThorBro nutzt nur noch USB.", "+ Add emulator": "+ Emulator hinzufügen",
+  "Use the Thor over Wi-Fi": "Den Thor über WLAN nutzen", "Switch to Wi-Fi": "Auf WLAN umschalten", "Pair with code": "Mit Code koppeln", "Pair and connect": "Koppeln und verbinden",
+  "Connect to an address": "Mit einer Adresse verbinden", "Connect": "Verbinden", "Forget Wi-Fi": "WLAN vergessen",
+  "Continue on PC": "Auf dem PC weiterspielen", "Continue on Thor": "Auf dem Thor weiterspielen", "In sync.": "Abgeglichen.",
+  "Only on PC": "Nur auf dem PC", "Only on Thor": "Nur auf dem Thor", "PC save is newer.": "PC-Spielstand ist neuer.", "Thor not connected": "Thor nicht verbunden",
+  "Checking the saves …": "Prüfe die Spielstände …", "Couldn't read the saves": "Spielstände konnten nicht gelesen werden", "Open backups": "Backups öffnen", "Import save …": "Spielstand importieren …",
+  "Releases": "Releases", "Release page": "Release-Seite", "Mood": "Stimmung", "Log file": "Logdatei",
+};
+
+/** Texts with numbers or names: [pattern, replacement]. `$1` … refer to the captures. */
+const DE_PATTERNS = [
+  [/^SD card \((.+)\)$/, (m) => `SD-Karte (${m[1]})`],
+  [/^ThorBro \(Thor app\)$/, () => "ThorBro (Thor-App)"],
+  [/^Ctrl \+ (.+)$/, (m) => `Strg + ${m[1]}`],
+  [/^My CPU is at (\d+) %\. Give me a minute\.$/, (m) => `Meine CPU steht bei ${m[1]} %. Gib mir eine Minute.`],
+  [/^I'm at (\d+) °C\. Give me a minute to cool down\.$/, (m) => `Ich habe ${m[1]} °C. Gib mir eine Minute zum Abkühlen.`],
+  [/^Only (\d+) % battery left\. Plug me in now\.$/, (m) => `Nur noch ${m[1]} % Akku. Steck mich jetzt an.`],
+  [/^Battery is at (\d+) %\. Plug me in soon\.$/, (m) => `Der Akku steht bei ${m[1]} %. Steck mich bald an.`],
+  [/^Internal storage is (\d+) % full\. Move some games to the SD card\?$/, (m) => `Der interne Speicher ist zu ${m[1]} % voll. Spiele auf die SD-Karte verschieben?`],
+  [/^Internal storage is (\d+) % full\. Clean out some games\?$/, (m) => `Der interne Speicher ist zu ${m[1]} % voll. Ein paar Spiele ausmisten?`],
+  [/^Connected: (.+)$/, (m) => `Verbunden: ${m[1]}`],
+  [/^Live · (\d+) lines$/, (m) => `Live · ${m[1]} Zeilen`],
+  [/^each block is about (.+) GB$/, (m) => `jeder Block entspricht etwa ${m[1]} GB`],
+  [/^RAM (\d+) %$/, (m) => `RAM ${m[1]} %`],
+
+  [/^(\d+) games?$/, (m) => `${m[1]} ${m[1] === "1" ? "Spiel" : "Spiele"}`],
+  [/^(\d+) files? moved to the Trash$/, (m) => `${m[1]} ${m[1] === "1" ? "Datei" : "Dateien"} in den Papierkorb verschoben`],
+  [/^(\d+) saves?$/, (m) => `${m[1]} ${m[1] === "1" ? "Spielstand" : "Spielstände"}`],
+  [/^Show all (\d+)$/, (m) => `Alle ${m[1]} anzeigen`], [/^Show fewer$/, () => "Weniger anzeigen"],
+  [/^Copy (\d+) saves?$/, (m) => `${m[1]} ${m[1] === "1" ? "Spielstand" : "Spielstände"} kopieren`],
+  [/^(\d+) saves? (?:will be copied)\. Each old save is backed up first and checked afterwards\.$/, (m) => `${m[1]} ${m[1] === "1" ? "Spielstand wird" : "Spielstände werden"} kopiert. Jeder alte Stand wird vorher gesichert und hinterher geprüft.`],
+  [/^(\d+) of (\d+) saves copied\.(.*)$/, (m) => `${m[1]} von ${m[2]} Spielständen kopiert.${m[3].replace(" Have fun! 🎮", " Viel Spaß! 🎮").replace(" Some failed, see above.", " Einiges ist fehlgeschlagen, siehe oben.")}`],
+  [/^Copying (.+) …$/, (m) => `Kopiere ${m[1]} …`],
+  [/^(\d+) ticked, (.+)$/, (m) => `${m[1]} angehakt, ${m[2]}`],
+  [/^(.+) to copy$/, (m) => `${m[1]} zu kopieren`],
+  [/^(\d+) new · (\d+) overwritten · (\d+) same$/, (m) => `${m[1]} neu · ${m[2]} überschrieben · ${m[3]} gleich`],
+  [/^(\d+) files · (.+?)( · (\d+) already there)?$/, (m) => `${m[1]} Dateien · ${m[2]}${m[4] ? ` · ${m[4]} schon da` : ""}`],
+  [/^(\d+) already there$/, (m) => `${m[1]} schon da`],
+  [/^(\d+) games on the Thor\. Tick the media types to copy\.$/, (m) => `${m[1]} Spiele auf dem Thor. Hake die Medientypen zum Kopieren an.`],
+  [/^Restore from (.+)$/, (m) => `Wiederherstellen aus ${m[1]}`],
+  [/^Backup created: (.+)$/, (m) => `Backup erstellt: ${m[1]}`],
+  [/^(\d+) files?, (.+) in total\.$/, (m) => `${m[1]} Dateien, insgesamt ${m[2]}.`],
+  [/^Couldn't scan: (.+)$/, (m) => `Scan fehlgeschlagen: ${m[1]}`],
+  [/^Couldn't move to the Trash: (.+)$/, (m) => `Konnte nicht in den Papierkorb verschieben: ${m[1]}`],
+  [/^(.+) is out$/, (m) => `${m[1]} ist erschienen`],
+  [/^Remembered: (.+)\. ThorBro connects to it by itself when no cable is plugged in\.$/, (m) => `Gemerkt: ${m[1]}. ThorBro verbindet sich selbst damit, wenn kein Kabel steckt.`],
+  [/^Right now ThorBro only uses USB\.$/, () => "Im Moment nutzt ThorBro nur USB."],
+  [/^last synced (.+)$/, (m) => `zuletzt abgeglichen ${m[1].replace("today", "heute").replace("yesterday", "gestern")}`],
+  [/^never synced$/, () => "nie abgeglichen"],
+];
+
+const DE_VALUES = new Set(Object.values(DE));
+
+/** Parts of the page that show user data: names of files, games, folders. Never translated. */
+const I18N_SKIP = "#filelist, #list-sizer, .pool-list, .cover-title, .cleanup-path, .syncall-title, .card h2, .console h3, .crumb, #pathbar, .pin-name, .path, code, pre, textarea, [data-no-i18n]";
+/** Tooltips and placeholders are only skipped where the whole part is user data. */
+const I18N_SKIP_ATTRS = "#filelist, #list-sizer, .pool-list, [data-no-i18n]";
+
+const I18N = {
+  lang: "en",
+  /** English texts seen in German mode without a translation (for finding gaps). */
+  missing: new Set(),
+  /** The choice: "auto", "en" or "de". */
+  choice() { try { return localStorage.getItem("thorbro-lang") || "auto"; } catch { return "auto"; } },
+  detect() {
+    const choice = I18N.choice();
+    if (choice === "de" || choice === "en") return choice;
+    return String(navigator.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
+  },
+  set(choice) { try { localStorage.setItem("thorbro-lang", choice); } catch { /* private mode */ } location.reload(); },
+};
+
+/** The German text for an English one, or null. */
+function translateText(text) {
+  const key = text.replace(/\s+/g, " ").trim();
+  if (!key) return null;
+  if (Object.prototype.hasOwnProperty.call(DE, key) && DE[key]) return DE[key];
+  for (const [pattern, make] of DE_PATTERNS) {
+    const m = key.match(pattern);
+    if (m) return make(m);
+  }
+  return null;
+}
+
+/** `t("Cancel")`: the text in the current language (for strings built in code). */
+function t(text) {
+  return I18N.lang === "de" ? translateText(text) || text : text;
+}
+
+const I18N_ATTRS = ["title", "placeholder", "aria-label"];
+
+/** Translates the text nodes and attributes below `root` (and `root` itself). */
+function translateTree(root) {
+  if (I18N.lang !== "de" || !root) return;
+  const skipped = (node) => {
+    const element = node.nodeType === 1 ? node : node.parentElement;
+    return !element || !!element.closest(I18N_SKIP) || /^(SCRIPT|STYLE)$/.test(element.tagName);
+  };
+  const translateAttrs = (element) => {
+    for (const name of I18N_ATTRS) {
+      const value = element.getAttribute && element.getAttribute(name);
+      if (!value) continue;
+      const german = translateText(value);
+      if (german && german !== value) element.setAttribute(name, german);
+    }
+  };
+  if (root.nodeType === 3) {
+    if (!skipped(root)) translateNode(root);
+    return;
+  }
+  if (root.nodeType !== 1) return;
+  if (!root.closest(I18N_SKIP_ATTRS)) translateAttrs(root);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === 3) { if (!skipped(node)) translateNode(node); }
+    else if (!node.closest(I18N_SKIP_ATTRS)) translateAttrs(node);
+  }
+}
+
+function translateNode(node) {
+  const text = node.nodeValue;
+  const german = translateText(text);
+  if (german) {
+    // Keep the spaces around the text, they matter next to inline elements.
+    const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
+    const next = lead + german + trail;
+    if (next !== text) node.nodeValue = next;
+  } else if (/[A-Za-z]{3}/.test(text) && I18N.missing.size < 500 && !DE_VALUES.has(text.replace(/\s+/g, " ").trim())) {
+    I18N.missing.add(text.replace(/\s+/g, " ").trim());
+  }
+}
+
+function startI18n() {
+  I18N.lang = I18N.detect();
+  document.documentElement.lang = I18N.lang;
+  const select = document.querySelector("#lang-select");
+  if (select) {
+    select.value = I18N.choice();
+    select.onchange = () => I18N.set(select.value);
+  }
+  if (I18N.lang !== "de") return;
+  translateTree(document.body);
+  document.title = translateText(document.title) || document.title;
+  let queued = false;
+  const pending = new Set();
+  const flush = () => { queued = false; const nodes = [...pending]; pending.clear(); nodes.forEach((n) => translateTree(n)); };
+  new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "childList") record.addedNodes.forEach((n) => pending.add(n));
+      else if (record.type === "characterData") pending.add(record.target);
+      else if (record.type === "attributes") pending.add(record.target);
+    }
+    if (!queued) { queued = true; queueMicrotask(flush); }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS });
+}
+
+startI18n();

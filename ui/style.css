@@ -1167,3 +1167,6 @@ b.warn { color: var(--warn, #e0a030); }
 .media-row { display: flex; gap: 8px; }
 .media-row input { flex: 1; }
 .mediasync select { width: 100%; }
+
+/* Language select on Start (js/i18n.js) */
+#lang-select { width: auto; align-self: flex-start; font-size: 12px; padding: 4px 28px 4px 10px; }

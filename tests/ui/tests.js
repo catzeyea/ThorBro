@@ -512,6 +512,24 @@
       document.querySelectorAll(".toast").forEach((t) => t.remove());
     }
 
+    // ---- Languages (i18n.js): English is untouched, German translates in place, user data is skipped
+    {
+      const before = $("#page-start").textContent;
+      check("i18n: the default language is English (no translation applied)", I18N.lang === "en" && translateText("Cancel") === "Abbrechen" && t("Cancel") === "Cancel");
+      I18N.lang = "de";
+      const probe = el(`<div><button>Cancel</button> <span class="n">12 games</span> <span data-no-i18n>Cancel</span> <input placeholder="Filter lines"> <button title="Refresh (F5)">x</button></div>`);
+      document.body.append(probe);
+      translateTree(probe);
+      const spans = probe.querySelectorAll("span");
+      check("i18n: German translates texts, numbers (patterns) and placeholders, and skips user data",
+        probe.querySelector("button").textContent === "Abbrechen" && spans[0].textContent === "12 Spiele" && spans[1].textContent === "Cancel" &&
+        probe.querySelector("input").placeholder === "Zeilen filtern" && probe.querySelectorAll("button")[1].title === "Aktualisieren (F5)", probe.innerHTML);
+      check("i18n: t() gives German in German mode and the English text when there is none", t("Cancel") === "Abbrechen" && t("Some unknown text") === "Some unknown text");
+      probe.remove();
+      I18N.lang = "en";
+      check("i18n: the page itself was not changed by the check", $("#page-start").textContent === before);
+    }
+
     // ---- Copy debug info (debuginfo.js): the report is copied, or shown in a dialog if the clipboard is blocked
     rememberError("fake failure for the report");
     $("#btn-debug").click();
