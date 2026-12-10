@@ -1,17 +1,9 @@
 <p align="center">
-  <img src="docs/thorbro-icon-transparent.svg" width="160" alt="ThorBro mascot">
-</p>
-<!--
-  Dark-mode variant, prepared but not active: docs/thorbro-icon-transparent-dark.svg doesn't exist yet.
-  Once it does, replace the <img> block above with this:
-
-<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/thorbro-icon-transparent-dark.svg">
     <img src="docs/thorbro-icon-transparent.svg" width="160" alt="ThorBro mascot">
   </picture>
 </p>
--->
 
 <h1 align="center">ThorBro</h1>
 
