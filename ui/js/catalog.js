@@ -15,6 +15,19 @@ const CAT = {
   cached: new Set(), // cover keys that are in the PC cache
 };
 
+/** Result of the keys / firmware / BIOS check per console id (→ commands::bios_check), null until known. */
+const BIOS = { byConsole: null };
+
+/** Runs the check (one adb call) and redraws Start. Quiet on errors: it is only a hint. */
+async function loadBios() {
+  if (!S.connected) { BIOS.byConsole = null; return; }
+  try {
+    const list = await invoke("bios_check"); // → commands::bios_check → bioscheck::check
+    BIOS.byConsole = new Map(list.map((entry) => [entry.console, entry.items]));
+  } catch { BIOS.byConsole = null; }
+  if (S.tab === "start") renderStart();
+}
+
 /** Covers fetched per fetch_art call (each is one adb `cat`). */
 const COVER_BATCH = 6;
 
@@ -47,6 +60,7 @@ function loadCatalog() {
     }
     if (S.tab === "start") renderStart();
     fetchCovers();
+    loadBios();
     return CAT.data;
   })().finally(() => {
     CAT.loading = null;

@@ -177,6 +177,7 @@ Click it to reconnect.
 - **Games:** one block per console folder, with the installed emulators and square covers.
   Covers come from the iiSU launcher art on your Thor. ThorBro ships no art.
   Click a game to open its folder in Files.
+- **Files needed per console:** under each console's emulators, ThorBro says if the files the emulators can't do without look present: Switch `prod.keys` and firmware, PS2 BIOS, Vita firmware, and optional ones (DS BIOS, Wii U `keys.txt`). It only looks at presence and size. It never downloads or copies keys, firmware or BIOS files; a missing one only gets a hint where it goes (hover the chip). Nothing is blocked. The emulators' usual locations are used and are not yet confirmed on a Thor.
 - **Pinned folders:** one click opens them in Files.
 - **Drop files anywhere:** works on every tab. Games go to their console folder, other files to the folder open in Files.
 

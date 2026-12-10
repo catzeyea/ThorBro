@@ -1567,6 +1567,24 @@
         chips.join("|") === "Eden0 saves|Eden Duo2 saves|Peanuts2 games · 2 saves|+ Add emulator", chips.join("|"));
       check("start: a console without emulator profiles says so and still offers '+ Add emulator'",
         !!ps2.querySelector(".emu-none") && ps2.querySelector(".emu-chip.add").textContent === "+ Add emulator");
+      {
+        // keys / firmware / BIOS hint (renderBiosRow in start.js), drawn into a detached row so the blocks above stay as they are
+        const row = el(`<div class="emu-row bios-row hidden"><span class="label">files needed</span></div>`);
+        BIOS.byConsole = new Map([["switch", [
+          { emulator: "Eden", label: "prod.keys", state: "missing", required: true, detail: "not found", hint: "Copy prod.keys here.", checked: false },
+          { emulator: "Eden", label: "Firmware", state: "ok", required: true, detail: "212 entries", hint: "", checked: false },
+        ]], ["psvita", [{ emulator: "Vita3K", label: "Firmware", state: "ok", required: true, detail: "40 entries", hint: "", checked: true }]]]);
+        renderBiosRow(row, "switch");
+        check("start: a missing key shows a warning chip with the hint, and does not block anything",
+          !row.classList.contains("hidden") && row.querySelectorAll(".emu-chip.broken").length === 1 && row.textContent.includes("Eden: prod.keys missing") && row.querySelector(".emu-chip").title.includes("Copy prod.keys here."), row.textContent);
+        const ready = el(`<div class="emu-row bios-row hidden"><span class="label">files needed</span></div>`);
+        renderBiosRow(ready, "psvita");
+        check("start: all files present shows one 'ready' chip", ready.querySelectorAll(".emu-chip").length === 1 && !ready.querySelector(".broken"));
+        const none = el(`<div class="emu-row bios-row hidden"></div>`);
+        renderBiosRow(none, "ps2");
+        check("start: a console without checks keeps the row hidden", none.classList.contains("hidden"));
+        BIOS.byConsole = null;
+      }
       check("start: '+ Add a console or a folder' is the last block", $("#start-consoles").lastElementChild.textContent === "+ Add a console or a folder");
       const grid = sw.querySelector(".covers");
       check("start: cover grid has 6 columns at full width and shows 12 covers + 'Show all 15'",

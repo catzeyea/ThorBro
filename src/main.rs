@@ -13,6 +13,7 @@
 // Each `mod` line pulls in `src/<name>.rs` (or `src/<name>/mod.rs`) as a module.
 mod adb;
 mod art;
+mod bioscheck;
 mod catalog;
 mod cli;
 mod commands;
@@ -98,6 +99,7 @@ fn main() {
             commands::classify,
             commands::scan_folder,
             commands::search_files,
+            commands::bios_check,
             commands::debug_info,
             commands::log_start,
             commands::log_stop,

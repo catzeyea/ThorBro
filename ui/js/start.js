@@ -75,6 +75,7 @@ function consoleBlock(block) {
   const section = el(`<section class="console">
       <div class="console-head"><h3></h3><span class="console-count"></span></div>
       <div class="emu-row"><span class="label">emulators</span></div>
+      <div class="emu-row bios-row hidden"><span class="label">files needed</span></div>
       <div class="covers"></div></section>`);
   section.dataset.console = block.id;
   section.querySelector("h3").textContent = title;
@@ -86,6 +87,8 @@ function consoleBlock(block) {
   const add = el(`<button type="button" class="emu-chip add">+ Add emulator</button>`);
   add.onclick = () => addEmulatorDialog(block, title);
   row.append(add);
+
+  renderBiosRow(section.querySelector(".bios-row"), block.id);
 
   const expanded = expandedConsoles.has(block.id);
   const shown = expanded ? block.games : block.games.slice(0, COVER_LIMIT);
@@ -102,6 +105,32 @@ function consoleBlock(block) {
     section.append(more);
   }
   return section;
+}
+
+/**
+ * Keys / firmware / BIOS of the console's emulators (bioscheck.rs): one chip per item that is
+ * missing or looks incomplete, or one "ready" chip. Only a hint, never blocks anything.
+ */
+function renderBiosRow(row, consoleId) {
+  const items = BIOS.byConsole && BIOS.byConsole.get(consoleId);
+  if (!items || !items.length) return;
+  const problems = items.filter((item) => item.state !== "ok");
+  const chips = [];
+  for (const item of problems) {
+    const chip = el(`<span class="emu-chip broken"></span>`);
+    const what = item.state === "missing" ? "missing" : "incomplete?";
+    chip.textContent = `${item.emulator}: ${item.label} ${what}${item.required ? "" : " (optional)"}`;
+    chip.title = `${item.detail}\n${item.hint}${item.checked ? "" : "\nThe location is the emulator's usual one, not yet confirmed on a Thor."}`;
+    chips.push(chip);
+  }
+  if (!problems.length) {
+    const chip = el(`<span class="emu-chip"></span>`);
+    chip.textContent = "keys, firmware and BIOS look ready";
+    chip.title = items.map((item) => `${item.emulator}: ${item.label} (${item.detail})`).join("\n");
+    chips.push(chip);
+  }
+  row.append(...chips);
+  row.classList.remove("hidden");
 }
 
 /** Chip of an installed emulator: name plus "N games · M saves" (games only if it brings its own). */

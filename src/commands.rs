@@ -392,6 +392,13 @@ pub fn log_read(state: State<'_, AppState>, since: u64) -> logcat::Chunk {
     logcat::read(&state.log, since)
 }
 
+/// Start page: does each installed emulator have its keys / firmware / BIOS (`bioscheck.rs`)?
+/// Looks only, never copies or downloads anything.
+#[tauri::command]
+pub async fn bios_check() -> CmdResult<Vec<crate::bioscheck::ConsoleCheck>> {
+    run_blocking(crate::bioscheck::check).await
+}
+
 /// "Copy debug info": the text block for bug reports (`debuginfo.rs`). `errors` are the UI's recent
 /// error messages; personal paths and the device serial are stripped.
 #[tauri::command]
