@@ -1452,3 +1452,9 @@ pub async fn shots_displays() -> CmdResult<Vec<String>> {
 pub async fn shots_take(display: Option<String>) -> CmdResult<String> {
     run_blocking(move || crate::shots::take(display.as_deref())).await
 }
+
+/// Compares a games folder on the PC with one on the Thor, per console (nothing is copied).
+#[tauri::command]
+pub async fn compare_plan(pc_root: String, thor_root: String) -> CmdResult<crate::compare::Report> {
+    run_blocking(move || crate::compare::compare(&pc_root, &thor_root)).await
+}

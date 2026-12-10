@@ -457,6 +457,33 @@
       document.querySelectorAll(".toast").forEach((t) => t.remove());
     }
 
+    // ---- Compare PC and Thor (compare.js): per console lists, copy the missing ones either way
+    {
+      const savedLibs = S.libs;
+      S.libs = [{ path: "/sdcard/ROMs", label: "ROMs", systems: {}, total: 0, custom: false }];
+      const g = (console, name, size, root) => ({ console, name, path: `${root}/${console}/${name}`, size });
+      H.compare = {
+        consoles: [{ console: "psp", only_pc: [g("psp", "B.iso", 50, "/pc")], only_thor: [g("psp", "E.iso", 70, "/sdcard/ROMs")], both: 3, differ: [{ pc: g("psp", "C.iso", 1, "/pc"), thor: g("psp", "C.iso", 2, "/sdcard/ROMs") }] }],
+        bytes_to_thor: 50, bytes_to_pc: 70, folders_unsized: 0, thor_free: 1000000,
+      };
+      openCompare();
+      await until(() => S.modalOpen && $("#cmp-run"));
+      $("#cmp-pc").value = "/pc";
+      $("#cmp-run").click();
+      await until(() => document.querySelectorAll(".cmp-console").length === 1);
+      check("compare: sends both folders and shows the counts per console",
+        H.compared.pcRoot === "/pc" && H.compared.thorRoot === "/sdcard/ROMs" && /1 only on the PC · 1 only on the Thor · 3 on both · 1 differ/.test($(".cmp-console summary").textContent));
+      check("compare: the copy buttons name how many games and how many bytes", /Copy 1 game to the Thor/.test($("#cmp-to-thor").textContent) && /Copy 1 game to the PC/.test($("#cmp-to-pc").textContent));
+      H.calls.length = 0;
+      $("#cmp-to-thor").click();
+      await until(() => callsOf("enqueue").length === 1);
+      const j = callsOf("enqueue")[0].args.jobs;
+      check("compare: only the PC-only game is queued, into the matching console folder on the Thor", j.length === 1 && j[0].src === "/pc/psp/B.iso" && j[0].dest === "/sdcard/ROMs/psp" && !j[0].pull);
+      await until(() => !S.modalOpen);
+      S.libs = savedLibs; H.compare = null;
+      document.querySelectorAll(".toast").forEach((t) => t.remove());
+    }
+
     // ---- Screenshots and recordings (shots.js): gallery, take, copy to PC, trash only after a clean copy
     {
       H.shots = [
