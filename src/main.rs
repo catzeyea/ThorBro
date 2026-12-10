@@ -39,6 +39,7 @@ mod trash;
 mod unpack;
 mod update;
 mod util;
+mod lansend;
 mod wifi;
 
 use commands::AppState;
@@ -104,6 +105,10 @@ fn main() {
             commands::search_files,
             commands::setup_check,
             commands::setup_download,
+            commands::lansend_discover,
+            commands::lansend_check,
+            commands::lansend_send,
+            commands::lansend_cancel,
             commands::media_defaults,
             commands::media_plan,
             commands::media_start,

@@ -457,6 +457,36 @@
       document.querySelectorAll(".toast").forEach((t) => t.remove());
     }
 
+    // ---- Send over Wi-Fi (lansend.js): find the Thor, check the code, send, "kept both"
+    {
+      H.lanFound = [{ name: "ThorBro-Thor", addr: "192.168.1.20:41234", api: 2 }];
+      LAN.addr = ""; LAN.code = ""; LAN.paths = [];
+      openLanSend();
+      await until(() => S.modalOpen && $("#lan-find"));
+      check("Wi-Fi send: Send is disabled without address, code and files", $("#lan-send").disabled);
+      $("#lan-find").click();
+      await until(() => $("#lan-addr").value === "192.168.1.20:41234");
+      check("Wi-Fi send: a single Thor found on the network fills in the address", true);
+      const dlgOpen = T.dialog.open;
+      T.dialog.open = async () => ["/pc/a.nsp"];
+      $("#lan-add-files").click();
+      await until(() => document.querySelectorAll(".lan-file").length === 1);
+      T.dialog.open = dlgOpen;
+      $("#lan-code").value = "000000"; $("#lan-code").dispatchEvent(new Event("input"));
+      $("#lan-send").click();
+      await until(() => /Wrong code/.test(document.body.textContent));
+      check("Wi-Fi send: a wrong code is explained and nothing is sent", !H.lanSent);
+      $("#lan-code").value = "123456"; $("#lan-code").dispatchEvent(new Event("input"));
+      $("#lan-dir").value = "switch/update";
+      $("#lan-send").click();
+      await until(() => H.lanSent && /Sent 1 file/.test(document.body.textContent));
+      check("Wi-Fi send: sends the picked paths with address, code and folder", H.lanSent.addr === "192.168.1.20:41234" && H.lanSent.code === "123456" && H.lanSent.paths.join() === "/pc/a.nsp" && H.lanSent.dir === "switch/update");
+      check("Wi-Fi send: says when the Thor kept both files", /a\.nsp → a \(2\)\.nsp/.test(document.body.textContent));
+      $("#lan-close").click();
+      await until(() => !S.modalOpen);
+      document.querySelectorAll(".toast").forEach((t) => t.remove());
+    }
+
     // ---- Backup setup (setup-backup.js): ticked folders only, preview before restore, restore only ticked
     {
       H.setupCands = [

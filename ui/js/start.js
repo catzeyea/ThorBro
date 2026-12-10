@@ -53,6 +53,10 @@ function renderStart() {
   const data = S.connected ? CAT.data : null;
   const blocks = data ? data.consoles : [];
   list.replaceChildren(...blocks.map(consoleBlock));
+  // Needs no adb: sends to the ThorBro app over Wi-Fi (lansend.js)
+  const lan = el(`<button type="button" class="add-console lansend-open" title="No cable needed: the Thor app receives the files">Send over Wi-Fi (no adb) …</button>`);
+  lan.onclick = () => openLanSend(); // lansend.js
+  list.append(lan);
   if (S.connected && data) {
     const add = el(`<button type="button" class="add-console">+ Add a console or a folder</button>`);
     add.onclick = addConsoleDialog;
