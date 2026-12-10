@@ -34,6 +34,7 @@ mod settings;
 mod status;
 mod stream;
 mod systems;
+mod toolsetup;
 mod trash;
 mod unpack;
 mod update;
@@ -101,6 +102,8 @@ fn main() {
             commands::classify,
             commands::scan_folder,
             commands::search_files,
+            commands::setup_check,
+            commands::setup_download,
             commands::media_defaults,
             commands::media_plan,
             commands::media_start,

@@ -530,6 +530,36 @@
       check("i18n: the page itself was not changed by the check", $("#page-start").textContent === before);
     }
 
+    // ---- First-run setup card (setup-card.js): hidden when all is well, helps when adb or the Thor is missing
+    {
+      const card = $("#setup-card");
+      const savedDevice = { connected: S.connected, state: S.deviceState };
+      await refreshSetup();
+      check("setup: nothing to show while a Thor is connected and the tools are there", card.classList.contains("hidden"));
+      H.setupCheck = { os: "linux", adb: { found: false, version: "", path: "adb", downloaded: false }, scrcpy: { found: true, version: "scrcpy 3.1", path: "/x", downloaded: false }, usb_problems: [], tools_dir: "/x" };
+      S.connected = false; S.deviceState = "no_adb";
+      await refreshSetup();
+      check("setup: missing adb offers the download and explains where it goes", !card.classList.contains("hidden") && card.textContent.includes("Download adb") && card.textContent.includes("platform-tools"), card.textContent);
+      card.querySelector(".setup-row button").click();
+      await until(() => H.setupDownloaded === "adb");
+      check("setup: the download is only started by the button", H.setupDownloaded === "adb");
+      await until(() => !SETUP.busy); // the flow also looks for the Thor again (poll + check), which resets S.connected
+      await sleep(400);
+      H.setupCheck.adb.found = true;
+      S.connected = false; S.deviceState = "unauthorized";
+      await refreshSetup();
+      check("setup: 'unauthorized' highlights the confirm step instead of a raw adb error",
+        card.textContent.includes("waiting for your OK") && card.querySelectorAll(".setup-steps li.now").length === 1 && card.querySelector(".setup-steps li.now").textContent.includes("Always allow"), card.textContent);
+      S.deviceState = "no_device";
+      H.setupCheck.os = "windows"; H.setupCheck.usb_problems = ["Android Device"];
+      await refreshSetup();
+      check("setup: Windows names a USB device with a driver problem and points to the Google USB Driver", card.textContent.includes("Android Device") && card.textContent.includes("Google USB Driver"), card.textContent);
+      H.setupCheck = null; H.setupDownloaded = null;
+      S.connected = savedDevice.connected; S.deviceState = savedDevice.state;
+      await refreshSetup();
+      check("setup: the card goes away again when everything is fine", card.classList.contains("hidden"));
+    }
+
     // ---- Copy debug info (debuginfo.js): the report is copied, or shown in a dialog if the clipboard is blocked
     rememberError("fake failure for the report");
     $("#btn-debug").click();

@@ -1170,3 +1170,14 @@ b.warn { color: var(--warn, #e0a030); }
 
 /* Language select on Start (js/i18n.js) */
 #lang-select { width: auto; align-self: flex-start; font-size: 12px; padding: 4px 28px 4px 10px; }
+
+/* First-run setup card on Start (js/setup-card.js) */
+.setup-card { border: 2px solid #F0A94B; border-radius: 14px; padding: 12px 18px 14px; margin: 14px 0; background: rgba(240, 169, 75, 0.08); }
+.setup-head { display: flex; justify-content: space-between; align-items: center; }
+.setup-head h2 { margin: 0; font-size: 17px; }
+.setup-row { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; }
+.setup-row.ok .setup-mark { color: #A5B98C; }
+.setup-state { font-weight: 600; margin: 8px 0 2px; }
+.setup-steps { margin: 4px 0 8px 22px; padding: 0; font-size: 14px; }
+.setup-steps li { padding: 2px 0; }
+.setup-steps li.now { font-weight: 700; color: #F0A94B; }
