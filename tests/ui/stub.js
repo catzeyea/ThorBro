@@ -91,6 +91,7 @@
   };
   const handlers = {
     device: () => ({ ...H.device }),
+    bios_check: () => JSON.parse(JSON.stringify(H.bios || [])),
     debug_info: (args) => { H.debugArgs = args; return "ThorBro 0.0.0\nDevice: fake"; },
     wifi_address: () => H.wifiAddress || null,
     wifi_switch: () => { H.wifiAddress = "192.168.1.5:5555"; return H.wifiAddress; },
