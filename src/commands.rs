@@ -1434,3 +1434,21 @@ pub async fn lansend_send(app: AppHandle, addr: String, code: String, paths: Vec
 pub fn lansend_cancel() {
     crate::lansend::cancel();
 }
+
+/// Pictures and recordings in the Thor's screenshot and screen recording folders, newest first.
+#[tauri::command]
+pub async fn shots_list() -> CmdResult<Vec<crate::shots::Shot>> {
+    run_blocking(|| Ok(crate::shots::list())).await
+}
+
+/// Physical screen ids for "Take screenshot" (empty when the Thor doesn't tell).
+#[tauri::command]
+pub async fn shots_displays() -> CmdResult<Vec<String>> {
+    run_blocking(|| Ok(crate::shots::displays())).await
+}
+
+/// Takes a screenshot on the Thor (`display` = physical id, `None` = default screen); returns its path.
+#[tauri::command]
+pub async fn shots_take(display: Option<String>) -> CmdResult<String> {
+    run_blocking(move || crate::shots::take(display.as_deref())).await
+}

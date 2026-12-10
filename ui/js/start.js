@@ -57,6 +57,11 @@ function renderStart() {
   const lan = el(`<button type="button" class="add-console lansend-open" title="No cable needed: the Thor app receives the files">Send over Wi-Fi (no adb) …</button>`);
   lan.onclick = () => openLanSend(); // lansend.js
   list.append(lan);
+  if (S.connected) {
+    const shots = el(`<button type="button" class="add-console shots-open" title="Gallery of the Thor's screenshots and recordings, copy them to the PC">Screenshots and recordings …</button>`);
+    shots.onclick = () => openShots(); // shots.js
+    list.append(shots);
+  }
   if (S.connected && data) {
     const add = el(`<button type="button" class="add-console">+ Add a console or a folder</button>`);
     add.onclick = addConsoleDialog;
