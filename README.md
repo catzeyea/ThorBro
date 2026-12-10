@@ -57,6 +57,22 @@ _Screenshots will follow._
 
 ---
 
+## Status
+
+Be aware: parts of ThorBro were built without a Thor at hand. They are covered by unit tests and a browser test with a fake adb bridge, **not** by a real device.
+The step-by-step list is [docs/DEVICE-TESTS.md](docs/DEVICE-TESTS.md). Results go into this table.
+
+| Area | Verified on a real Thor |
+|---|---|
+| Connection, Start status, file manager, copy queue | Yes (used daily) |
+| Saves Eden/Citron-style (Switch), Azahar (3DS) | Partly. Re-check with the list |
+| Trash, undo, folder scan, grid, search | Not yet |
+| Saves: Vita3K, Cemu, Dolphin, melonDS, PS2 cards, extdata | Not yet |
+| Wi-Fi adb, Log tab, update hint | Not yet |
+| Mirror screens, PC stream | Partly |
+
+---
+
 ## Setup
 
 ### 1. On the Thor: turn on USB debugging
