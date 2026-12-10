@@ -27,6 +27,7 @@ mod ps2card;
 mod import_package;
 mod import_root;
 mod scan;
+pub mod setup;
 mod snapshot;
 mod sync;
 mod transfer;

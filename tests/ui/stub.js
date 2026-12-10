@@ -92,6 +92,11 @@
   const handlers = {
     device: () => ({ ...H.device }),
     cleanup_scan: ({ root }) => { H.cleanupRoot = root; return JSON.parse(JSON.stringify(H.cleanup || { root, files: 0, bytes: 0, systems: [], duplicates: [], broken: [], junk: [], hash_skipped: 0 })); },
+    setup_candidates: () => JSON.parse(JSON.stringify(H.setupCands || [])),
+    setup_backups: () => JSON.parse(JSON.stringify(H.setupBackups || [])),
+    setup_backup: ({ ids }) => { H.setupMade = ids; return { path: "/x/b.zip", name: "ThorBro-setup-test.zip", size: 10, modified: 0 }; },
+    setup_preview: ({ archive }) => JSON.parse(JSON.stringify(H.setupPreview || [])),
+    setup_restore: (args) => { H.setupRestored = args; return "/x/before.zip"; },
     bios_check: () => JSON.parse(JSON.stringify(H.bios || [])),
     debug_info: (args) => { H.debugArgs = args; return "ThorBro 0.0.0\nDevice: fake"; },
     wifi_address: () => H.wifiAddress || null,

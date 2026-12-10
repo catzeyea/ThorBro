@@ -76,6 +76,14 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 3.12 | Skip one game, confirm the rest. | Only ticked games are copied, each with a backup; the skipped one is untouched. | |
 | 3.13 | Include a game whose emulator is running. | Confirmation names it, it is closed before the copy. | |
 
+### Setup backup
+
+| # | Do | Expected | Result |
+|---|---|---|---|
+| 3.14 | Saves → *Backup setup …*. Tick ES-DE items and one emulator, *Create backup*. | Zip in the backup list; opening it shows `manifest.json` and the folders. | |
+| 3.15 | Change a favorite in ES-DE on the Thor, then *Preview restore* of the backup. | Preview shows the changed gamelist as overwritten; nothing changed yet. | |
+| 3.16 | *Restore ticked*. Restart ES-DE. | Favorite is back; a `ThorBro-before-restore-…zip` exists with the state before. Emulator settings load. | |
+
 ## 4. Wi-Fi, log, update
 
 | # | Do | Expected | Result |
