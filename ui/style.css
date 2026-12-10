@@ -1148,3 +1148,11 @@ b.warn { color: var(--warn, #e0a030); }
 .cleanup-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; cursor: pointer; }
 .cleanup-path { overflow-wrap: anywhere; }
 .cleanup-size { white-space: nowrap; }
+
+/* Sync all dialog (js/saves-all.js) */
+.saves-head-btns { display: flex; gap: 10px; align-items: center; }
+.syncall-row { display: grid; grid-template-columns: 1fr 1.2fr 140px; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: var(--line) solid rgba(239, 231, 210, 0.12); font-size: 13px; }
+.syncall-title { font-weight: 600; overflow-wrap: anywhere; }
+.syncall-row.conflict { outline: 2px solid #F0A94B; outline-offset: -2px; border-radius: 6px; }
+.syncall-row.warn .syncall-note { color: #F0A94B; }
+.syncall-row.same { opacity: 0.6; }

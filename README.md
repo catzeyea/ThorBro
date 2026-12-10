@@ -243,6 +243,7 @@ ROM files are never touched. Unknown folders are left alone. An existing `system
 Each game then shows which side has the newer save. **Continue on PC** and **Continue on Thor** copy it over.
 The first **Continue on PC** asks where the save lives on the PC.
 
+- **Sync all:** *Sync all …* checks every save and shows one list with the newer side of each game preselected (conflicts with the same age are highlighted and left on *Skip*). Change the direction or choose *Skip* per game, confirm once, and ThorBro copies them one after the other. Each overwrite is backed up first and checked afterwards, as with the single buttons. It warns about newer targets, running emulators and memory cards that are replaced as a whole.
 - The old save is backed up before every overwrite. Open the backups from the game's menu → *Open backups*.
 - Import a save package (e.g. a 100 % save) from the game's menu → *Import save …*. Sources: an archive or folder on the PC, a dropped file, or the Thor.
 - Some emulators can't be written to yet. Then *Continue on Thor* is disabled and says why.

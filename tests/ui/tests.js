@@ -1693,6 +1693,26 @@
         callsOf("plan_sync")[0].args.target === "pc", JSON.stringify(callsOf("set_save_folder")));
       await until(() => $("#modal").classList.contains("hidden"));
 
+      // Sync all (saves-all.js): one list, the newer side preselected, skip per game, one confirmation.
+      H.calls.length = 0;
+      openSyncAll();
+      await until(() => document.querySelectorAll(".syncall-row").length === 2);
+      const dirs = () => [...document.querySelectorAll(".syncall-dir")];
+      check("sync all: every save is listed with the newer side preselected (Thor → PC for both)",
+        dirs().map((d) => d.value).join() === "pc,pc" && callsOf("game_status").length >= 2, dirs().map((d) => d.value).join() + " " + callsOf("game_status").length);
+      dirs()[1].value = "skip"; dirs()[1].dispatchEvent(new Event("change"));
+      check("sync all: the button counts what is ticked", $("#syncall-go").textContent === "Copy 1 save", $("#syncall-go").textContent);
+      $("#syncall-go").click();
+      await until(() => !!document.querySelector(".syncall-confirm"));
+      check("sync all: the plan is asked first, nothing is copied before the confirmation", callsOf("plan_sync").length === 1 && callsOf("run_sync").length === 0);
+      $("#syncall-go").click();
+      await until(() => callsOf("run_sync").length === 1 && document.querySelector(".syncall-out b"));
+      check("sync all: only the chosen save is copied, in the chosen direction",
+        callsOf("run_sync")[0].args.name === "Breath Of The Wild" && callsOf("run_sync")[0].args.target === "pc", JSON.stringify(callsOf("run_sync")));
+      $("#syncall-close").click();
+      await until(() => !S.modalOpen);
+      document.querySelectorAll(".toast").forEach((t) => t.remove());
+
       // PS2 memory cards: the confirmation lists per game what the copy changes, losses first.
       const cs = (folder, title) => ({ folder, title, serial: null, modified: 1 });
       const cardText = cardDiffText({ dst_name: "Thor", card: { diff: {
