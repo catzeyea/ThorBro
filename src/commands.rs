@@ -1389,3 +1389,36 @@ pub async fn pc_stream_profile() -> CmdResult<pcstream::ProfileAnswer> {
 pub async fn pc_stream_send_profile() -> CmdResult<pcstream::thor::SendProfileResult> {
     run_blocking(pcstream::thor::send_profile).await
 }
+
+/// Looks for ThorBro Thors on the local network (mDNS, a few seconds).
+#[tauri::command]
+pub async fn lansend_discover() -> CmdResult<Vec<crate::lansend::Found>> {
+    run_blocking(|| crate::lansend::discover(std::time::Duration::from_secs(4))).await
+}
+
+/// Checks the address and the pairing code of a Thor's receive server.
+#[tauri::command]
+pub async fn lansend_check(addr: String, code: String) -> CmdResult<crate::lansend::Checked> {
+    run_blocking(move || crate::lansend::check(&addr, &code)).await
+}
+
+/// Sends files and folders to the Thor over Wi-Fi; progress goes out as `lansend-progress` events.
+#[tauri::command]
+pub async fn lansend_send(app: AppHandle, addr: String, code: String, paths: Vec<String>, dir: String) -> CmdResult<crate::lansend::Sent> {
+    run_blocking(move || {
+        let items = crate::lansend::plan(&paths, &dir);
+        if items.is_empty() {
+            return Err("There is nothing to send.".to_string());
+        }
+        crate::lansend::send(&addr, &code, &items, |p| {
+            let _ = app.emit("lansend-progress", p);
+        })
+    })
+    .await
+}
+
+/// Stops a running Wi-Fi send after the current chunk.
+#[tauri::command]
+pub fn lansend_cancel() {
+    crate::lansend::cancel();
+}

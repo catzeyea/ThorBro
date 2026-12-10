@@ -106,6 +106,13 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 4.6 | Open the Thor app's logs in the Log tab. | `ThorBro/logs` entries listed. | |
 | 4.7 | Start with a newer release available. | Start shows a hint with a link. Nothing is downloaded. | |
 
+### Send over Wi-Fi (no adb)
+- [ ] Thor app: ThorBro tab, *Start receiving*. PC: Start, *Send over Wi-Fi (no adb) …*, *Find my Thor*. The Thor appears (if not, type the address from the Thor).
+- [ ] Wrong code: the message says so. Right code, add a file and a folder: they arrive in `Download` (and below the folder you typed).
+- [ ] Send the same file twice: the second arrives as `name (2).ext`, the dialog says so.
+- [ ] A big file (1 GB+): progress moves; *Cancel* stops and leaves no `.thorbro-part` file.
+- [ ] PC on another network or VPN: clear "Couldn't reach the Thor" message.
+
 ## 5. Games and streaming
 
 | # | Do | Expected | Result |
