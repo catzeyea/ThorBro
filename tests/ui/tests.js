@@ -426,6 +426,14 @@
     check("Wi-Fi: Forget clears the address", !H.wifiAddress);
     document.querySelectorAll(".toast").forEach((t) => t.remove());
 
+    // ---- Copy debug info (debuginfo.js): the report is copied, or shown in a dialog if the clipboard is blocked
+    rememberError("fake failure for the report");
+    $("#btn-debug").click();
+    await until(() => !!H.debugArgs && (S.modalOpen || [...document.querySelectorAll(".toast")].some((t) => t.textContent.includes("Debug info copied"))));
+    check("Debug info: recent errors go to Rust and the text is copied or shown", H.debugArgs.errors.some((e) => e.includes("fake failure")));
+    if (S.modalOpen) { key("Escape"); await until(() => !S.modalOpen); }
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
+
     // ---- update hint (update.js): only a line with links, nothing is installed
     H.updates = {
       pc: { current: "0.3.3", latest: "0.3.4", url: "https://github.com/catzeyea/ThorBro/releases/tag/v0.3.4", asset: "ThorBro_0.3.4_amd64.AppImage" },

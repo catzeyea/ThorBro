@@ -91,6 +91,7 @@
   };
   const handlers = {
     device: () => ({ ...H.device }),
+    debug_info: (args) => { H.debugArgs = args; return "ThorBro 0.0.0\nDevice: fake"; },
     wifi_address: () => H.wifiAddress || null,
     wifi_switch: () => { H.wifiAddress = "192.168.1.5:5555"; return H.wifiAddress; },
     wifi_pair: (args) => { H.wifiPaired = args; if (!/^\d{6}$/.test(args.code)) throw "The pairing code has 6 digits."; H.wifiAddress = args.connectAddress; return H.wifiAddress; },

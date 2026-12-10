@@ -392,6 +392,18 @@ pub fn log_read(state: State<'_, AppState>, since: u64) -> logcat::Chunk {
     logcat::read(&state.log, since)
 }
 
+/// "Copy debug info": the text block for bug reports (`debuginfo.rs`). `errors` are the UI's recent
+/// error messages; personal paths and the device serial are stripped.
+#[tauri::command]
+pub async fn debug_info(state: State<'_, AppState>, errors: Vec<String>) -> CmdResult<String> {
+    let libraries: Vec<String> = state.libs.lock().unwrap().iter().map(|lib| lib.path.clone()).collect();
+    run_blocking(move || {
+        let device = adb::device_status();
+        Ok(crate::debuginfo::collect(device.connected, &device.message, device.wireless, &libraries, &errors))
+    })
+    .await
+}
+
 /// "Save log to PC": writes the buffered lines to `path`. Returns the number of lines.
 #[tauri::command]
 pub fn log_save(state: State<'_, AppState>, path: String) -> CmdResult<usize> {
