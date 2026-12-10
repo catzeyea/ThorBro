@@ -16,6 +16,7 @@ mod art;
 mod bioscheck;
 mod catalog;
 mod cleanup;
+mod compare;
 mod cli;
 mod commands;
 mod debuginfo;
@@ -135,6 +136,7 @@ fn main() {
             commands::game_status,
             commands::plan_sync,
             commands::wifi_address,
+            commands::compare_plan,
             commands::shots_list,
             commands::shots_displays,
             commands::shots_take,

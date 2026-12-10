@@ -150,6 +150,10 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 7.3 | Put a truncated zip (cut a copy in half) and an empty `.7z` into a console folder. | Both listed as broken with a reason; good archives are not listed. | |
 | 7.4 | Add `readme.txt` next to games, and one inside a DOS game folder. | Only the first is listed as junk. `systeminfo.txt` never. | |
 
+### Compare PC and Thor
+- [ ] Start, *Compare PC and Thor …*, choose your PC games folder: counts per console look right; a game with a different region tag on each side counts as "both".
+- [ ] *Copy N games to the Thor* for one small console: the games land in the right console folder, the console folder is created if missing.
+
 ## 8. ES-DE media
 
 | # | Do | Expected | Result |

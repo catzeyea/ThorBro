@@ -70,6 +70,9 @@ function renderStart() {
       const cleanup = el(`<button type="button" class="add-console cleanup-open" title="Sizes, duplicates, broken archives and junk">Clean up the library …</button>`);
       cleanup.onclick = () => openCleanup(); // cleanup.js
       list.append(cleanup);
+      const compare = el(`<button type="button" class="add-console compare-open" title="Which games are only on the PC, only on the Thor, or on both">Compare PC and Thor …</button>`);
+      compare.onclick = () => openCompare(); // compare.js
+      list.append(compare);
       const media = el(`<button type="button" class="add-console media-open" title="Copy covers, marquees and videos from ES-DE on the PC">Copy ES-DE media …</button>`);
       media.onclick = () => openMediaSync(); // media.js
       list.append(media);

@@ -124,7 +124,7 @@ fn is_junk(entry: &Entry) -> bool {
 /// Game name without region/dump tags, for finding the same game twice: `Game (USA) [!].iso` and
 /// `Game (Europe).iso` both become `game`. Tags that tell files of one game apart stay in
 /// (disc, side, part, track, DLC, update, versions, Switch title IDs).
-fn normalized_name(name: &str) -> String {
+pub(crate) fn normalized_name(name: &str) -> String {
     let stem = match name.rsplit_once('.') {
         Some((stem, _)) if !stem.is_empty() => stem,
         _ => name,
