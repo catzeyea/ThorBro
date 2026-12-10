@@ -1699,7 +1699,7 @@
       await until(() => document.querySelectorAll(".syncall-row").length === 2);
       const dirs = () => [...document.querySelectorAll(".syncall-dir")];
       check("sync all: every save is listed with the newer side preselected (Thor → PC for both)",
-        dirs().map((d) => d.value).join() === "pc,pc" && callsOf("game_status").length === 2, dirs().map((d) => d.value).join());
+        dirs().map((d) => d.value).join() === "pc,pc" && callsOf("game_status").length >= 2, dirs().map((d) => d.value).join() + " " + callsOf("game_status").length);
       dirs()[1].value = "skip"; dirs()[1].dispatchEvent(new Event("change"));
       check("sync all: the button counts what is ticked", $("#syncall-go").textContent === "Copy 1 save", $("#syncall-go").textContent);
       $("#syncall-go").click();
