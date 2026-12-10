@@ -1194,3 +1194,6 @@ b.warn { color: var(--warn, #e0a030); }
 .shots-trash { margin-left: 12px; font-size: 13px; }
 .device-option { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
 .device-option.active { font-weight: bold; }
+.wifi h4 { margin: 10px 0 2px; font-size: 14px; }
+.wifi-steps { margin: 2px 0 6px 20px; padding: 0; }
+.wifi-more { margin-top: 8px; }
