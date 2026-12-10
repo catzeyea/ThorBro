@@ -165,8 +165,18 @@ function buildSortFoot(box, close, getRows) {
 /** How long the "done" state of the strip stays visible (ms). */
 const TRANSFER_DONE_MS = 6000;
 
-/** Strip state. */
-const STRIP = { hideTimer: 0 };
+/** Strip state. `since`/`key`: when the running job started (for the time left). */
+const STRIP = { hideTimer: 0, key: "", since: 0 };
+
+/** "about 2 min left" from the share done and the time it took so far; "" while it is too early to tell. */
+function etaText(fraction, elapsedMs) {
+  if (!(fraction >= 0.03 && fraction < 1) || elapsedMs < 3000) return "";
+  const left = Math.round((elapsedMs * (1 - fraction)) / fraction / 1000);
+  if (left < 10) return "a few seconds left";
+  if (left < 90) return `about ${Math.round(left / 5) * 5} s left`;
+  if (left < 5400) return `about ${Math.round(left / 60)} min left`;
+  return `about ${Math.round(left / 360) / 10} h left`;
+}
 
 /** Shows one progress event (files::Progress) on the strip. */
 function showTransfer(progress) {
@@ -186,6 +196,11 @@ function showTransfer(progress) {
   // fraction 0 while busy = unknown → animated bar at 30 %, no percent.
   const unknown = progress.busy && progress.fraction <= 0;
   if (progress.busy && !unknown) meta.push(`${Math.round(progress.fraction * 100)}%`);
+  // time left for the running file: the clock restarts for every file of the batch
+  const key = `${progress.index}|${progress.text}`;
+  if (key !== STRIP.key || progress.fraction < 0.001) { STRIP.key = key; STRIP.since = Date.now(); }
+  const eta = progress.busy && !unknown ? etaText(progress.fraction, Date.now() - STRIP.since) : "";
+  if (eta) meta.push(eta);
   $("#p-meta").textContent = meta.join(" · ");
   $("#p-bar").parentElement.classList.toggle("indet", unknown);
   $("#p-bar").style.width = `${Math.round((unknown ? 0.3 : progress.fraction) * 100)}%`;
