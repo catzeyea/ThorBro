@@ -107,8 +107,8 @@ pub fn diff(pc: Vec<Game>, thor: Vec<Game>) -> Report {
     }
     report.consoles = by_console.into_values().collect();
     for c in &mut report.consoles {
-        c.only_pc.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
-        c.only_thor.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        c.only_pc.sort_by_key(|g| g.name.to_lowercase());
+        c.only_thor.sort_by_key(|g| g.name.to_lowercase());
     }
     report
 }
