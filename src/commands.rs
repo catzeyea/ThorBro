@@ -392,6 +392,18 @@ pub fn log_read(state: State<'_, AppState>, since: u64) -> logcat::Chunk {
     logcat::read(&state.log, since)
 }
 
+/// First-run setup: is adb / scrcpy there, does Windows report a USB driver problem?
+#[tauri::command]
+pub async fn setup_check() -> CmdResult<crate::toolsetup::Check> {
+    run_blocking(|| Ok(crate::toolsetup::check())).await
+}
+
+/// Downloads `adb` (Android platform-tools) or `scrcpy` into ThorBro's own tools folder.
+#[tauri::command]
+pub async fn setup_download(tool: String) -> CmdResult<crate::toolsetup::ToolInfo> {
+    run_blocking(move || crate::toolsetup::download(&tool)).await
+}
+
 /// ES-DE media sync: the PC folder (if found) and the Thor's `downloaded_media` folders.
 #[tauri::command]
 pub async fn media_defaults() -> CmdResult<crate::media::Defaults> {

@@ -45,7 +45,10 @@ async function pollDeviceOnce(force) {
   S.connected = device.connected;
   S.wireless = !!device.wireless;
   S.deviceMsg = device.message;
+  const stateChanged = S.deviceState !== device.state;
+  S.deviceState = device.state;
   renderDeviceStatus();
+  if (stateChanged && typeof refreshSetup === "function") refreshSetup(); // setup-card.js
   if (changed) renderPool(); // pool.js: its actions need a connected Thor
   if (changed) {
     statusConnectionChanged(); // status.js: new readings for the Start page and the mood

@@ -26,6 +26,16 @@ Nothing here should delete or overwrite anything you care about. Where a step do
 | 0.3 | Unplug the cable while Files is open. | Header goes to "no device", no crash, the mascot sleeps. Replug reconnects. | |
 | 0.4 | Insert/remove the SD card. | SD card appears/disappears in Start and Files. No false "SD card" error without a card. | |
 
+### First-run setup
+
+| # | Do | Expected | Result |
+|---|---|---|---|
+| 0.5 | Start ThorBro without adb on the PC (rename it away or use a clean VM). | The setup card says adb is missing; *Download adb* installs it into `thorBro/tools`; the Thor is found afterwards without restarting. | |
+| 0.6 | Same for scrcpy (*Download scrcpy*), then mirror a screen. | scrcpy found in `thorBro/tools/scrcpy`, mirroring starts. | |
+| 0.7 | With adb but without USB debugging / without confirming the prompt. | The card shows the steps with the right one highlighted, no raw adb text. | |
+| 0.8 | Windows without the USB driver. | The card names the device with the driver problem and points to the Google USB Driver. | |
+| 0.9 | Linux without udev rules. | The card explains udev rules (state "no permissions"). | |
+
 ## 1. Files, trash and undo
 
 | # | Do | Expected | Result |

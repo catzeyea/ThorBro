@@ -55,6 +55,8 @@
       </div>
       <div class="gauges hidden" id="gauges"></div>
     </section>
+    <!-- First-run setup: missing adb / scrcpy, USB debugging steps (js/setup-card.js). Shown only while something needs attention. -->
+    <section class="setup-card hidden" id="setup-card" aria-label="Setup" aria-live="polite"></section>
     <!-- New releases of ThorBro and the Thor app, only a hint with a link (js/update.js). -->
     <section class="update-hint hidden" id="update-hint" aria-label="Updates" aria-live="polite"></section>
     <!-- Info only, not a button: drops are handled on every page by js/transfer.js (incoming). -->
@@ -430,6 +432,7 @@
   <script src="js/debuginfo.js"></script>
   <script src="js/cleanup.js"></script>
   <script src="js/media.js"></script>
+  <script src="js/setup-card.js"></script>
   <script src="js/main.js"></script>
   <script src="js/i18n.js"></script>
 </body>

@@ -68,7 +68,7 @@ pub fn collect(connected: bool, device_name: &str, wireless: bool, libraries: &[
     let mut lines = vec![
         format!("ThorBro {}", env!("CARGO_PKG_VERSION")),
         format!("OS: {}", os_line()),
-        format!("adb: {}", tool_version(Some(adb::adb_path().clone()), &["version"])),
+        format!("adb: {}", tool_version(Some(adb::adb_path()), &["version"])),
         format!("scrcpy: {}", tool_version(crate::stream::scrcpy_path(), &["--version"])),
     ];
     let mut secrets: Vec<String> = Vec::new();

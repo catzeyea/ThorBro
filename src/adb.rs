@@ -46,6 +46,9 @@ fn adb_candidates() -> Vec<PathBuf> {
             candidates.push(dir.join(ADB_EXE));
         }
     }
+    if let Some(tools) = crate::toolsetup::tools_dir() {
+        candidates.push(tools.join("platform-tools").join(ADB_EXE)); // downloaded by the first-run setup
+    }
     for var in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
         if let Some(sdk) = std::env::var_os(var) {
             candidates.push(PathBuf::from(sdk).join("platform-tools").join(ADB_EXE));
@@ -70,14 +73,18 @@ fn find_adb() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(ADB_EXE))
 }
 
-/// Path to adb. Searched only once, then cached for the lifetime of the program.
-///
-/// `&'static PathBuf` is a reference that is valid for the whole program run (`'static` is a
-/// *lifetime*: it tells the compiler how long a reference stays valid). `OnceLock` is a
-/// thread-safe "initialize on first use" cell, like a function-local `static` in C++.
-pub fn adb_path() -> &'static PathBuf {
-    static ADB_PATH: OnceLock<PathBuf> = OnceLock::new();
-    ADB_PATH.get_or_init(find_adb)
+/// The adb found so far (searched on first use; `forget_adb_path` clears it after a download).
+static ADB_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Path to adb. Searched on first use, then kept.
+pub fn adb_path() -> PathBuf {
+    let mut cached = ADB_PATH.lock().unwrap_or_else(|e| e.into_inner());
+    cached.get_or_insert_with(find_adb).clone()
+}
+
+/// Looks for adb again on the next use (after ThorBro downloaded one).
+pub fn forget_adb_path() {
+    *ADB_PATH.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 /// Creates a `Command` for `program` that doesn't open a console window on Windows.
@@ -271,6 +278,9 @@ pub struct Device {
     pub message: String,
     /// Connected over wireless debugging (Wi-Fi), not USB.
     pub wireless: bool,
+    /// For the first-run setup card: `ready`, `no_adb`, `no_device`, `unauthorized`, `offline`,
+    /// `no_permissions`, `many` or `other`.
+    pub state: &'static str,
 }
 
 /// Asks adb whether a Thor is connected and returns a user-facing status text.
@@ -281,7 +291,7 @@ pub struct Device {
 pub fn device_status() -> Device {
     let output = run(&["devices"]);
     if !output.ok && output.stdout.is_empty() {
-        return Device { connected: false, message: adb_missing_message().into(), wireless: false };
+        return Device { connected: false, message: adb_missing_message().into(), wireless: false, state: "no_adb" };
     }
     // Output looks like: "List of devices attached\n<serial>\t<state>\n..."
     let devices: Vec<(String, String)> = output
@@ -298,15 +308,15 @@ pub fn device_status() -> Device {
             _ => None,
         };
     }
-    let not_connected = |message: String| Device { connected: false, message, wireless: false };
+    let not_connected = |message: String, state: &'static str| Device { connected: false, message, wireless: false, state };
     match pick {
         Pick::Use(serial) => {
             let model = sh("getprop ro.product.model").stdout.trim().to_string();
             let wireless = is_wireless(&serial);
             let name = if model.is_empty() { "Thor".to_string() } else { model };
-            Device { connected: true, message: if wireless { format!("{name} (Wi-Fi)") } else { name }, wireless }
+            Device { connected: true, message: if wireless { format!("{name} (Wi-Fi)") } else { name }, wireless, state: "ready" }
         }
-        Pick::Many => not_connected("More than one Android device found – unplug the others".into()),
+        Pick::Many => not_connected("More than one Android device found – unplug the others".into(), "many"),
         Pick::NotReady(state) => {
             if !devices.iter().any(|(serial, _)| is_wireless(serial)) {
                 if let Some(address) = crate::settings::load().wifi_address {
@@ -314,9 +324,11 @@ pub fn device_status() -> Device {
                 }
             }
             match state.as_deref() {
-                None => not_connected("No Thor found – is the cable plugged in and USB debugging on?".into()),
-                Some("unauthorized") => not_connected("Confirm the USB debugging prompt on the Thor".into()),
-                Some(other) => not_connected(format!("Thor status: {other}")),
+                None => not_connected("No Thor found – is the cable plugged in and USB debugging on?".into(), "no_device"),
+                Some("unauthorized") => not_connected("Confirm the USB debugging prompt on the Thor".into(), "unauthorized"),
+                Some("offline") => not_connected("Thor status: offline. Unplug the cable and plug it in again.".into(), "offline"),
+                Some(state) if state.contains("permission") => not_connected("No permission to use the Thor over USB (udev rules)".into(), "no_permissions"),
+                Some(other) => not_connected(format!("Thor status: {other}"), "other"),
             }
         }
     }

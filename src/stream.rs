@@ -245,7 +245,11 @@ fn scrcpy() -> Option<PathBuf> {
             }
         }
     }
-    crate::util::which("scrcpy")
+    crate::util::which("scrcpy").or_else(|| {
+        // Downloaded by the first-run setup (toolsetup.rs).
+        let dir = crate::toolsetup::tools_dir()?.join("scrcpy");
+        ["scrcpy", "scrcpy.exe"].iter().map(|n| dir.join(n)).find(|p| p.is_file())
+    })
 }
 
 /// A scrcpy `Command` with both output pipes captured and no console window on Windows.

@@ -92,6 +92,8 @@
   const handlers = {
     device: () => ({ ...H.device }),
     cleanup_scan: ({ root }) => { H.cleanupRoot = root; return JSON.parse(JSON.stringify(H.cleanup || { root, files: 0, bytes: 0, systems: [], duplicates: [], broken: [], junk: [], hash_skipped: 0 })); },
+    setup_check: () => JSON.parse(JSON.stringify(H.setupCheck || { os: "linux", adb: { found: true, version: "Android Debug Bridge version 1.0.41", path: "/usr/bin/adb", downloaded: false }, scrcpy: { found: true, version: "scrcpy 3.1", path: "/usr/bin/scrcpy", downloaded: false }, usb_problems: [], tools_dir: "/x/tools" })),
+    setup_download: ({ tool }) => { H.setupDownloaded = tool; if (H.setupCheck) { H.setupCheck[tool === "adb" ? "adb" : "scrcpy"].found = true; } return { found: true, version: "x", path: "/x", downloaded: true }; },
     setup_candidates: () => JSON.parse(JSON.stringify(H.setupCands || [])),
     setup_backups: () => JSON.parse(JSON.stringify(H.setupBackups || [])),
     setup_backup: ({ ids }) => { H.setupMade = ids; return { path: "/x/b.zip", name: "ThorBro-setup-test.zip", size: 10, modified: 0 }; },

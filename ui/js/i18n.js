@@ -140,6 +140,22 @@ const DE = {
   "(Windows).": "(Windows).", ", AMD": ", AMD", "NVIDIA": "NVIDIA", "Fast Sync": "Fast Sync", "Enhanced Sync": "Enhanced Sync",
   "The data the ThorBro app on the Thor needs to start PC games: PC name, host ID, addresses, port and game names. No passwords or keys. Format: docs/STREAM-PROFILE.md.": "Die Daten, die die ThorBro-App auf dem Thor braucht, um PC-Spiele zu starten: PC-Name, Host-ID, Adressen, Port und Spielnamen. Keine Passwörter oder Schlüssel. Format: docs/STREAM-PROFILE.md.",
 
+  // ---- first-run setup card
+  "Let's connect your Thor": "Verbinden wir deinen Thor", "Hide": "Ausblenden", "Optional: screen mirroring": "Optional: Bildschirmspiegelung",
+  "adb (talks to the Thor)": "adb (spricht mit dem Thor)", "not found": "nicht gefunden", "Download adb": "adb herunterladen", "Download scrcpy": "scrcpy herunterladen",
+  "Downloading … this can take a minute": "Lade herunter … das kann eine Minute dauern", "Check again": "Erneut prüfen",
+  "ThorBro downloads Google's official Android platform-tools into its own folder. Nothing is installed system-wide. Or install it yourself (see the README) and press Check again.": "ThorBro lädt die offiziellen Android-Platform-Tools von Google in seinen eigenen Ordner. Es wird nichts systemweit installiert. Oder installiere adb selbst (siehe README) und drücke Erneut prüfen.",
+  "scrcpy (shows the Thor's screens on this PC, optional)": "scrcpy (zeigt die Bildschirme des Thor auf diesem PC, optional)",
+  "Open Settings → About device and tap Build number 7 times.": "Öffne Einstellungen → Über das Gerät und tippe 7-mal auf Build-Nummer.",
+  "Open Settings → System → Developer options and turn on USB debugging.": "Öffne Einstellungen → System → Entwickleroptionen und schalte USB-Debugging ein.",
+  "Connect the Thor to this PC with a USB cable that can carry data.": "Verbinde den Thor mit einem USB-Kabel, das auch Daten überträgt, mit diesem PC.",
+  "On the Thor tick “Always allow from this computer” and tap OK.": "Hake auf dem Thor „Immer von diesem Computer zulassen“ an und tippe auf OK.",
+  "The Thor is waiting for your OK on its screen.": "Der Thor wartet auf dein OK auf seinem Bildschirm.",
+  "The Thor is listed but offline. Unplug the cable and plug it in again.": "Der Thor wird gelistet, ist aber offline. Zieh das Kabel ab und steck es wieder an.",
+  "More than one Android device is attached. Unplug the others.": "Es sind mehrere Android-Geräte angeschlossen. Zieh die anderen ab.",
+  "No Thor found yet. Do these steps once:": "Noch kein Thor gefunden. Mach diese Schritte einmal:",
+  "adb is ready.": "adb ist bereit.", "scrcpy is ready.": "scrcpy ist bereit.",
+
   // ---- common toasts, dialog titles and buttons
   "OK": "OK", "Remove": "Entfernen", "Use this folder": "Diesen Ordner verwenden", "Import": "Importieren", "Scan": "Scannen", "Reload": "Neu laden",
   "Open Files": "Dateien öffnen", "Open profiles folder": "Profilordner öffnen", "Choose folder…": "Ordner wählen …", "Create login": "Login anlegen", "Restart Sunshine now": "Sunshine jetzt neu starten",
