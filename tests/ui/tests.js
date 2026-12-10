@@ -457,6 +457,37 @@
       document.querySelectorAll(".toast").forEach((t) => t.remove());
     }
 
+    // ---- Screenshots and recordings (shots.js): gallery, take, copy to PC, trash only after a clean copy
+    {
+      H.shots = [
+        { path: "/sdcard/Pictures/Screenshots/a.png", name: "a.png", size: 1000, mtime: 200, video: false },
+        { path: "/sdcard/Movies/rec.mp4", name: "rec.mp4", size: 5000, mtime: 100, video: true },
+      ];
+      H.shotDisplays = ["111", "222"];
+      openShots();
+      await until(() => S.modalOpen && document.querySelectorAll(".shot").length === 2);
+      check("screenshots: lists pictures and recordings, one 'Take screenshot' button per screen", document.querySelectorAll(".shots-take").length === 2 && /video/.test(document.querySelectorAll(".shot-img")[1].textContent));
+      document.querySelectorAll(".shots-take")[1].click();
+      await until(() => H.shotTaken === "222");
+      check("screenshots: 'Take screenshot' of screen 2 sends that screen id", H.shotTaken === "222");
+      check("screenshots: Copy to PC is disabled until something is ticked", $("#shots-copy").disabled);
+      document.querySelector(".shot input").click();
+      check("screenshots: ticking enables Copy to PC", !$("#shots-copy").disabled);
+      $("#shots-trash").click();
+      const dlgOpen = T.dialog.open;
+      T.dialog.open = async () => "/pc/shots";
+      H.calls.length = 0;
+      $("#shots-copy").click();
+      await until(() => callsOf("enqueue").length === 1);
+      T.dialog.open = dlgOpen;
+      check("screenshots: the ticked picture is copied to the chosen PC folder", callsOf("enqueue")[0].args.jobs.length === 1 && callsOf("enqueue")[0].args.jobs[0].src === "/sdcard/Pictures/Screenshots/a.png" && callsOf("enqueue")[0].args.jobs[0].pull);
+      check("screenshots: nothing is trashed before the copy finished", callsOf("trash_paths").length === 0);
+      H.emit("transfer", { busy: false, text: "Done", detail: "", fraction: 1, dests: [], error: null, cancellable: false, cancelled: false, index: 1, count: 1 });
+      await until(() => callsOf("trash_paths").length === 1);
+      check("screenshots: after a clean copy they go to the Trash (not deleted)", callsOf("trash_paths")[0].args.paths.join() === "/sdcard/Pictures/Screenshots/a.png");
+      document.querySelectorAll(".toast").forEach((t) => t.remove());
+    }
+
     // ---- Send over Wi-Fi (lansend.js): find the Thor, check the code, send, "kept both"
     {
       H.lanFound = [{ name: "ThorBro-Thor", addr: "192.168.1.20:41234", api: 2 }];

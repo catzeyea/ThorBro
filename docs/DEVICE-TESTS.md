@@ -106,6 +106,11 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 4.6 | Open the Thor app's logs in the Log tab. | `ThorBro/logs` entries listed. | |
 | 4.7 | Start with a newer release available. | Start shows a hint with a link. Nothing is downloaded. | |
 
+### Screenshots and recordings
+- [ ] Start, *Screenshots and recordings …*: your screenshots show with thumbnails; recordings show as "video". If a folder is missing, tell us where the Thor keeps them.
+- [ ] *Take screenshot* (each screen): a new PNG appears; the second screen shows the second screen, not a copy of the first.
+- [ ] Tick two, *Copy to PC …* with *move to Trash*: files arrive on the PC, then vanish from the Thor and are in *Trash*.
+
 ### Send over Wi-Fi (no adb)
 - [ ] Thor app: ThorBro tab, *Start receiving*. PC: Start, *Send over Wi-Fi (no adb) …*, *Find my Thor*. The Thor appears (if not, type the address from the Thor).
 - [ ] Wrong code: the message says so. Right code, add a file and a folder: they arrive in `Download` (and below the folder you typed).
