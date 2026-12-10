@@ -91,6 +91,15 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 5.5 | Linux/Wayland: add a Thor file to the File pool, *Copy to PC…*. | File arrives on the PC. | |
 | 5.6 | Windows: unplug and replug without the Google USB driver. | Message explains the driver. | |
 
+## 6. Start page checks
+
+| # | Do | Expected | Result |
+|---|---|---|---|
+| 6.1 | Start, with Eden (or another Switch emulator) that has keys and firmware installed. | The Switch block shows "keys, firmware and BIOS look ready". | |
+| 6.2 | Rename `prod.keys` on the Thor temporarily, press F5 / reconnect. | A warning chip "prod.keys missing" with a hint in its tooltip. Rename it back. | |
+| 6.3 | Same for PS2 BIOS (`files/bios`), Vita3K firmware, Cemu `keys.txt`. | Right chip, or "ready" when present. Note any emulator whose real location differs. | |
+| 6.4 | *Copy debug info* on Start, paste it. | Version, OS, adb/scrcpy, device, folders; no user name, home path or serial number. | |
+
 ## Honest status
 
 After each run, update the *Verified on a real Thor* table in the [README](../README.md#status).
