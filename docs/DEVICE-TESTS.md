@@ -100,6 +100,15 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | 6.3 | Same for PS2 BIOS (`files/bios`), Vita3K firmware, Cemu `keys.txt`. | Right chip, or "ready" when present. Note any emulator whose real location differs. | |
 | 6.4 | *Copy debug info* on Start, paste it. | Version, OS, adb/scrcpy, device, folders; no user name, home path or serial number. | |
 
+## 7. Library cleanup
+
+| # | Do | Expected | Result |
+|---|---|---|---|
+| 7.1 | Start → *Clean up the library …* on your real games folder. | Scan finishes (note the time for N files), sizes per console are plausible. | |
+| 7.2 | Copy one ROM twice under another name into the same console folder. Scan again. | Shown as "Identical content". Tick the copy → Move to Trash → it is in the Trash tab. | |
+| 7.3 | Put a truncated zip (cut a copy in half) and an empty `.7z` into a console folder. | Both listed as broken with a reason; good archives are not listed. | |
+| 7.4 | Add `readme.txt` next to games, and one inside a DOS game folder. | Only the first is listed as junk. `systeminfo.txt` never. | |
+
 ## Honest status
 
 After each run, update the *Verified on a real Thor* table in the [README](../README.md#status).

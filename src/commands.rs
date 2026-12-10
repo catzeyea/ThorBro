@@ -399,6 +399,13 @@ pub async fn bios_check() -> CmdResult<Vec<crate::bioscheck::ConsoleCheck>> {
     run_blocking(crate::bioscheck::check).await
 }
 
+/// Library cleanup: sizes per console, duplicates, broken archives and junk in a games folder
+/// (`cleanup.rs`). Only reports; the UI moves what the user ticks to the Trash.
+#[tauri::command]
+pub async fn cleanup_scan(root: String) -> CmdResult<crate::cleanup::Report> {
+    run_blocking(move || crate::cleanup::scan(&root)).await
+}
+
 /// "Copy debug info": the text block for bug reports (`debuginfo.rs`). `errors` are the UI's recent
 /// error messages; personal paths and the device serial are stripped.
 #[tauri::command]
