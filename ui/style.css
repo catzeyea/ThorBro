@@ -1181,3 +1181,7 @@ b.warn { color: var(--warn, #e0a030); }
 .setup-steps { margin: 4px 0 8px 22px; padding: 0; font-size: 14px; }
 .setup-steps li { padding: 2px 0; }
 .setup-steps li.now { font-weight: 700; color: #F0A94B; }
+
+/* Save watch badge (saves-watch.js) */
+.tab-badge { margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; background: var(--accent, #c9a227); color: #111; }
+.saves-watch { display: block; margin-top: 4px; font-size: 12px; }

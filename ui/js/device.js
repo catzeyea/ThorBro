@@ -56,6 +56,7 @@ async function pollDeviceOnce(force) {
     if (device.connected) { await loadPlaces(true); checkPins(); if (UPDATES.checkedPc) checkUpdates(); } // checkPins: pins.js; checkUpdates: update.js (the Thor app's version)
     else { S.entries = []; FM.status = "offline"; clearDirCache(); renderFiles(); updateLibHint(); }
     if (S.tab === "saves") refreshCards();
+    if (typeof watchSaves === "function") (device.connected ? watchSaves() : renderWatchBadge()); // saves-watch.js (opt-in)
     if (S.tab === "stream" && PCS.sub !== "mirror") pcThorApps();
   }
 }

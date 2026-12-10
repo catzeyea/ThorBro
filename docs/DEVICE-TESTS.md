@@ -110,6 +110,9 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 - [ ] Plug in a phone with USB debugging next to the Thor: the pill says "2 devices"; clicking lists both with model and "in use".
 - [ ] Pick the phone: Files/Status show the phone. Restart ThorBro: still the phone. *Choose automatically*: back to the default.
 
+### Save watch
+- [ ] Saves tab: tick *Check for newer saves when the Thor connects*. Play a game on the Thor so its save is newer, replug: a number appears on the Saves tab, the tooltip says which side is newer. Nothing was copied.
+
 ### Send over Wi-Fi (no adb)
 - [ ] Thor app: ThorBro tab, *Start receiving*. PC: Start, *Send over Wi-Fi (no adb) …*, *Find my Thor*. The Thor appears (if not, type the address from the Thor).
 - [ ] Wrong code: the message says so. Right code, add a file and a folder: they arrive in `Download` (and below the folder you typed).
