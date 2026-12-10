@@ -91,6 +91,7 @@
   };
   const handlers = {
     device: () => ({ ...H.device }),
+    cleanup_scan: ({ root }) => { H.cleanupRoot = root; return JSON.parse(JSON.stringify(H.cleanup || { root, files: 0, bytes: 0, systems: [], duplicates: [], broken: [], junk: [], hash_skipped: 0 })); },
     bios_check: () => JSON.parse(JSON.stringify(H.bios || [])),
     debug_info: (args) => { H.debugArgs = args; return "ThorBro 0.0.0\nDevice: fake"; },
     wifi_address: () => H.wifiAddress || null,

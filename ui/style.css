@@ -1135,3 +1135,16 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 /* PS2 memory card sync: what changes per game */
 ul.card-diff { margin: 2px 0 4px; padding-left: 20px; max-height: 120px; overflow: auto; }
 b.warn { color: var(--warn, #e0a030); }
+
+/* Library cleanup dialog (js/cleanup.js) */
+.cleanup { gap: 14px; }
+.cleanup-sec h3 { margin: 0 0 4px; font-size: 15px; }
+.cleanup-sec > p { margin: 0 0 6px; font-size: 13px; }
+.cleanup-size-row { display: grid; grid-template-columns: 140px 1fr 170px; gap: 10px; align-items: center; font-size: 13px; padding: 2px 0; }
+.cleanup-bar { background: rgba(239, 231, 210, 0.12); height: 8px; border-radius: 4px; overflow: hidden; }
+.cleanup-bar i { display: block; height: 100%; background: var(--ink); opacity: 0.7; }
+.cleanup-group { border: var(--line) solid rgba(239, 231, 210, 0.2); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
+.cleanup-group-head { font-size: 12px; color: var(--mute); margin-bottom: 2px; }
+.cleanup-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; cursor: pointer; }
+.cleanup-path { overflow-wrap: anywhere; }
+.cleanup-size { white-space: nowrap; }

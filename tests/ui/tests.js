@@ -426,6 +426,37 @@
     check("Wi-Fi: Forget clears the address", !H.wifiAddress);
     document.querySelectorAll(".toast").forEach((t) => t.remove());
 
+    // ---- Library cleanup (cleanup.js): preview, tick, Move to Trash
+    {
+      const savedLibs = S.libs;
+      S.libs = [{ path: "/sdcard/ROMs", label: "ROMs", systems: {}, total: 0, custom: false }];
+      H.cleanup = {
+        root: "/sdcard/ROMs", files: 5, bytes: 3000, hash_skipped: 0,
+        systems: [{ folder: "psp", files: 3, bytes: 2500 }, { folder: "nes", files: 2, bytes: 500 }],
+        duplicates: [{ kind: "identical", files: [{ path: "/sdcard/ROMs/psp/A.iso", size: 1000 }, { path: "/sdcard/ROMs/psp/A (2).iso", size: 1000 }] }],
+        broken: [{ path: "/sdcard/ROMs/nes/b.zip", size: 10, reason: "zip is cut off" }],
+        junk: [{ path: "/sdcard/ROMs/nes/readme.txt", size: 5 }],
+      };
+      H.calls.length = 0;
+      openCleanup();
+      await until(() => S.modalOpen && document.querySelectorAll(".cleanup-row").length === 4);
+      check("cleanup: scans the games folder and lists sizes, duplicates, broken archives and junk",
+        H.cleanupRoot === "/sdcard/ROMs" && document.querySelectorAll(".cleanup-size-row").length === 2 && document.querySelectorAll(".cleanup-group").length === 1);
+      check("cleanup: nothing is ticked and 'Move to Trash' is disabled", $("#cleanup-trash").disabled && !document.querySelector("input.cleanup-pick:checked"));
+      document.querySelector(".cleanup-group .flat").click(); // tick all but the first
+      document.querySelectorAll("input.cleanup-pick")[3].click(); // the junk file
+      check("cleanup: 'Tick all but the first' keeps one file of a group", [...document.querySelectorAll("input.cleanup-pick")].filter((i) => i.checked).map((i) => i.dataset.path).join() === "/sdcard/ROMs/psp/A (2).iso,/sdcard/ROMs/nes/readme.txt");
+      $("#cleanup-trash").click();
+      await until(() => callsOf("trash_paths").length === 1);
+      check("cleanup: only the ticked files go to the Trash (not deleted)", callsOf("trash_paths")[0].args.paths.join() === "/sdcard/ROMs/psp/A (2).iso,/sdcard/ROMs/nes/readme.txt");
+      await until(() => callsOf("cleanup_scan").length === 2);
+      $("#cleanup-close").click();
+      await until(() => !S.modalOpen);
+      S.libs = savedLibs;
+      H.cleanup = null;
+      document.querySelectorAll(".toast").forEach((t) => t.remove());
+    }
+
     // ---- Copy debug info (debuginfo.js): the report is copied, or shown in a dialog if the clipboard is blocked
     rememberError("fake failure for the report");
     $("#btn-debug").click();

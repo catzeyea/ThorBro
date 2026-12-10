@@ -15,6 +15,7 @@ mod adb;
 mod art;
 mod bioscheck;
 mod catalog;
+mod cleanup;
 mod cli;
 mod commands;
 mod debuginfo;
@@ -100,6 +101,7 @@ fn main() {
             commands::scan_folder,
             commands::search_files,
             commands::bios_check,
+            commands::cleanup_scan,
             commands::debug_info,
             commands::log_start,
             commands::log_stop,

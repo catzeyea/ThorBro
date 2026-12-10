@@ -57,6 +57,11 @@ function renderStart() {
     const add = el(`<button type="button" class="add-console">+ Add a console or a folder</button>`);
     add.onclick = addConsoleDialog;
     list.append(add);
+    if (S.libs.length) {
+      const cleanup = el(`<button type="button" class="add-console cleanup-open" title="Sizes, duplicates, broken archives and junk">Clean up the library …</button>`);
+      cleanup.onclick = () => openCleanup(); // cleanup.js
+      list.append(cleanup);
+    }
   }
   let empty = "";
   if (!S.connected) empty = "Connect your Thor to see its games.";
