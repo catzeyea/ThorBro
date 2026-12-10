@@ -65,6 +65,18 @@ pub async fn device() -> CmdResult<adb::Device> {
     run_blocking(|| Ok(adb::device_status())).await
 }
 
+/// Remembers which adb device to use when several are attached (`None` = back to automatic).
+#[tauri::command]
+pub async fn device_choose(serial: Option<String>) -> CmdResult<adb::Device> {
+    run_blocking(move || {
+        let mut current = settings::load();
+        current.adb_serial = serial.filter(|s| !s.trim().is_empty());
+        settings::save(&current)?;
+        Ok(adb::device_status())
+    })
+    .await
+}
+
 /// The remembered Wi-Fi address of the Thor (`None` = USB only).
 #[tauri::command]
 pub fn wifi_address() -> Option<String> {

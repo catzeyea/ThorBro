@@ -79,7 +79,7 @@ function renderSetupCard() {
     parts[parts.length - 1].textContent = state === "unauthorized" ? "The Thor is waiting for your OK on its screen."
       : state === "offline" ? "The Thor is listed but offline. Unplug the cable and plug it in again."
       : state === "no_permissions" ? "Linux isn't allowed to use the Thor over USB. Install the udev rules (Arch: android-udev, Debian/Ubuntu: android-sdk-platform-tools-common) and plug it in again."
-      : state === "many" ? "More than one Android device is attached. Unplug the others."
+      : state === "many" ? "More than one Android device is attached. Click the pill at the top right to choose the Thor."
       : "No Thor found yet. Do these steps once:";
     if (state !== "many" && state !== "no_permissions") parts.push(list);
     if (check.os === "windows") {

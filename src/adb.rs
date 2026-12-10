@@ -146,7 +146,13 @@ enum Pick {
     NotReady(Option<String>),
 }
 
-fn pick_device(devices: &[(String, String)]) -> Pick {
+/// `preferred` is the serial the user chose in the picker: it wins when it is ready.
+fn pick_device(devices: &[(String, String)], preferred: Option<&str>) -> Pick {
+    if let Some(want) = preferred {
+        if devices.iter().any(|(serial, state)| serial == want && state == "device") {
+            return Pick::Use(want.to_string());
+        }
+    }
     let ready: Vec<&String> = devices.iter().filter(|(_, state)| state == "device").map(|(serial, _)| serial).collect();
     let (wireless, usb): (Vec<&String>, Vec<&String>) = ready.into_iter().partition(|serial| is_wireless(serial));
     match (usb.as_slice(), wireless.as_slice()) {
@@ -281,6 +287,22 @@ pub struct Device {
     /// For the first-run setup card: `ready`, `no_adb`, `no_device`, `unauthorized`, `offline`,
     /// `no_permissions`, `many` or `other`.
     pub state: &'static str,
+    /// Every adb device when there are two or more (so the UI can offer a choice, issue #99);
+    /// empty with one or none.
+    pub devices: Vec<DeviceEntry>,
+}
+
+/// One entry of `adb devices` for the device picker.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+pub struct DeviceEntry {
+    pub serial: String,
+    /// adb's state: `device`, `unauthorized`, `offline` …
+    pub state: String,
+    /// `ro.product.model`, empty when the device isn't ready.
+    pub model: String,
+    pub wireless: bool,
+    /// ThorBro currently talks to this one.
+    pub active: bool,
 }
 
 /// Asks adb whether a Thor is connected and returns a user-facing status text.
@@ -291,7 +313,7 @@ pub struct Device {
 pub fn device_status() -> Device {
     let output = run(&["devices"]);
     if !output.ok && output.stdout.is_empty() {
-        return Device { connected: false, message: adb_missing_message().into(), wireless: false, state: "no_adb" };
+        return Device { connected: false, message: adb_missing_message().into(), wireless: false, state: "no_adb", devices: vec![] };
     }
     // Output looks like: "List of devices attached\n<serial>\t<state>\n..."
     let devices: Vec<(String, String)> = output
@@ -301,22 +323,24 @@ pub fn device_status() -> Device {
         .filter_map(|line| line.split_once('\t'))
         .map(|(serial, state)| (serial.trim().to_string(), state.trim().to_string()))
         .collect();
-    let pick = pick_device(&devices);
+    let preferred = crate::settings::load().adb_serial;
+    let pick = pick_device(&devices, preferred.as_deref());
     if let Ok(mut serial) = SERIAL.lock() {
         *serial = match &pick {
             Pick::Use(chosen) => Some(chosen.clone()),
             _ => None,
         };
     }
-    let not_connected = |message: String, state: &'static str| Device { connected: false, message, wireless: false, state };
+    let entries = if devices.len() >= 2 { device_entries(&devices, &pick) } else { vec![] };
+    let not_connected = |message: String, state: &'static str| Device { connected: false, message, wireless: false, state, devices: entries.clone() };
     match pick {
         Pick::Use(serial) => {
             let model = sh("getprop ro.product.model").stdout.trim().to_string();
             let wireless = is_wireless(&serial);
             let name = if model.is_empty() { "Thor".to_string() } else { model };
-            Device { connected: true, message: if wireless { format!("{name} (Wi-Fi)") } else { name }, wireless, state: "ready" }
+            Device { connected: true, message: if wireless { format!("{name} (Wi-Fi)") } else { name }, wireless, state: "ready", devices: entries.clone() }
         }
-        Pick::Many => not_connected("More than one Android device found – unplug the others".into(), "many"),
+        Pick::Many => not_connected("More than one Android device found – choose one (click here)".into(), "many"),
         Pick::NotReady(state) => {
             if !devices.iter().any(|(serial, _)| is_wireless(serial)) {
                 if let Some(address) = crate::settings::load().wifi_address {
@@ -332,6 +356,35 @@ pub fn device_status() -> Device {
             }
         }
     }
+}
+
+/// Models seen per serial, so a poll every 3 s doesn't ask each device again.
+static MODELS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// The picker list: every device with its model (asked once per serial) and which one is used.
+fn device_entries(devices: &[(String, String)], pick: &Pick) -> Vec<DeviceEntry> {
+    let active = if let Pick::Use(serial) = pick { Some(serial.as_str()) } else { None };
+    devices
+        .iter()
+        .map(|(serial, state)| {
+            let cached = MODELS.lock().ok().and_then(|m| m.iter().find(|(s, _)| s == serial).map(|(_, model)| model.clone()));
+            let model = match cached {
+                Some(model) => model,
+                None if state == "device" => {
+                    let out = cmd(adb_path()).args(["-s", serial, "shell", "getprop", "ro.product.model"]).stdin(Stdio::null()).output();
+                    let model = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+                    if !model.is_empty() {
+                        if let Ok(mut m) = MODELS.lock() {
+                            m.push((serial.clone(), model.clone()));
+                        }
+                    }
+                    model
+                }
+                None => String::new(),
+            };
+            DeviceEntry { serial: serial.clone(), state: state.clone(), model, wireless: is_wireless(serial), active: active == Some(serial.as_str()) }
+        })
+        .collect()
 }
 
 /// Hint shown when adb can't be started at all. Windows users get the bundled `tools` folder hint.
@@ -426,14 +479,20 @@ mod tests {
 
     #[test]
     fn usb_wins_over_wifi_and_two_devices_are_refused() {
-        assert_eq!(pick_device(&devices(&[("R5CT1", "device")])), Pick::Use("R5CT1".into()));
-        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device"), ("R5CT1", "device")])), Pick::Use("R5CT1".into()));
-        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device")])), Pick::Use("192.168.1.5:5555".into()));
-        assert_eq!(pick_device(&devices(&[("R5CT1", "device"), ("PHONE2", "device")])), Pick::Many);
-        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device"), ("192.168.1.6:5555", "device")])), Pick::Many);
-        assert_eq!(pick_device(&devices(&[("R5CT1", "unauthorized")])), Pick::NotReady(Some("unauthorized".into())));
-        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "offline"), ("R5CT1", "device")])), Pick::Use("R5CT1".into()));
-        assert_eq!(pick_device(&[]), Pick::NotReady(None));
+        assert_eq!(pick_device(&devices(&[("R5CT1", "device")]), None), Pick::Use("R5CT1".into()));
+        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device"), ("R5CT1", "device")]), None), Pick::Use("R5CT1".into()));
+        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device")]), None), Pick::Use("192.168.1.5:5555".into()));
+        assert_eq!(pick_device(&devices(&[("R5CT1", "device"), ("PHONE2", "device")]), None), Pick::Many);
+        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "device"), ("192.168.1.6:5555", "device")]), None), Pick::Many);
+        assert_eq!(pick_device(&devices(&[("R5CT1", "unauthorized")]), None), Pick::NotReady(Some("unauthorized".into())));
+        assert_eq!(pick_device(&devices(&[("192.168.1.5:5555", "offline"), ("R5CT1", "device")]), None), Pick::Use("R5CT1".into()));
+        assert_eq!(pick_device(&[], None), Pick::NotReady(None));
+        // the user's choice wins when it is ready, and is ignored when it isn't
+        let two = devices(&[("R5CT1", "device"), ("PHONE2", "device")]);
+        assert_eq!(pick_device(&two, Some("PHONE2")), Pick::Use("PHONE2".into()));
+        assert_eq!(pick_device(&two, Some("GONE")), Pick::Many);
+        assert_eq!(pick_device(&devices(&[("R5CT1", "device"), ("192.168.1.5:5555", "device")]), Some("192.168.1.5:5555")), Pick::Use("192.168.1.5:5555".into()));
+        assert_eq!(pick_device(&devices(&[("PHONE2", "offline"), ("R5CT1", "device")]), Some("PHONE2")), Pick::Use("R5CT1".into()));
     }
 
     #[test]

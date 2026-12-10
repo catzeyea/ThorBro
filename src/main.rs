@@ -134,6 +134,7 @@ fn main() {
             commands::game_status,
             commands::plan_sync,
             commands::wifi_address,
+            commands::device_choose,
             commands::wifi_switch,
             commands::wifi_pair,
             commands::wifi_connect,
