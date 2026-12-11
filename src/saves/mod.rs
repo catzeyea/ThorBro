@@ -31,6 +31,7 @@ pub mod setup;
 mod snapshot;
 mod sync;
 mod transfer;
+pub mod wifi;
 
 pub use ai::{ai_pick, AiPick};
 pub use config::{backups_root, get_game, load_games, mark_synced, migrate_games, save_games, slug, state_dir, tag_games, GameCfg, Games};

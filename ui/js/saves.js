@@ -35,6 +35,7 @@ function refreshCards() {
 
 $("#btn-add-game").onclick = () => addSaveWizard(""); // saves-add.js
 $("#btn-sync-all").onclick = () => openSyncAll(); // saves-all.js
+$("#btn-wifi-saves").onclick = () => openWifiSaves(); // saves-wifi.js
 $("#btn-setup-backup").onclick = () => openSetupBackup(); // setup-backup.js
 
 // ---------------------------------------------------------------- Game card
