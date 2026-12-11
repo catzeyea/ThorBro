@@ -796,7 +796,14 @@ fn push_one(app: &AppHandle, queue: &SharedQueue, src: &Path, dest: &str, more: 
     report_busy(app, format!("Copying {target_name} ({})", human(total)), format!("to {dest}{more}"), 0.0);
 
     // A folder is pushed *into* dest/, a file directly to its target path.
-    let push_to = if src.is_dir() { format!("{dest_trimmed}/") } else { target.clone() };
+    // A single file goes to `<target>.part` first and is renamed after the size check, so a
+    // dropped cable or a cancel never leaves a half file under the real name.
+    let part = format!("{target}.part");
+    let is_file = !src.is_dir();
+    if is_file {
+        let _ = delete(&part); // leftover of an earlier interrupted copy
+    }
+    let push_to = if src.is_dir() { format!("{dest_trimmed}/") } else { part.clone() };
     // `_temp_dir` keeps the temporary symlink folder alive until the end of this function.
     // (A name starting with `_` tells the compiler "unused on purpose", but unlike plain `_`
     // the value is *not* dropped immediately.)
@@ -806,19 +813,44 @@ fn push_one(app: &AppHandle, queue: &SharedQueue, src: &Path, dest: &str, more: 
     // Progress: regularly check how much already arrived on the Thor.
     let started = Instant::now();
     let cancelled = wait_with_polling(&mut child, PUSH_SLEEP, PUSH_POLL_INTERVAL, || is_cancelled(queue), || {
-        let done = remote_size(&target).min(total);
+        let done = remote_size(if is_file { &part } else { &target }).min(total);
         let (detail, fraction) = transfer_detail(done, total, started);
         report_busy(app, format!("Copying {target_name}"), format!("{detail}{more}"), fraction);
     });
     if cancelled {
-        return Err(JobError::Cancelled(clean_up_partial(&target)));
+        return Err(JobError::Cancelled(clean_up_partial(if is_file { &part } else { &target })));
     }
 
     match child.wait_with_output() {
-        Ok(output) if output.status.success() => Ok(()),
-        Ok(output) => Err(JobError::Failed(transfer_error(&name, &output))),
-        Err(e) => Err(JobError::Failed(format!("{name}: {e}"))),
+        Ok(output) if output.status.success() => {}
+        Ok(output) => {
+            if is_file {
+                let _ = delete(&part);
+            }
+            return Err(JobError::Failed(transfer_error(&name, &output)));
+        }
+        Err(e) => {
+            if is_file {
+                let _ = delete(&part);
+            }
+            return Err(JobError::Failed(format!("{name}: {e}")));
+        }
     }
+    if is_file {
+        // Verify the exact size, then give the file its real name.
+        let want = std::fs::metadata(src).map(|m| m.len()).unwrap_or(0);
+        let got = sh(&format!("stat -c %s {} 2>/dev/null", shell_quote(&part)));
+        if got.stdout.trim().parse::<u64>().ok() != Some(want) {
+            let _ = delete(&part);
+            return Err(JobError::Failed(format!("{name}: the copy on the Thor has the wrong size, it was removed")));
+        }
+        let moved = sh(&format!("mv -- {} {}", shell_quote(&part), shell_quote(&target)));
+        if !moved.ok {
+            let _ = delete(&part);
+            return Err(JobError::Failed(format!("{name}: couldn't finish the copy: {}", moved.err_text())));
+        }
+    }
+    Ok(())
 }
 
 /// ES-DE media sync: pushes the contents of the staging folder `job.src` into `job.dest` (existing
