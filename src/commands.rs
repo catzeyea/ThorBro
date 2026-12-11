@@ -1442,6 +1442,24 @@ pub async fn lansend_send(app: AppHandle, addr: String, code: String, paths: Vec
     .await
 }
 
+/// Compares the PC saves with the save backups on the Thor app (which side is newer).
+#[tauri::command]
+pub async fn wifi_saves_compare(addr: String, code: String) -> CmdResult<Vec<saves::wifi::Row>> {
+    run_blocking(move || saves::wifi::compare(&addr, &code)).await
+}
+
+/// Takes the Thor app's backup into the PC save (the old PC save is backed up first). Returns the backup folder.
+#[tauri::command]
+pub async fn wifi_saves_pull(name: String, addr: String, code: String, id: String) -> CmdResult<String> {
+    run_blocking(move || saves::wifi::pull(&name, &addr, &code, &id)).await
+}
+
+/// Sends the PC save to the Thor app as a new backup (nothing is overwritten on the Thor).
+#[tauri::command]
+pub async fn wifi_saves_push(name: String, addr: String, code: String, id: String) -> CmdResult<()> {
+    run_blocking(move || saves::wifi::push(&name, &addr, &code, &id)).await
+}
+
 /// Stops a running Wi-Fi send after the current chunk.
 #[tauri::command]
 pub fn lansend_cancel() {

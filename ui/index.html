@@ -228,7 +228,7 @@
         <p class="dim">Move a save between PC and Thor with one click. Every copy makes a backup first.</p>
         <label class="dim saves-watch" title="When the Thor connects, look at every save in the background (nothing is copied) and show a badge here"><input type="checkbox" id="saves-watch"> Check for newer saves when the Thor connects</label>
       </div>
-      <div class="saves-head-btns"><button id="btn-setup-backup" title="Back up ES-DE gamelists, favorites and emulator settings, or restore them">Backup setup …</button><button id="btn-sync-all" title="Check every save and copy the newer side in one go">Sync all …</button><button class="primary" id="btn-add-game">+ Add a game save</button></div>
+      <div class="saves-head-btns"><button id="btn-setup-backup" title="Back up ES-DE gamelists, favorites and emulator settings, or restore them">Backup setup …</button><button id="btn-wifi-saves" title="Compare your saves with the backups in the Thor app over Wi-Fi (no adb)">Sync over Wi-Fi …</button><button id="btn-sync-all"title="Check every save and copy the newer side in one go">Sync all …</button><button class="primary" id="btn-add-game">+ Add a game save</button></div>
     </div>
     <div id="game-list" class="cards"></div>
     <div id="games-empty" class="empty hidden">
@@ -435,6 +435,7 @@
   <script src="js/cleanup.js"></script>
   <script src="js/media.js"></script>
   <script src="js/lansend.js"></script>
+  <script src="js/saves-wifi.js"></script>
   <script src="js/shots.js"></script>
   <script src="js/compare.js"></script>
   <script src="js/setup-card.js"></script>

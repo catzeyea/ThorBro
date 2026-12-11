@@ -233,6 +233,57 @@ pub fn send(addr: &str, code: &str, items: &[Item], mut on_progress: impl FnMut(
     Ok(sent)
 }
 
+/// A save backup on the Thor (API 2, `GET /backups`).
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct RemoteBackup {
+    pub id: String,
+    pub name: String,
+    /// Unix seconds of the backup.
+    pub time: u64,
+}
+
+/// Reads the answer of `GET /backups`: a list, or an object with a `backups` list. `time` may be
+/// in seconds or milliseconds.
+fn parse_backups(body: &[u8]) -> Vec<RemoteBackup> {
+    let value: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
+    let list = value.as_array().or_else(|| value["backups"].as_array()).cloned().unwrap_or_default();
+    let text = |v: &serde_json::Value| v.as_str().map(String::from).or_else(|| v.as_u64().map(|n| n.to_string()));
+    list.iter()
+        .filter_map(|b| {
+            let id = text(&b["id"])?;
+            let name = text(&b["name"]).or_else(|| text(&b["title"])).unwrap_or_else(|| id.clone());
+            let time = b["time"].as_u64().unwrap_or(0);
+            Some(RemoteBackup { id, name, time: if time > 100_000_000_000 { time / 1000 } else { time } })
+        })
+        .collect()
+}
+
+/// Lists the save backups on the Thor.
+pub fn list_backups(addr: &str, code: &str) -> Result<Vec<RemoteBackup>, String> {
+    let addr = clean_addr(addr)?;
+    let res = request("GET", &addr, "/backups", Some(code), None, None)?;
+    explain_status(res.status)?;
+    Ok(parse_backups(&res.body))
+}
+
+/// Downloads the backup `id` as a zip into `dest`.
+pub fn download_backup(addr: &str, code: &str, id: &str, dest: &Path) -> Result<(), String> {
+    let addr = clean_addr(addr)?;
+    let res = request("GET", &addr, &format!("/backups/zip?id={}", url_encode(id)), Some(code), None, None)?;
+    explain_status(res.status)?;
+    std::fs::write(dest, &res.body).map_err(|e| format!("Couldn't write the download: {e}"))
+}
+
+/// Sends the zip at `zip` to the Thor as backup `id`. The Thor only adds a backup.
+pub fn upload_backup(addr: &str, code: &str, id: &str, zip: &Path) -> Result<(), String> {
+    let addr = clean_addr(addr)?;
+    CANCEL.store(false, Ordering::SeqCst);
+    let mut file = File::open(zip).map_err(|e| format!("Couldn't read the backup: {e}"))?;
+    let len = file.metadata().map_err(|e| e.to_string())?.len();
+    let res = request("PUT", &addr, &format!("/backups/zip?id={}", url_encode(id)), Some(code), Some((&mut file, len)), None)?;
+    explain_status(res.status)
+}
+
 const CANCELLED: &str = "cancelled";
 
 /// A reader and its exact length, for `request`.
@@ -392,6 +443,14 @@ mod tests {
         assert_eq!(clean_addr(" http://192.168.1.2:4000/ ").unwrap(), "192.168.1.2:4000");
         assert!(clean_addr("192.168.1.2").is_err());
         assert!(clean_addr("").is_err());
+    }
+
+    #[test]
+    fn backups_list_accepts_both_shapes_and_time_units() {
+        let a = parse_backups(br#"{"backups":[{"id":"abc","name":"Zelda","time":1700000000000}]}"#);
+        assert_eq!(a, vec![RemoteBackup { id: "abc".into(), name: "Zelda".into(), time: 1_700_000_000 }]);
+        let b = parse_backups(br#"[{"id":7,"time":5}]"#);
+        assert_eq!((b[0].id.as_str(), b[0].name.as_str(), b[0].time), ("7", "7", 5));
     }
 
     #[test]
