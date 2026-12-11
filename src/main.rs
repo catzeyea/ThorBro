@@ -141,6 +141,7 @@ fn main() {
             commands::shots_displays,
             commands::shots_take,
             commands::device_choose,
+            commands::adb_restart,
             commands::wifi_switch,
             commands::wifi_pair,
             commands::wifi_connect,

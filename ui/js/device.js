@@ -76,7 +76,7 @@ async function pickDevice() {
       b.onclick = async () => {
         if (!ready) {
           // Not usable yet: say what to do instead of a dead button, then look again.
-          toast(d.state === "unauthorized" ? "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again." : `This device is ${d.state}. Unplug the cable and plug it in again.`, true);
+          toast(d.state === "authorizing" ? "The device is still authorizing. Wait a few seconds, or choose \"Restart adb\" below." : d.state === "unauthorized" ? "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again." : `This device is ${d.state}. Unplug the cable and plug it in again.`, true);
           pollDevice(true);
           return;
         }
@@ -87,8 +87,9 @@ async function pickDevice() {
       body.append(b);
     }
     box.append(body);
-    const foot = el(`<div class="modal-foot"><button id="device-auto" type="button" class="flat">Choose automatically</button><span style="flex:1"></span><button id="device-pick-close">Close</button></div>`);
+    const foot = el(`<div class="modal-foot"><button id="device-auto" type="button" class="flat">Choose automatically</button><button id="device-restart" type="button" class="flat" title="Stops and starts the adb server. Helps when a device hangs on authorizing or another adb is running.">Restart adb</button><span style="flex:1"></span><button id="device-pick-close">Close</button></div>`);
     $("#device-auto", foot).onclick = async () => { close(); await invoke("device_choose", { serial: null }); await pollDevice(true); };
+    $("#device-restart", foot).onclick = async () => { close(); try { await invoke("adb_restart"); } catch (e) { toast(String(e), true); } await pollDevice(true); }; // → commands::adb_restart
     $("#device-pick-close", foot).onclick = () => close();
     box.append(foot);
   });

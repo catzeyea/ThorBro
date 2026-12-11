@@ -134,6 +134,24 @@ pub fn is_wireless(serial: &str) -> bool {
     serial.contains("._adb-tls-connect.") || serial.rsplit_once(':').is_some_and(|(_, port)| !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// When the first device was seen in the `authorizing` state (a handshake that normally takes a
+/// second), and whether adb was already restarted for it.
+static AUTHORIZING: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+
+/// After this long in `authorizing`, adb is restarted once by itself.
+const AUTHORIZING_RESTART_AFTER: Duration = Duration::from_secs(20);
+
+/// Restarts the adb server (`kill-server`, then `start-server`). This fixes a device stuck in
+/// `authorizing`/`offline`, and an adb server of another version (a system adb, Android Studio)
+/// that the bundled adb keeps fighting with.
+pub fn restart_server() -> Out {
+    let _ = run(&["kill-server"]);
+    if let Ok(mut models) = MODELS.lock() {
+        models.clear();
+    }
+    run(&["start-server"])
+}
+
 /// Which device of `adb devices` ThorBro talks to.
 #[derive(Debug, PartialEq)]
 enum Pick {
@@ -323,6 +341,11 @@ pub fn device_status() -> Device {
         .filter_map(|line| line.split_once('\t'))
         .map(|(serial, state)| (serial.trim().to_string(), state.trim().to_string()))
         .collect();
+    if !devices.iter().any(|(_, state)| state == "authorizing") {
+        if let Ok(mut since) = AUTHORIZING.lock() {
+            *since = None;
+        }
+    }
     let preferred = crate::settings::load().adb_serial;
     let pick = pick_device(&devices, preferred.as_deref());
     if let Ok(mut serial) = SERIAL.lock() {
@@ -351,12 +374,44 @@ pub fn device_status() -> Device {
             match state.as_deref() {
                 None => not_connected("No Thor found – is the cable plugged in and USB debugging on?".into(), "no_device"),
                 Some("unauthorized") => not_connected("Allow USB debugging on the device: tap \"Allow\" in the prompt on its screen".into(), "unauthorized"),
+                Some("authorizing") => {
+                    let restarted = authorizing_tick();
+                    let message = if restarted {
+                        "Device was stuck while authorizing, adb was restarted. Wait a moment or click to restart adb again."
+                    } else {
+                        "Device is authorizing… If this stays, click here and choose \"Restart adb\"."
+                    };
+                    not_connected(message.into(), "authorizing")
+                }
                 Some("offline") => not_connected("Device is offline. Unplug the cable and plug it in again.".into(), "offline"),
                 Some(state) if state.contains("permission") => not_connected("No permission to use the Thor over USB (udev rules)".into(), "no_permissions"),
                 Some(other) => not_connected(format!("Thor status: {other}"), "other"),
             }
         }
     }
+}
+
+/// Called on every poll while a device is `authorizing`: restarts adb once when that lasts too
+/// long. Returns true when it just did.
+fn authorizing_tick() -> bool {
+    let due = {
+        let Ok(mut since) = AUTHORIZING.lock() else { return false };
+        match *since {
+            None => {
+                *since = Some((Instant::now(), false));
+                false
+            }
+            Some((start, false)) if start.elapsed() >= AUTHORIZING_RESTART_AFTER => {
+                *since = Some((start, true));
+                true
+            }
+            _ => false,
+        }
+    };
+    if due {
+        restart_server();
+    }
+    due
 }
 
 /// Models seen per serial, so a poll every 3 s doesn't ask each device again.

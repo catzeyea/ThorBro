@@ -77,6 +77,19 @@ pub async fn device_choose(serial: Option<String>) -> CmdResult<adb::Device> {
     .await
 }
 
+/// "Restart adb": stops and starts the adb server (fixes a device stuck in `authorizing`).
+#[tauri::command]
+pub async fn adb_restart() -> CmdResult<adb::Device> {
+    run_blocking(|| {
+        let out = adb::restart_server();
+        if !out.ok && out.stdout.is_empty() {
+            return Err(format!("Couldn't restart adb: {}", out.stderr.trim()));
+        }
+        Ok(adb::device_status())
+    })
+    .await
+}
+
 /// The remembered Wi-Fi address of the Thor (`None` = USB only).
 #[tauri::command]
 pub fn wifi_address() -> Option<String> {
