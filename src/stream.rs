@@ -549,6 +549,8 @@ impl Streams {
         let wanted: &[u32] = match which {
             "top" | "oben" => &[TOP_DISPLAY],
             "bottom" | "unten" => &[BOTTOM_DISPLAY],
+            // Only the Thor has a second screen; a phone has just display 0.
+            _ if !crate::adb::is_thor() => &[TOP_DISPLAY],
             _ => &[TOP_DISPLAY, BOTTOM_DISPLAY],
         };
         let errors: Vec<String> = wanted

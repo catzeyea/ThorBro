@@ -245,7 +245,11 @@ const DE = {
   "Which device?": "Welches Gerät?", "More than one Android device is attached. ThorBro remembers your choice.": "Es ist mehr als ein Android-Gerät angeschlossen. ThorBro merkt sich deine Wahl.",
   "Choose automatically": "Automatisch wählen",
   "More than one Android device is attached. Click the pill at the top right to choose the Thor.": "Es ist mehr als ein Android-Gerät angeschlossen. Klick oben rechts auf die Anzeige, um den Thor zu wählen.",
-  "Choose a device": "Gerät wählen",
+  "Choose a device": "Gerät wählen", "Allow the device": "Gerät erlauben",
+  "Switch between your Android devices (Thor, phone …). ThorBro remembers your choice.": "Wechsle zwischen deinen Android-Geräten (Thor, Handy …). ThorBro merkt sich deine Wahl.",
+  "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again.": "Schau auf den Bildschirm des Geräts und tippe bei der USB-Debugging-Abfrage auf \"Zulassen\" (\"Immer zulassen\" anhaken). Dann hier nochmal klicken.",
+  "Allow USB debugging on the device: tap \"Allow\" in the prompt on its screen": "USB-Debugging am Gerät erlauben: tippe in der Abfrage auf dem Bildschirm auf \"Zulassen\"",
+  "Device is offline. Unplug the cable and plug it in again.": "Gerät ist offline. Kabel abziehen und wieder einstecken.",
 };
 
 /** Texts with numbers or names: [pattern, replacement]. `$1` … refer to the captures. */
