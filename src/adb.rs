@@ -331,7 +331,8 @@ pub fn device_status() -> Device {
             _ => None,
         };
     }
-    let entries = if devices.len() >= 2 { device_entries(&devices, &pick) } else { vec![] };
+    // The picker also shows a single device that isn't ready (a phone that still has to be allowed).
+    let entries = if devices.len() >= 2 || devices.iter().any(|(_, state)| state != "device") { device_entries(&devices, &pick) } else { vec![] };
     let not_connected = |message: String, state: &'static str| Device { connected: false, message, wireless: false, state, devices: entries.clone() };
     match pick {
         Pick::Use(serial) => {
@@ -349,8 +350,8 @@ pub fn device_status() -> Device {
             }
             match state.as_deref() {
                 None => not_connected("No Thor found – is the cable plugged in and USB debugging on?".into(), "no_device"),
-                Some("unauthorized") => not_connected("Confirm the USB debugging prompt on the Thor".into(), "unauthorized"),
-                Some("offline") => not_connected("Thor status: offline. Unplug the cable and plug it in again.".into(), "offline"),
+                Some("unauthorized") => not_connected("Allow USB debugging on the device: tap \"Allow\" in the prompt on its screen".into(), "unauthorized"),
+                Some("offline") => not_connected("Device is offline. Unplug the cable and plug it in again.".into(), "offline"),
                 Some(state) if state.contains("permission") => not_connected("No permission to use the Thor over USB (udev rules)".into(), "no_permissions"),
                 Some(other) => not_connected(format!("Thor status: {other}"), "other"),
             }
@@ -380,11 +381,30 @@ fn device_entries(devices: &[(String, String)], pick: &Pick) -> Vec<DeviceEntry>
                     }
                     model
                 }
-                None => String::new(),
+                None => listed_model(serial),
             };
             DeviceEntry { serial: serial.clone(), state: state.clone(), model, wireless: is_wireless(serial), active: active == Some(serial.as_str()) }
         })
         .collect()
+}
+
+/// The model adb lists for a device that isn't ready (`adb devices -l` prints `model:Pixel_7`
+/// even while the device is still `unauthorized`), with `_` turned back into spaces.
+fn listed_model(serial: &str) -> String {
+    let out = run(&["devices", "-l"]);
+    out.stdout
+        .lines()
+        .find(|line| line.split_whitespace().next() == Some(serial))
+        .and_then(|line| line.split_whitespace().find_map(|word| word.strip_prefix("model:")))
+        .map(|model| model.replace('_', " "))
+        .unwrap_or_default()
+}
+
+/// Is the device ThorBro talks to an AYN Thor? Other Android devices (a phone, for example) have
+/// one screen only, so the "both screens" button starts just that one.
+pub fn is_thor() -> bool {
+    let out = sh("getprop ro.product.manufacturer; getprop ro.product.model").stdout.to_lowercase();
+    out.contains("ayn") || out.contains("thor")
 }
 
 /// Hint shown when adb can't be started at all. Windows users get the bundled `tools` folder hint.

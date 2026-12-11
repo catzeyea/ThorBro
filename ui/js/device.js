@@ -60,20 +60,26 @@ async function pollDeviceOnce(force) {
     if (S.tab === "stream" && PCS.sub !== "mirror") pcThorApps();
   }
 }
-$("#device").onclick = () => (S.devices && S.devices.length >= 2 ? pickDevice() : pollDevice(true));
+$("#device").onclick = () => (S.devices && S.devices.length ? pickDevice() : pollDevice(true));
 
 /** The device picker (issue #99): shown instead of "check again" when two or more adb devices are attached. */
 async function pickDevice() {
   await modal((box, close) => {
-    box.append(el(`<div class="modal-head"><h2>Which device?</h2><p class="dim">More than one Android device is attached. ThorBro remembers your choice.</p></div>`));
+    box.append(el(`<div class="modal-head"><h2>Which device?</h2><p class="dim">Switch between your Android devices (Thor, phone …). ThorBro remembers your choice.</p></div>`));
     const body = el(`<div class="modal-body device-pick"></div>`);
     for (const d of S.devices) {
       const ready = d.state === "device";
       const b = el(`<button type="button" class="device-option"></button>`);
       b.textContent = `${d.model || "Unknown device"} · ${d.wireless ? "Wi-Fi" : "USB"} · ${d.serial}${d.active ? " · in use" : ""}${ready ? "" : ` · ${d.state}`}`;
-      b.disabled = !ready;
+      b.disabled = false;
       b.classList.toggle("active", d.active);
       b.onclick = async () => {
+        if (!ready) {
+          // Not usable yet: say what to do instead of a dead button, then look again.
+          toast(d.state === "unauthorized" ? "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again." : `This device is ${d.state}. Unplug the cable and plug it in again.`, true);
+          pollDevice(true);
+          return;
+        }
         close();
         try { await invoke("device_choose", { serial: d.serial }); } catch (e) { toast(String(e), true); } // → commands::device_choose
         await pollDevice(true);
@@ -98,8 +104,9 @@ function renderDeviceStatus() {
   $("#status").classList.toggle("on", on);
   $("#device").classList.toggle("on", on);
   const several = S.devices && S.devices.length >= 2;
-  $("#device-text").textContent = on ? `Connected: ${S.deviceMsg}${several ? ` · ${S.devices.length} devices` : ""}` : (several ? "Choose a device" : "Not connected");
+  const waiting = !on && S.devices && S.devices.length === 1; // one device that isn't allowed yet
+  $("#device-text").textContent = on ? `Connected: ${S.deviceMsg}${several ? ` · ${S.devices.length} devices` : ""}` : (several ? "Choose a device" : (waiting ? "Allow the device" : "Not connected"));
   // The pill text may be cut off with "…" in small windows, so the tooltip has it in full.
-  $("#device").title = several ? `${on ? `Using: ${S.deviceMsg}` : S.deviceMsg}\nClick to choose which device.` : (on ? `Connected: ${S.deviceMsg}\nClick to reconnect.` : `${S.deviceMsg}\nClick to check again.`);
+  $("#device").title = (several || waiting) ? `${on ? `Using: ${S.deviceMsg}` : S.deviceMsg}\nClick to choose which device.` : (on ? `Connected: ${S.deviceMsg}\nClick to reconnect.` : `${S.deviceMsg}\nClick to check again.`);
   renderHeaderMood(); // status.js
 }
