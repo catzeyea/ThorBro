@@ -97,6 +97,7 @@
     shots_list: () => JSON.parse(JSON.stringify(H.shots || [])),
     shots_displays: () => H.shotDisplays || [],
     shots_take: ({ display }) => { H.shotTaken = display; return "/sdcard/Pictures/Screenshots/ThorBro_x.png"; },
+    adb_restart: () => { H.adbRestarted = true; return { ...H.device }; },
     device_choose: ({ serial }) => { H.chosenSerial = serial; const d = H.device; d.devices = (d.devices || []).map((x) => ({ ...x, active: x.serial === serial })); d.connected = !!serial || d.connected; d.state = "ready"; d.message = "Thor"; return { ...d }; },
     compare_plan: ({ pcRoot, thorRoot }) => { H.compared = { pcRoot, thorRoot }; return JSON.parse(JSON.stringify(H.compare || { consoles: [], bytes_to_thor: 0, bytes_to_pc: 0, folders_unsized: 0, thor_free: null })); },
     lansend_discover: () => JSON.parse(JSON.stringify(H.lanFound || [])),
