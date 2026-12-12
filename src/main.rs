@@ -151,6 +151,7 @@ fn main() {
             commands::wifi_forget,
             commands::check_updates,
             commands::open_release,
+            commands::open_guide,
             commands::ps2_cards,
             commands::run_sync,
             commands::scan_game,
