@@ -1,0 +1,16 @@
+/* ThorBro UI – picture-first options (js/core/picturefirst.js, issue #116). Titles: html[data-pic-titles]. No animation. */
+.pic-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.layout-form { display: flex; flex-direction: column; gap: 12px; }
+/* Sizes */
+.card-art { width: var(--pic-cover, 76px); }
+.shots-grid { grid-template-columns: repeat(auto-fill, minmax(var(--pic-shot, 150px), 1fr)); }
+/* Titles: Files grid tiles, saves cards, screenshot gallery */
+html[data-pic-titles="hover"] .list.grid .row:not(:hover):not(.sel):not(.focus) .nm,
+html[data-pic-titles="never"] .list.grid .row .nm { visibility: hidden; }
+html[data-pic-titles="hover"] .card:not(:hover):not(:focus-within) .card-top h2,
+html[data-pic-titles="hover"] .card:not(:hover):not(:focus-within) .detail,
+html[data-pic-titles="never"] .card .card-top h2,
+html[data-pic-titles="never"] .card .detail { visibility: hidden; height: 0; margin: 0; overflow: hidden; }
+html[data-pic-titles="hover"] .shot:not(:hover):not(:focus-within) .shot-name,
+html[data-pic-titles="hover"] .shot:not(:hover):not(:focus-within) .shot-info,
+html[data-pic-titles="never"] .shot-name, html[data-pic-titles="never"] .shot-info { visibility: hidden; }

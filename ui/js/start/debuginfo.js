@@ -35,3 +35,6 @@ async function copyDebugInfo() {
 }
 
 $("#btn-debug").onclick = copyDebugInfo;
+
+// Picture size and titles (picturefirst.js).
+$("#btn-pictures").onclick = openPicturesDialog;

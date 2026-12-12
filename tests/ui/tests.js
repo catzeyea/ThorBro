@@ -2007,6 +2007,26 @@
       showTab("start");
     }
 
+    // ---- Picture-first options (picturefirst.js, issue #116)
+    {
+      showTab("files");
+      FM.view === "grid" || setView("grid");
+      go("/sdcard"); await until(() => FM.status === "ready");
+      const w0 = layout().w;
+      PIC.set({ size: "l", titles: "hover" });
+      check("pictures: a bigger picture size makes bigger tiles", layout().h === 200 && layout().w >= w0);
+      const tileRow = document.querySelector("#filelist .row");
+      check("pictures: titles on hover are hidden until hover, focus or selection", getComputedStyle(tileRow.querySelector(".nm")).visibility === "hidden");
+      tileRow.classList.add("sel");
+      check("pictures: a selected tile shows its title", getComputedStyle(tileRow.querySelector(".nm")).visibility === "visible");
+      tileRow.classList.remove("sel");
+      PIC.set({ titles: "always" });
+      check("pictures: always shows the titles", getComputedStyle(tileRow.querySelector(".nm")).visibility === "visible");
+      check("pictures: the cover size follows", getComputedStyle(document.documentElement).getPropertyValue("--pic-cover").trim() === "120px");
+      PIC.set({ size: "m", titles: "always" });
+      setView("list");
+    }
+
     check("no JS errors logged", !(H.logs || []).length, (H.logs || []).join(" | "));
   } catch (e) {
     check("test crashed", false, (e && e.stack) || e);

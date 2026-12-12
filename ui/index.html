@@ -16,7 +16,9 @@
   <link rel="stylesheet" href="css/pool.css">
   <link rel="stylesheet" href="css/dialogs.css">
   <link rel="stylesheet" href="css/themes-preview.css">
+  <link rel="stylesheet" href="css/pictures.css">
   <script src="js/core/themes.js"></script>
+  <script src="js/core/picturefirst.js"></script>
 </head>
 <body>
   <!-- One header for every page. The connection state (pill + ThorBro awake / asleep) is set by
@@ -65,6 +67,8 @@
           <!-- Color theme (js/core/themes.js). The five color fields show for "Custom colors". -->
           <select id="theme-select" class="wifi-btn" aria-label="Theme" title="Color theme"></select>
           <span id="theme-custom" class="theme-custom hidden"></span>
+          <!-- Picture size and when titles show (js/core/picturefirst.js). -->
+          <button type="button" class="flat wifi-btn" id="btn-pictures" title="Picture size and when titles show">Pictures …</button>
           <button type="button" class="flat wifi-btn" id="btn-debug" title="Copy version, system and device info for a bug report">Copy debug info</button>
         </div>
       </div>

@@ -21,9 +21,6 @@ const ROW_HEIGHT_PX = 36;
 const OVERSCAN_ROWS = 8;
 /** Empty space below the last row: room to start a rubber band or right-click the background. */
 const LIST_BOTTOM_PAD_PX = 48;
-/** Grid view: smallest tile width and the tile height in px (tiles stretch to fill the width). */
-const TILE_MIN_W_PX = 150;
-const TILE_H_PX = 150;
 /** Thumbnails copied from the Thor at a time (grid view). */
 const THUMB_BATCH = 4;
 /** Rapid navigation (holding Backspace, quick double-clicks) only lists the folder you end up in. */
@@ -594,8 +591,10 @@ function requestRender() {
 function layout() {
   if (FM.view !== "grid") return { cols: 1, w: 0, h: ROW_HEIGHT_PX };
   const width = $("#filelist").clientWidth || 800;
-  const cols = Math.max(1, Math.floor(width / TILE_MIN_W_PX));
-  return { cols, w: Math.floor(width / cols), h: TILE_H_PX };
+  // Smallest tile width = tile height in px (tiles stretch to fill the width): the picture size option (picturefirst.js).
+  const tile = PIC.tile();
+  const cols = Math.max(1, Math.floor(width / tile));
+  return { cols, w: Math.floor(width / cols), h: tile };
 }
 
 function renderRows() {
