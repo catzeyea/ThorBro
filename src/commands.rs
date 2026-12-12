@@ -366,6 +366,18 @@ pub fn remember_dir(path: String) {
     files::save_last(&path);
 }
 
+/// Properties dialog: quick facts about `paths` (`props.rs`), read-only.
+#[tauri::command]
+pub async fn properties(paths: Vec<String>) -> CmdResult<crate::props::Properties> {
+    run_blocking(move || crate::props::properties(&paths)).await
+}
+
+/// Properties dialog: the summed size and item counts of `paths` (can take a while for big folders).
+#[tauri::command]
+pub async fn folder_totals(paths: Vec<String>) -> CmdResult<crate::props::Totals> {
+    run_blocking(move || Ok(crate::props::folder_totals(&paths))).await
+}
+
 /// Moves entries into `dest` (one storage, plain `mv`). One result per entry.
 #[tauri::command]
 pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: String, log: Option<String>, confirmed: Option<bool>) -> CmdResult<Vec<files::ItemResult>> {

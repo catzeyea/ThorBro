@@ -28,6 +28,7 @@ mod library;
 mod media;
 mod logcat;
 mod movelog;
+mod props;
 mod protection;
 mod pcstream;
 mod saves;
@@ -153,6 +154,8 @@ fn main() {
             commands::wifi_forget,
             commands::check_updates,
             commands::open_release,
+            commands::properties,
+            commands::folder_totals,
             commands::emulator_overview,
             commands::move_history,
             commands::watch_new_games,

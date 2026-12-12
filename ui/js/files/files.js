@@ -950,6 +950,7 @@ document.addEventListener("keydown", (e) => {
     if (key === "ArrowLeft") goBack();
     else if (key === "ArrowRight") goForward();
     else if (key === "ArrowUp") goUp();
+    else if (key === "Enter") showProperties(); // properties.js
     else return;
   } else if (ctrl && e.shiftKey && key === "n") newFolder();
   else if (ctrl && key === "o") pickFilesToSend(); // transfer.js (folders: right-click "Add folder…")

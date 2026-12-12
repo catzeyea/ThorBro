@@ -1403,7 +1403,7 @@
     const rightClickEmpty = () => { const b = $("#filelist").getBoundingClientRect(); $("#filelist").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 100, clientY: b.top + (S.shown.length + 0.5) * LAYOUT.rowHeight() })); };
     FM.clip = null;
     selectOnly("p1.bin"); rightClickRow("p1.bin");
-    check("row menu, one file: Add to file pool | Cut, Copy, Paste | Rename, Move to Trash", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Rename|Move to Trash", menuSeq());
+    check("row menu, one file: Add to file pool | Cut, Copy, Paste | Rename, Move to Trash", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Rename|Properties|Move to Trash", menuSeq());
     const ctxButton = (label) => [...document.querySelectorAll(".ctx .ctx-item")].find((b) => b.children[0].textContent === label);
     check("row menu: shortcuts shown, Paste disabled with an empty clipboard, Move to Trash in danger color",
       ctxButton("Cut").children[1].textContent === "Ctrl+X" && ctxButton("Copy").children[1].textContent === "Ctrl+C" && ctxButton("Paste").children[1].textContent === "Ctrl+V" &&
@@ -1412,13 +1412,13 @@
     check("row menu: 'Add to file pool' adds the selection", POOL.items.map((i) => i.name).join() === "p1.bin" && !document.querySelector(".ctx"));
     clearPool();
     selectOnly("p1.bin"); toggleSelect("p2.bin"); rightClickRow("p2.bin");
-    check("row menu, two items: no Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Move to Trash", menuSeq());
+    check("row menu, two items: no Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Properties|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("pdir"); rightClickRow("pdir");
-    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Scan for games …|Set as default scan folder|Use as games folder …|-|Rename|Move to Trash", menuSeq());
+    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Scan for games …|Set as default scan folder|Use as games folder …|-|Rename|Properties|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("arch.zip"); rightClickRow("arch.zip");
-    check("row menu, one archive: 'Extract here' (from More)", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Extract here|-|Rename|Move to Trash", menuSeq());
+    check("row menu, one archive: 'Extract here' (from More)", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Extract here|-|Rename|Properties|Move to Trash", menuSeq());
     closeMenu();
     rightClickEmpty();
     check("empty space menu, empty clipboard: Add files …, Add folder …, New folder", menuSeq() === "Add files …|Add folder …|New folder|-|Scan this folder for games …", menuSeq());
@@ -2025,6 +2025,27 @@
       check("add save: 'The game isn't on the Thor' opens the search-all-folders flow with the query", box().querySelector("input").value === "odyssey");
       key("Escape");
       showTab("start");
+    }
+
+    // ---- Properties dialog (properties.js, issue #119)
+    {
+      showTab("files");
+      go("/sdcard"); await until(() => FM.status === "ready");
+      H.fs.set("/sdcard/PropDir", { dir: true, size: 0, mtime: 1 });
+      H.fs.set("/sdcard/PropDir/a.bin", { dir: false, size: 3000, mtime: 1 });
+      H.fs.set("/sdcard/PropDir/sub", { dir: true, size: 0, mtime: 1 });
+      H.fs.set("/sdcard/PropDir/sub/b.bin", { dir: false, size: 500, mtime: 1 });
+      refreshListing("/sdcard"); await until(() => names().includes("PropDir"));
+      selectOnly("PropDir");
+      key("Enter", { altKey: true });
+      await until(() => $("#modal-box .props-grid"));
+      check("properties: Alt+Enter opens the dialog with the name at once", $("#modal-box h2").textContent === "Properties: PropDir" && $("#modal-box").textContent.includes("/sdcard/PropDir"));
+      await until(() => $("#modal-box").textContent.includes("2 files"));
+      check("properties: a folder shows its summed size and counts", $("#modal-box").textContent.includes("3.4 KB") && $("#modal-box").textContent.includes("2 files, 1 folder"), $("#modal-box").textContent);
+      check("properties: owner, permissions, storage and free space fill in", $("#modal-box").textContent.includes("u0_a1") && $("#modal-box").textContent.includes("Internal storage") && $("#modal-box").textContent.includes("50.0 GB"));
+      key("Escape");
+      for (const p of [...H.fs.keys()]) if (p.startsWith("/sdcard/PropDir")) H.fs.delete(p);
+      refreshListing("/sdcard"); await until(() => !names().includes("PropDir"));
     }
 
     // ---- Emulator overview (emulators.js, issue #120)

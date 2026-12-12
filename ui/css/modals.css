@@ -116,3 +116,8 @@
 .pick-item .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick-item .s { font-size: 12px; color: var(--mute); word-break: break-all; }
 
+
+/* Properties dialog (js/files/properties.js, issue #119) */
+.props-grid { display: flex; flex-direction: column; gap: 6px; }
+.props-row { display: grid; grid-template-columns: 130px 1fr; gap: 12px; }
+.props-val { overflow-wrap: anywhere; }

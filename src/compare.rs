@@ -173,6 +173,19 @@ fn read_thor(root: &str) -> Result<Vec<Game>, String> {
     Ok(parse_thor(root, &out.stdout))
 }
 
+/// Root of the storage a Thor path is on: `/sdcard` or `/storage/<id>`.
+pub fn storage_root_of(path: &str) -> String {
+    match path.strip_prefix("/storage/").and_then(|rest| rest.split('/').next()) {
+        Some(id) if !id.is_empty() && id != "emulated" && id != "self" => format!("/storage/{id}"),
+        _ => "/sdcard".to_string(),
+    }
+}
+
+/// Free bytes of the storage `root` is on (`df -k`).
+pub fn thor_free_of(root: &str) -> Option<u64> {
+    thor_free(root)
+}
+
 /// Free bytes of the storage `root` is on (`df -k`).
 fn thor_free(root: &str) -> Option<u64> {
     let out = crate::adb::sh(&format!("df -k {} | tail -n 1", shell_quote(root)));
