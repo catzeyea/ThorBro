@@ -16,9 +16,11 @@
   <link rel="stylesheet" href="css/pool.css">
   <link rel="stylesheet" href="css/dialogs.css">
   <link rel="stylesheet" href="css/themes-preview.css">
+  <link rel="stylesheet" href="css/pictures.css">
   <link rel="stylesheet" href="css/layout.css">
   <script src="js/core/themes.js"></script>
   <script src="js/core/layout.js"></script>
+  <script src="js/core/picturefirst.js"></script>
 </head>
 <body>
   <!-- One header for every page. The connection state (pill + ThorBro awake / asleep) is set by
@@ -269,6 +271,7 @@
         <div class="set-row"><span>Theme</span><select id="theme-select" class="wifi-btn" aria-label="Theme" title="Color theme"></select></div>
         <div class="set-row"><span>Colors</span><span id="theme-custom" class="theme-custom hidden"></span></div>
         <div class="set-row"><span>Layout</span><!-- Density, tile size, hidden tabs and Start cards (js/core/layout.js). --><button type="button" class="flat" id="btn-layout" title="Density, tile size, which tabs and Start cards show">Layout …</button></div>
+        <div class="set-row"><span>Pictures</span><!-- Picture size and when titles show (js/core/picturefirst.js). --><button type="button" class="flat" id="btn-pictures" title="Picture size and when titles show">Pictures …</button></div>
         <button type="button" class="flat set-reset" data-reset="appearance" title="Language auto, theme Forest">Reset section</button>
       </section>
       <section class="set-sec hidden" data-sec="device" aria-labelledby="set-h-device">

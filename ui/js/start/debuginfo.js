@@ -36,5 +36,7 @@ async function copyDebugInfo() {
 
 $("#btn-debug").onclick = copyDebugInfo;
 
+// Picture size and titles (picturefirst.js).
+$("#btn-pictures").onclick = openPicturesDialog;
 // Layout options (density, tabs, Start cards): layout.js.
 $("#btn-layout").onclick = openLayoutDialog;
