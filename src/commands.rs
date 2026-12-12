@@ -389,6 +389,12 @@ pub async fn begin_batch(op: String, folder: String, target: String) -> CmdResul
     run_blocking(move || movelog::begin(&op, &folder, &target)).await
 }
 
+/// The last moves and copies, newest first (the batch logs on the Thor, shared with the Thor app).
+#[tauri::command]
+pub async fn move_history(limit: Option<usize>) -> CmdResult<Vec<movelog::HistoryItem>> {
+    run_blocking(move || movelog::history(limit.unwrap_or(movelog::HISTORY_MAX))).await
+}
+
 /// Undoes the batch of the undo log `log`.
 #[tauri::command]
 pub async fn undo_batch(state: State<'_, AppState>, log: String) -> CmdResult<movelog::UndoResult> {

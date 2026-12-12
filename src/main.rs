@@ -152,6 +152,7 @@ fn main() {
             commands::wifi_forget,
             commands::check_updates,
             commands::open_release,
+            commands::move_history,
             commands::watch_new_games,
             commands::scan_defaults,
             commands::set_default_scan,

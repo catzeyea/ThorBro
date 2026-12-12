@@ -155,6 +155,7 @@
     }),
     // Undo log (movelog.rs): H.batches[log] = { op, steps: [{ from, to }], undone }.
     begin_batch: ({ op }) => { const log = `/sdcard/ThorBro/logs/moves-${Object.keys(H.batches).length + 1}.jsonl`; H.batches[log] = { op, steps: [], undone: false }; return log; },
+    move_history: () => Object.entries(H.batches).map(([log, b], i) => ({ log, op: b.op, time: 1000 + i, count: b.steps.length, folder: b.steps[0] ? b.steps[0].from.replace(/\/[^/]*$/, "") : "", target: b.steps[0] ? b.steps[0].to.replace(/\/[^/]*$/, "") : "", undone: b.undone, undoable: !b.undone && b.steps.length > 0 })).sort((a, b) => b.time - a.time),
     undo_batch: ({ log }) => {
       const batch = H.batches[log];
       if (!batch || batch.undone) throw "This was undone already";
