@@ -242,6 +242,7 @@ function sideButton(label, count, selected, onClick, title) {
  * contains the open folder is highlighted.
  */
 function renderSidebar() {
+  renderScanButton(); // scan.js: the button names the default scan folder of the open storage
   const connected = S.connected;
   const storages = connected ? S.places.filter((place) => !place.games) : [];
   const openStorage = connected ? storageOf(S.cwd) : null;
@@ -262,6 +263,7 @@ function renderSidebar() {
     sideButton(entry.label, entry.count, entry === current, () => selectPlace(entry.lib.path, entry.path), entry.path)));
   $("#side-libs").closest(".side-card").classList.toggle("hidden", !entries.length);
   $("#side-trash").classList.toggle("hidden", !connected);
+  $("#side-history").classList.toggle("hidden", !connected);
   $("#side-scan").classList.toggle("hidden", !connected);
   renderSidePins(); // pins.js
   renderPinButton();

@@ -20,7 +20,7 @@
     .filter(([p]) => p !== dir && p.startsWith(dir + "/") && !p.slice(dir.length + 1).includes("/"))
     .map(([p, e]) => ({ name: p.slice(dir.length + 1), dir: e.dir, size: e.size, mtime: e.mtime }));
 
-  const H = (window.HARNESS = { log: { lines: [], started: [], running: false, notRunning: [] }, calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], maxPins: 12, bigSize: {}, trash: [], batches: {} });
+  const H = (window.HARNESS = { log: { lines: [], started: [], running: false, notRunning: [] }, calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], scanDefaults: {}, maxPins: 12, bigSize: {}, trash: [], batches: {} });
   // Answer of the "device" command (adb::Device). Tests flip it to fake plugging the Thor in or out.
   H.device = { connected: true, message: "Thor (fake)" };
   // Answer of "thor_status" (status::ThorStatus). Fake values with an SD card; tests replace it.
@@ -155,6 +155,7 @@
     }),
     // Undo log (movelog.rs): H.batches[log] = { op, steps: [{ from, to }], undone }.
     begin_batch: ({ op }) => { const log = `/sdcard/ThorBro/logs/moves-${Object.keys(H.batches).length + 1}.jsonl`; H.batches[log] = { op, steps: [], undone: false }; return log; },
+    move_history: () => Object.entries(H.batches).map(([log, b], i) => ({ log, op: b.op, time: 1000 + i, count: b.steps.length, folder: b.steps[0] ? b.steps[0].from.replace(/\/[^/]*$/, "") : "", target: b.steps[0] ? b.steps[0].to.replace(/\/[^/]*$/, "") : "", undone: b.undone, undoable: !b.undone && b.steps.length > 0 })).sort((a, b) => b.time - a.time),
     undo_batch: ({ log }) => {
       const batch = H.batches[log];
       if (!batch || batch.undone) throw "This was undone already";
@@ -191,6 +192,13 @@
       { id: "eden", name: "Eden", console: "switch", package: "dev.eden.eden_emulator", installed: true, version: "0.0.3", save_location: "/sdcard/Android/data/dev.eden.eden_emulator/files", saves: 2 },
       { id: "dolphin", name: "Dolphin", console: "gc", package: "org.dolphinemu.dolphinemu", installed: false, version: null, save_location: null, saves: 0 },
     ],
+    // "Watch for new games" (scan::new_game_names): the names a scan of the folder would sort.
+    watch_new_games: ({ folder }) => (H.watchNames ? H.watchNames.slice() : []),
+    // Default scan folder per storage (settings.rs default_scan, issue #123).
+    scan_defaults: () => ({ folders: { ...H.scanDefaults }, start_in_scan: !!H.scanStart }),
+    set_default_scan: ({ storage, path }) => { H.scanDefaults[storage] = path.replace(/\/+$/, ""); return { folders: { ...H.scanDefaults }, start_in_scan: !!H.scanStart }; },
+    set_start_in_scan: ({ on }) => { H.scanStart = on; },
+    resolve_scan_folder: ({ storage }) => { const chosen = H.scanDefaults[storage]; return chosen && fs.has(chosen) ? chosen : `${storage}/Download`; },
     // Folder scan (scan.rs): H.scanResult(folder) gives the preview; scan_move moves like move_paths, one undo log.
     scan_folder: ({ folder }) => (H.scanResult ? JSON.parse(JSON.stringify(H.scanResult(folder))) : { folder, library: null, switch_dir: null, items: [] }),
     scan_move: ({ moves }) => {

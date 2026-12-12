@@ -88,7 +88,7 @@
     const domRows = rowEls().length;
     check("virtualized: only visible rows in DOM", domRows > 0 && domRows < 80, `${domRows} rows in DOM for 5000 entries`);
     const list = $("#filelist");
-    list.scrollTop = ROW_HEIGHT_PX * 2500;
+    list.scrollTop = LAYOUT.rowHeight() * 2500;
     list.dispatchEvent(new Event("scroll"));
     await sleep(60);
     check("scrolling renders the rows at that position", rowEls().some((r) => r._entry.name.startsWith("file25")), rowEls().slice(0, 2).map((r) => r._entry.name).join(","));
@@ -112,12 +112,12 @@
     check("back to /sdcard is instant from cache (synchronous)", S.cwd === "/sdcard" && S.shown.length === 6 && FM.status === "ready", `${S.cwd} ${S.shown.length}`);
     goForward();
     check("forward to /sdcard/big instant from cache", S.cwd === "/sdcard/big" && S.shown.length === 5000);
-    list.scrollTop = ROW_HEIGHT_PX * 1000; list.dispatchEvent(new Event("scroll")); await sleep(40);
+    list.scrollTop = LAYOUT.rowHeight() * 1000; list.dispatchEvent(new Event("scroll")); await sleep(40);
     selectOnly("file1005.bin");
     go("/sdcard");
     goBack();
     await sleep(60);
-    check("back restores scroll position and selection", Math.abs(list.scrollTop - ROW_HEIGHT_PX * 1000) < 2 && FM.picked.has("file1005.bin") && !!rowByName("file1005.bin"), `${list.scrollTop} ${[...FM.picked]}`);
+    check("back restores scroll position and selection", Math.abs(list.scrollTop - LAYOUT.rowHeight() * 1000) < 2 && FM.picked.has("file1005.bin") && !!rowByName("file1005.bin"), `${list.scrollTop} ${[...FM.picked]}`);
     goUp();
     check("up selects the folder we came from", await until(() => S.cwd === "/sdcard" && FM.picked.has("big")), [...FM.picked]);
 
@@ -167,10 +167,10 @@
     // ---- rubber band on the empty area below the rows
     key("Escape");
     const lbox = list.getBoundingClientRect();
-    const yBelow = lbox.top + 6 * ROW_HEIGHT_PX + 20; // in the bottom padding
+    const yBelow = lbox.top + 6 * LAYOUT.rowHeight() + 20; // in the bottom padding
     list.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX: lbox.left + 200, clientY: yBelow }));
-    document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, button: 0, clientX: lbox.left + 220, clientY: lbox.top + ROW_HEIGHT_PX + 5 }));
-    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: lbox.left + 220, clientY: lbox.top + ROW_HEIGHT_PX + 5 }));
+    document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, button: 0, clientX: lbox.left + 220, clientY: lbox.top + LAYOUT.rowHeight() + 5 }));
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: lbox.left + 220, clientY: lbox.top + LAYOUT.rowHeight() + 5 }));
     check("rubber band selects covered rows", [...FM.picked].sort().join() === ["Download", "Music", "a.txt", "B.iso", "c.zip"].sort().join(), [...FM.picked]);
 
     // ---- sorting
@@ -814,13 +814,33 @@
     refreshListing("/sdcard");
     await until(() => FM.status === "ready" && !names().includes("ROMs"));
 
+    // ---- default scan folder per storage (scan.js, issue #123)
+    {
+      showTab("files");
+      go("/sdcard"); await until(() => FM.status === "ready");
+      H.fs.set("/sdcard/Games", { dir: true, size: 0, mtime: 1 });
+      refreshListing("/sdcard"); await until(() => names().includes("Games"));
+      rowByName("Games").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 }));
+      const ctxItems = () => [...document.querySelectorAll(".ctx .ctx-item")];
+      check("scan default: a folder's menu offers 'Set as default scan folder'", ctxItems().some((b) => b.textContent.startsWith("Set as default scan folder")));
+      ctxItems().find((b) => b.textContent.startsWith("Set as default scan folder")).click();
+      await until(() => SCAN.folders["/sdcard"] === "/sdcard/Games");
+      check("scan default: stored per storage and the sidebar button follows", callsOf("set_default_scan").pop().args.storage === "/sdcard" && $("#side-scan .side-name").textContent === "Scan Games", $("#side-scan .side-name").textContent);
+      H.fs.delete("/sdcard/Games");
+      H.calls.length = 0;
+      const folder = await invoke("resolve_scan_folder", { storage: "/sdcard" });
+      check("scan default: a vanished default falls back to Download", folder === "/sdcard/Download", folder);
+      delete H.scanDefaults["/sdcard"]; SCAN.folders = {}; renderScanButton();
+      refreshListing("/sdcard"); await until(() => !names().includes("Games"));
+    }
+
     // ---- context menu
     rowByName("Download").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 }));
     const items = [...document.querySelectorAll(".ctx .ctx-item span")].map((s) => s.textContent);
     check("row context menu has the actions", ["Add to file pool", "Cut", "Copy", "Paste", "Rename", "Move to Trash"].every((x) => items.includes(x)), items.join("|"));
     key("Escape");
     check("Escape closes the menu", !document.querySelector(".ctx"));
-    list.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: lbox.top + 7 * ROW_HEIGHT_PX + 10 }));
+    list.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: lbox.top + 7 * LAYOUT.rowHeight() + 10 }));
     const items2 = [...document.querySelectorAll(".ctx .ctx-item span")].map((s) => s.textContent);
     check("background menu", items2.includes("New folder") && items2.includes("Add files …") && items2.includes("Scan this folder for games …"), items2.join("|"));
     [...document.querySelectorAll(".ctx .ctx-item")].find((b) => b.textContent.startsWith("Add folder")).click();
@@ -1380,7 +1400,7 @@
     await openDir("/sdcard/poolsrc");
     const menuSeq = () => [...document.querySelectorAll(".ctx > *")].map((c) => c.classList.contains("ctx-sep") ? "-" : c.children[0].textContent).join("|");
     const rightClickRow = (name) => { const b = rowByName(name).getBoundingClientRect(); rowByName(name).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 100, clientY: b.top + 10 })); };
-    const rightClickEmpty = () => { const b = $("#filelist").getBoundingClientRect(); $("#filelist").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 100, clientY: b.top + (S.shown.length + 0.5) * ROW_HEIGHT_PX })); };
+    const rightClickEmpty = () => { const b = $("#filelist").getBoundingClientRect(); $("#filelist").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 100, clientY: b.top + (S.shown.length + 0.5) * LAYOUT.rowHeight() })); };
     FM.clip = null;
     selectOnly("p1.bin"); rightClickRow("p1.bin");
     check("row menu, one file: Add to file pool | Cut, Copy, Paste | Rename, Move to Trash", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Rename|Move to Trash", menuSeq());
@@ -1395,7 +1415,7 @@
     check("row menu, two items: no Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("pdir"); rightClickRow("pdir");
-    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Scan for games …|Use as games folder …|-|Rename|Move to Trash", menuSeq());
+    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Scan for games …|Set as default scan folder|Use as games folder …|-|Rename|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("arch.zip"); rightClickRow("arch.zip");
     check("row menu, one archive: 'Extract here' (from More)", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Extract here|-|Rename|Move to Trash", menuSeq());
@@ -2019,6 +2039,112 @@
       lines[0].click();
       check("emulators: a click on an installed one opens Saves", S.tab === "saves");
       showTab("start");
+    }
+
+    // ---- Move history (history.js, issue #121)
+    {
+      H.batches = { "/sdcard/ThorBro/logs/moves-old.jsonl": { op: "move", steps: [{ from: "/sdcard/Download/h1.nsp", to: "/sdcard/ROMs/h1.nsp" }], undone: false } };
+      H.fs.set("/sdcard/ROMs/h1.nsp", { dir: false, size: 5, mtime: 1 });
+      $("#side-history").click();
+      await until(() => $("#modal-box .history-row"));
+      check("history: lists the batch with its count and an Undo button", $("#modal-box .history-row .nm").textContent === "Moved 1 file or folder" && !$("#modal-box .history-row button").disabled);
+      $("#modal-box .history-row button").click();
+      await until(() => $("#modal-box h2")?.textContent === "Undo this?");
+      [...document.querySelectorAll("#modal-box button")].find((b) => b.textContent === "Undo").click();
+      await until(() => H.fs.has("/sdcard/Download/h1.nsp"));
+      check("history: Undo puts the file back after asking", H.fs.has("/sdcard/Download/h1.nsp") && !H.fs.has("/sdcard/ROMs/h1.nsp"));
+      await until(() => $("#modal-box .history-row button")?.disabled);
+      check("history: the entry shows undone", $("#modal-box .history-row .trash-meta").textContent.includes("undone"));
+      key("Escape");
+      H.fs.delete("/sdcard/Download/h1.nsp"); H.batches = {};
+    }
+
+    // ---- Watch for new games (gamewatch.js, issue #122)
+    {
+      localStorage.removeItem("gamesWatch");
+      H.watchNames = ["A.nsp", "B.gba"];
+      await watchGames();
+      check("game watch: off by default, no call, no badge", callsOf("watch_new_games").length === 0 && !document.querySelector('.tab[data-tab="files"] .tab-badge'));
+      $("#games-watch").checked = true; $("#games-watch").dispatchEvent(new Event("change"));
+      await until(() => document.querySelector('.tab[data-tab="files"] .tab-badge'));
+      check("game watch: on -> badge with the count and one toast with 'Sort now'", document.querySelector('.tab[data-tab="files"] .tab-badge').textContent === "2" && document.querySelectorAll("#toasts .toast button").length >= 1);
+      const toastsBefore = document.querySelectorAll("#toasts .toast").length;
+      await watchGames();
+      check("game watch: the same files are not announced twice", document.querySelectorAll("#toasts .toast").length === toastsBefore);
+      H.watchNames = ["A.nsp", "B.gba", "C.iso"];
+      await watchGames();
+      check("game watch: a new file is announced again and the badge follows", document.querySelector('.tab[data-tab="files"] .tab-badge').textContent === "3");
+      $("#games-watch").checked = false; $("#games-watch").dispatchEvent(new Event("change"));
+      check("game watch: off removes the badge", !document.querySelector('.tab[data-tab="files"] .tab-badge'));
+      H.watchNames = null;
+      document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    }
+
+    // ---- Picture-first options (picturefirst.js, issue #116)
+    {
+      showTab("files");
+      FM.view === "grid" || setView("grid");
+      go("/sdcard"); await until(() => FM.status === "ready");
+      const w0 = layout().w;
+      PIC.set({ size: "l", titles: "hover" });
+      check("pictures: a bigger picture size makes bigger tiles", layout().h === 200 && layout().w >= w0);
+      const tileRow = document.querySelector("#filelist .row");
+      check("pictures: titles on hover are hidden until hover, focus or selection", getComputedStyle(tileRow.querySelector(".nm")).visibility === "hidden");
+      tileRow.classList.add("sel");
+      check("pictures: a selected tile shows its title", getComputedStyle(tileRow.querySelector(".nm")).visibility === "visible");
+      tileRow.classList.remove("sel");
+      PIC.set({ titles: "always" });
+      check("pictures: always shows the titles", getComputedStyle(tileRow.querySelector(".nm")).visibility === "visible");
+      check("pictures: the cover size follows", getComputedStyle(document.documentElement).getPropertyValue("--pic-cover").trim() === "120px");
+      PIC.set({ size: "m", titles: "always" });
+      setView("list");
+    }
+
+    // ---- How it works cards (help.js, issue #125)
+    {
+      localStorage.removeItem("thorbro.helptips"); localStorage.removeItem("thorbro.helptips.seen");
+      showTab("saves");
+      $("#help-open").click();
+      await until(() => $("#modal") && !$("#modal").classList.contains("hidden") && $("#modal-box .help-card"));
+      check("help: the ? button opens the card of the open tab", $("#modal-box h2").textContent.includes("Saves") && $("#modal-box").querySelectorAll(".help-sec").length === 3);
+      check("help: ? is not a tab and Saves is still the open tab", S.tab === "saves");
+      $("#help-tips").checked = true; $("#help-tips").dispatchEvent(new Event("change"));
+      check("help: the tip option is stored", HELP_TIPS.enabled());
+      key("Escape");
+      showTab("log");
+      await until(() => !$("#modal").classList.contains("hidden"));
+      check("help: with tips on, a tab's card opens once on the first visit", $("#modal-box h2").textContent.includes("Log"));
+      key("Escape");
+      showTab("start"); showTab("log"); await sleep(400);
+      check("help: ... and not again on the second visit", $("#modal").classList.contains("hidden"));
+      HELP_TIPS.setEnabled(false);
+      showTab("start");
+    }
+
+    // ---- Settings tab (settings.js, issue #126)
+    {
+      const visible = (node) => node.getClientRects().length > 0;
+      showTab("settings");
+      check("settings: the page opens on Appearance with language and theme", visible($("#page-settings")) && visible($("#lang-select")) && visible($("#theme-select")));
+      check("settings: other sections are hidden until chosen", !visible($("#btn-debug")));
+      showSettingsSection("backup");
+      check("settings: Backup shows setup backup and debug info", visible($("#btn-debug")) && visible($("#btn-setup-backup")) && !visible($("#lang-select")));
+      showSettingsSection("saves");
+      check("settings: Saves holds the Save-Watch switch", visible($("#saves-watch")));
+      showTab("start");
+    }
+
+    // ---- layout options (layout.js, issue #117)
+    {
+      showTab("start");
+      LAYOUT.set({ density: "roomy", tile: "l", hiddenTabs: ["log"], hiddenCards: ["drop"] });
+      check("layout: roomy density sets the row height", LAYOUT.rowHeight() === 44 && getComputedStyle($(".list-wrap")).getPropertyValue("--row-h").trim() !== "");
+      check("layout: a hidden tab is not shown, the others are", getComputedStyle($('.tab[data-tab="log"]')).display === "none" && getComputedStyle($('.tab[data-tab="saves"]')).display !== "none");
+      check("layout: a hidden Start card is not shown", getComputedStyle($(".drop-info")).display === "none");
+      LAYOUT.set({ hiddenTabs: ["files", "nonsense"] });
+      check("layout: Start and Files can't be hidden, unknown ids are dropped", LAYOUT.value.hiddenTabs.length === 0);
+      LAYOUT.set({ density: "normal", tile: "m", hiddenTabs: [], hiddenCards: [] });
+      check("layout: reset shows everything again", getComputedStyle($(".drop-info")).display !== "none" && LAYOUT.rowHeight() === 36);
     }
 
     check("no JS errors logged", !(H.logs || []).length, (H.logs || []).join(" | "));

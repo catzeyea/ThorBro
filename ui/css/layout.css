@@ -1,0 +1,10 @@
+/* ThorBro UI – layout options (js/core/layout.js, issue #117): density and hidden tabs/cards. No animation. */
+.layout-hidden { display: none !important; }
+html[data-density="compact"] { --fs-body: 14px; --fs-row: 13px; --fs-button: 14px; --fs-small: 12px; }
+html[data-density="roomy"] { --fs-body: 16px; --fs-row: 16px; --fs-button: 16px; --fs-small: 14px; }
+html[data-density="compact"] .list-wrap { --row-pad: 16px; }
+html[data-density="roomy"] .list-wrap { --row-pad: 30px; }
+.layout-form { display: flex; flex-direction: column; gap: 12px; }
+.layout-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.layout-group { border: var(--line) solid var(--ink-faint); border-radius: var(--r-small); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.layout-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
