@@ -33,6 +33,7 @@ mod saves;
 mod scan;
 mod shots;
 mod settings;
+mod spacecheck;
 mod status;
 mod stream;
 mod systems;

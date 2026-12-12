@@ -9,7 +9,7 @@
 //! `saves/`, `stream.rs`, `pcstream/` and `unpack.rs`.
 
 use crate::library::{self, Library};
-use crate::{adb, art, catalog, emulators, esde_import, files, logcat, movelog, pcstream, protection, saves, scan, trash, settings, status, stream, systems, unpack, util};
+use crate::{adb, art, catalog, emulators, esde_import, files, logcat, movelog, pcstream, protection, saves, scan, trash, settings, spacecheck, status, stream, systems, unpack, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -317,7 +317,16 @@ pub fn remember_dir(path: String) {
 #[tauri::command]
 pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: String, log: Option<String>, confirmed: Option<bool>) -> CmdResult<Vec<files::ItemResult>> {
     let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
-    run_blocking(move || Ok(guarded_batch(&sources, |src| guard.move_refusal(src, &dest), |allowed| files::move_paths(allowed, &dest, log.as_deref())))).await
+    run_blocking(move || {
+        // A move to another storage copies first: refuse early when it can't fit (spacecheck.rs).
+        let no_room = spacecheck::check_moves(&sources, &dest);
+        Ok(guarded_batch(
+            &sources,
+            |src| guard.move_refusal(src, &dest).or_else(|| no_room.clone().filter(|_| spacecheck::crosses_storage(src, &dest))),
+            |allowed| files::move_paths(allowed, &dest, log.as_deref()),
+        ))
+    })
+    .await
 }
 
 /// Starts the undo log of a move or copy batch on the Thor (`movelog.rs`). Returns its path, which
@@ -384,7 +393,8 @@ pub async fn scan_move(state: State<'_, AppState>, folder: String, moves: Vec<Sc
                 done.extend(sources.into_iter().map(|path| files::ItemResult { path, error: Some(why.clone()), target: None }));
                 continue;
             }
-            done.extend(guarded_batch(&sources, |src| guard.move_refusal(src, target), |allowed| files::move_paths(allowed, target, log.as_deref())));
+            let no_room = spacecheck::check_moves(&sources, target);
+            done.extend(guarded_batch(&sources, |src| guard.move_refusal(src, target).or_else(|| no_room.clone().filter(|_| spacecheck::crosses_storage(src, target))), |allowed| files::move_paths(allowed, target, log.as_deref())));
         }
         // Back in the order of `moves`.
         let results = moves
@@ -769,27 +779,57 @@ pub async fn classify(state: State<'_, AppState>, paths: Vec<String>, cwd: Strin
 ///
 /// Copies and moves *on* the Thor are checked against the protection rules first (`protection.rs`):
 /// refused jobs are left out and their reasons returned, for the UI to show.
-pub fn enqueue(app: AppHandle, state: State<'_, AppState>, jobs: Vec<files::Job>, confirmed: Option<bool>) -> Vec<String> {
+pub async fn enqueue(app: AppHandle, state: State<'_, AppState>, jobs: Vec<files::Job>, confirmed: Option<bool>) -> CmdResult<Vec<String>> {
     let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
-    let mut refused = Vec::new();
-    let jobs = jobs
-        .into_iter()
-        .filter(|job| {
-            if !job.thor_copy {
-                return true;
-            }
-            let why = if job.move_after { guard.move_refusal(&job.src, &job.dest) } else { guard.paste_refusal(&job.dest) };
-            match why {
-                Some(why) => {
-                    refused.push(format!("{}: {why}", adb::posix_basename(&job.src)));
-                    false
+    let queue = state.queue.clone();
+    run_blocking(move || {
+        let mut refused = Vec::new();
+        let jobs: Vec<files::Job> = jobs
+            .into_iter()
+            .filter(|job| {
+                if !job.thor_copy {
+                    return true;
                 }
-                None => true,
-            }
-        })
-        .collect();
-    files::enqueue(app, state.queue.clone(), jobs);
-    refused
+                let why = if job.move_after { guard.move_refusal(&job.src, &job.dest) } else { guard.paste_refusal(&job.dest) };
+                match why {
+                    Some(why) => {
+                        refused.push(format!("{}: {why}", adb::posix_basename(&job.src)));
+                        false
+                    }
+                    None => true,
+                }
+            })
+            .collect();
+        // Free space and the FAT32 file size limit of the target storage (spacecheck.rs). Saving to
+        // the PC needs nothing here, and a move inside one storage is only a rename.
+        let needs_room = |job: &files::Job| !job.pull && !(job.thor_copy && job.move_after && spacecheck::storage_root(&job.src) == spacecheck::storage_root(&job.dest));
+        let checked: Vec<(String, spacecheck::Source)> = jobs
+            .iter()
+            .filter(|job| needs_room(job))
+            .map(|job| (job.dest.clone(), spacecheck::Source { path: &job.src, on_thor: job.thor_copy || job.remote, known_bytes: if job.merge { job.bytes } else { 0 } }))
+            .collect();
+        let mut answers = spacecheck::check_jobs(&checked).into_iter();
+        let jobs: Vec<files::Job> = jobs
+            .into_iter()
+            .filter(|job| {
+                if !needs_room(job) {
+                    return true;
+                }
+                match answers.next().flatten() {
+                    Some(why) => {
+                        if !why.is_empty() {
+                            refused.push(why);
+                        }
+                        false
+                    }
+                    None => true,
+                }
+            })
+            .collect();
+        files::enqueue(app, queue, jobs);
+        Ok(refused)
+    })
+    .await
 }
 
 /// Cancels the running copy job; `clear_queue` also drops all waiting jobs.
