@@ -2007,6 +2007,20 @@
       showTab("start");
     }
 
+    // ---- Emulator overview (emulators.js, issue #120)
+    {
+      showTab("start");
+      await loadEmulatorOverview(true);
+      check("emulators: the card shows when a Thor is connected, with the count", !$("#start-emus").classList.contains("hidden") && $("#start-emus-count").textContent === "1 of 2 installed", $("#start-emus-count").textContent);
+      $("#start-emus-toggle").click();
+      const lines = [...document.querySelectorAll("#start-emus-list .emu-line")];
+      check("emulators: installed shows version and save location", lines[0].textContent.includes("0.0.3") && lines[0].textContent.includes("/Android/data/dev.eden") && !lines[0].disabled);
+      check("emulators: a missing one is greyed out with a hint, not an error", lines[1].classList.contains("is-missing") && lines[1].disabled && lines[1].textContent.includes("Not installed"));
+      lines[0].click();
+      check("emulators: a click on an installed one opens Saves", S.tab === "saves");
+      showTab("start");
+    }
+
     check("no JS errors logged", !(H.logs || []).length, (H.logs || []).join(" | "));
   } catch (e) {
     check("test crashed", false, (e && e.stack) || e);

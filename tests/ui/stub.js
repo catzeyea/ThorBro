@@ -186,6 +186,11 @@
         .map(([path, e]) => ({ path, dir: e.dir })).sort((a, b) => a.path.localeCompare(b.path));
       return { hits: hits.slice(0, 500), more: hits.length > 500 };
     },
+    // Emulator overview (emuoverview.rs)
+    emulator_overview: () => [
+      { id: "eden", name: "Eden", console: "switch", package: "dev.eden.eden_emulator", installed: true, version: "0.0.3", save_location: "/sdcard/Android/data/dev.eden.eden_emulator/files", saves: 2 },
+      { id: "dolphin", name: "Dolphin", console: "gc", package: "org.dolphinemu.dolphinemu", installed: false, version: null, save_location: null, saves: 0 },
+    ],
     // Folder scan (scan.rs): H.scanResult(folder) gives the preview; scan_move moves like move_paths, one undo log.
     scan_folder: ({ folder }) => (H.scanResult ? JSON.parse(JSON.stringify(H.scanResult(folder))) : { folder, library: null, switch_dir: null, items: [] }),
     scan_move: ({ moves }) => {

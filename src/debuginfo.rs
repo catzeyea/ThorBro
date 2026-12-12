@@ -93,6 +93,12 @@ pub fn collect(connected: bool, device_name: &str, wireless: bool, libraries: &[
         lines.push("Games folders:".into());
         lines.extend(libraries.iter().map(|path| format!("  {path}")));
     }
+    if connected {
+        match crate::emuoverview::overview() {
+            Ok(rows) => lines.extend(crate::emuoverview::debug_lines(&rows)),
+            Err(why) => lines.push(format!("Emulators: {why}")),
+        }
+    }
     if errors.is_empty() {
         lines.push("Recent errors: none".into());
     } else {

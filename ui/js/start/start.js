@@ -49,6 +49,7 @@ const expandedConsoles = new Set();
 
 /** The games section of Start: one block per console, then "+ Add a console or a folder". */
 function renderStart() {
+  if (typeof loadEmulatorOverview === "function") loadEmulatorOverview(); // emulators.js: the card on Start
   const list = $("#start-consoles");
   const data = S.connected ? CAT.data : null;
   const blocks = data ? data.consoles : [];

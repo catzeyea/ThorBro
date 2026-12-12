@@ -261,10 +261,19 @@ const DE = {
   "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again.": "Schau auf den Bildschirm des Geräts und tippe bei der USB-Debugging-Abfrage auf \"Zulassen\" (\"Immer zulassen\" anhaken). Dann hier nochmal klicken.",
   "Allow USB debugging on the device: tap \"Allow\" in the prompt on its screen": "USB-Debugging am Gerät erlauben: tippe in der Abfrage auf dem Bildschirm auf \"Zulassen\"",
   "Device is offline. Unplug the cable and plug it in again.": "Gerät ist offline. Kabel abziehen und wieder einstecken.",
+  "Emulators": "Emulatoren",
+  "Show": "Anzeigen",
+  "Show or hide the list": "Liste ein- oder ausblenden",
+  "installed": "installiert",
+  "missing": "fehlt",
+  "version unknown": "Version unbekannt",
+  "no saves found yet": "noch keine Spielstände gefunden",
 };
 
 /** Texts with numbers or names: [pattern, replacement]. `$1` … refer to the captures. */
 const DE_PATTERNS = [
+  [/^(\d+) of (\d+) installed$/, (m) => `${m[1]} von ${m[2]} installiert`],
+  [/^Not installed\. Only needed for (.+)\.$/, (m) => `Nicht installiert. Nur nötig für ${m[1]}.`],
   [/^Game art: (\d+) new, (\d+) of (\d+) games have a cover$/, (m) => `Game-Art: ${m[1]} neu, ${m[2]} von ${m[3]} Spielen haben ein Cover`],
   [/^(\d+) items?\.$/, (m) => `${m[1]} ${m[1] === "1" ? "Eintrag" : "Einträge"}.`],
   [/^(\d+) items? selected$/, (m) => `${m[1]} ausgewählt`], [/^(\d+) selected$/, (m) => `${m[1]} ausgewählt`],

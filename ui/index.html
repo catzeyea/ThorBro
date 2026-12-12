@@ -87,6 +87,15 @@
       <span class="label">pinned</span>
       <div class="pin-chips" id="start-pin-chips"></div>
     </section>
+    <!-- Emulator overview: installed, missing, version, save location (js/start/emulators.js). -->
+    <section class="emus hidden" id="start-emus" aria-labelledby="start-emus-title">
+      <div class="section-head">
+        <h2 id="start-emus-title">Emulators</h2>
+        <span class="label" id="start-emus-count"></span>
+        <button type="button" class="flat" id="start-emus-toggle" aria-expanded="false" title="Show or hide the list">Show</button>
+      </div>
+      <div class="emu-list hidden" id="start-emus-list"></div>
+    </section>
     <!-- Games by console (js/start/start.js, data from js/start/catalog.js): emulator chips and square
          covers from iiSU's art on the Thor (ThorBro ships no art). -->
     <section class="games" aria-labelledby="start-games-title">
@@ -447,6 +456,7 @@
   <script src="js/files/pins.js"></script>
   <script src="js/start/status.js"></script>
   <script src="js/start/start.js"></script>
+  <script src="js/start/emulators.js"></script>
   <script src="js/start/update.js"></script>
   <script src="js/start/wifi.js"></script>
   <script src="js/start/debuginfo.js"></script>

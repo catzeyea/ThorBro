@@ -508,6 +508,13 @@ pub async fn debug_info(state: State<'_, AppState>, errors: Vec<String>) -> CmdR
     .await
 }
 
+/// Every known emulator with installed / missing, version and the save location ThorBro found
+/// (`emuoverview.rs`), for the Start card.
+#[tauri::command]
+pub async fn emulator_overview() -> CmdResult<Vec<crate::emuoverview::Row>> {
+    run_blocking(crate::emuoverview::overview).await
+}
+
 /// "Save log to PC": writes the buffered lines to `path`. Returns the number of lines.
 #[tauri::command]
 pub fn log_save(state: State<'_, AppState>, path: String) -> CmdResult<usize> {
