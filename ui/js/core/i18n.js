@@ -261,10 +261,15 @@ const DE = {
   "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again.": "Schau auf den Bildschirm des Geräts und tippe bei der USB-Debugging-Abfrage auf \"Zulassen\" (\"Immer zulassen\" anhaken). Dann hier nochmal klicken.",
   "Allow USB debugging on the device: tap \"Allow\" in the prompt on its screen": "USB-Debugging am Gerät erlauben: tippe in der Abfrage auf dem Bildschirm auf \"Zulassen\"",
   "Device is offline. Unplug the cable and plug it in again.": "Gerät ist offline. Kabel abziehen und wieder einstecken.",
+  "Watch for new games": "Auf neue Spiele achten",
+  "While the Thor is connected, look at the scan folder every few minutes and tell you when new games are there. Nothing moves by itself.": "Solange der Thor verbunden ist, schaut ThorBro alle paar Minuten in den Scan-Ordner und meldet neue Spiele. Es wird nichts von allein verschoben.",
+  "Sort now": "Jetzt sortieren",
 };
 
 /** Texts with numbers or names: [pattern, replacement]. `$1` … refer to the captures. */
 const DE_PATTERNS = [
+  [/^(\d+) new games? in (.+)\. Sort them now\?$/, (m) => `${m[1]} ${m[1] === "1" ? "neues Spiel" : "neue Spiele"} in ${m[2]}. Jetzt sortieren?`],
+  [/^(\d+) new games? in (.+)$/, (m) => `${m[1]} ${m[1] === "1" ? "neues Spiel" : "neue Spiele"} in ${m[2]}`],
   [/^Game art: (\d+) new, (\d+) of (\d+) games have a cover$/, (m) => `Game-Art: ${m[1]} neu, ${m[2]} von ${m[3]} Spielen haben ein Cover`],
   [/^(\d+) items?\.$/, (m) => `${m[1]} ${m[1] === "1" ? "Eintrag" : "Einträge"}.`],
   [/^(\d+) items? selected$/, (m) => `${m[1]} ausgewählt`], [/^(\d+) selected$/, (m) => `${m[1]} ausgewählt`],

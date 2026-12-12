@@ -57,6 +57,7 @@ async function pollDeviceOnce(force) {
     else { S.entries = []; FM.status = "offline"; clearDirCache(); renderFiles(); updateLibHint(); }
     if (S.tab === "saves") refreshCards();
     if (typeof watchSaves === "function") (device.connected ? watchSaves() : renderWatchBadge()); // watch.js (opt-in)
+    if (typeof watchGames === "function") (device.connected ? watchGames() : renderGameWatchBadge()); // gamewatch.js (opt-in)
     if (S.tab === "stream" && PCS.sub !== "mirror") pcThorApps();
   }
 }
