@@ -69,9 +69,11 @@
 .page.active { display: flex; }
 
 /* "How it works" (issue #125): a round ? next to the tabs, and the card it opens. */
-.tab-icon { font-size: 18px; line-height: 1; padding-top: 7px; padding-bottom: 7px; font-weight: 700; }
-.tab.tab-icon, .tab.tab-icon.active, .tab.tab-icon.active:hover:not(:disabled) { padding-left: 8px; padding-right: 8px; }
+.tab-icon { font-weight: 700; }
 .help-card { display: flex; flex-direction: column; gap: 12px; }
 .help-card .help-sec { padding: 12px 18px; }
 .help-card h3 { margin: 0 0 6px; font-size: 17px; }
 .help-card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+/* Settings tab (issue #126): only a gear, so the header keeps its room for the connection pill. */
+.tab-icon { font-size: 20px; line-height: 1; padding-top: 7px; padding-bottom: 7px; }
+.tab.tab-icon, .tab.tab-icon.active, .tab.tab-icon.active:hover:not(:disabled) { padding-left: 8px; padding-right: 8px; }

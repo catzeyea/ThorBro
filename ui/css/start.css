@@ -144,3 +144,17 @@ button.cover-tile:hover:not(:disabled) { transform: translate(-1px, -2px); }
 .pin-chip:nth-of-type(even) { border-radius: var(--r-btn-2); }
 .pin-chip .pin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
+
+/* ------------------------------------------------------------------ Settings tab (js/start/settings.js, issue #126) */
+#page-settings { gap: 22px; }
+#page-settings.active { display: flex; flex-direction: row; align-items: flex-start; }
+.set-nav { flex: none; width: 190px; display: flex; flex-direction: column; gap: 6px; }
+.set-nav button { text-align: left; }
+.set-nav button.active { background: var(--sage); color: var(--on-color); }
+.set-body { flex: 1; min-width: 0; }
+.set-sec h2 { margin: 0 0 14px; }
+.set-row { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
+.set-row > span:first-child { flex: 0 0 150px; color: var(--mute); }
+.set-row .wifi-btn, .set-row .flat { margin-top: 0; align-self: auto; }
+.set-reset { margin-top: 10px; }
+@media (max-width: 700px) { #page-settings.active { flex-direction: column; } .set-nav { width: 100%; flex-direction: row; flex-wrap: wrap; } }
