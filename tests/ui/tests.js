@@ -88,7 +88,7 @@
     const domRows = rowEls().length;
     check("virtualized: only visible rows in DOM", domRows > 0 && domRows < 80, `${domRows} rows in DOM for 5000 entries`);
     const list = $("#filelist");
-    list.scrollTop = ROW_HEIGHT_PX * 2500;
+    list.scrollTop = LAYOUT.rowHeight() * 2500;
     list.dispatchEvent(new Event("scroll"));
     await sleep(60);
     check("scrolling renders the rows at that position", rowEls().some((r) => r._entry.name.startsWith("file25")), rowEls().slice(0, 2).map((r) => r._entry.name).join(","));
@@ -112,12 +112,12 @@
     check("back to /sdcard is instant from cache (synchronous)", S.cwd === "/sdcard" && S.shown.length === 6 && FM.status === "ready", `${S.cwd} ${S.shown.length}`);
     goForward();
     check("forward to /sdcard/big instant from cache", S.cwd === "/sdcard/big" && S.shown.length === 5000);
-    list.scrollTop = ROW_HEIGHT_PX * 1000; list.dispatchEvent(new Event("scroll")); await sleep(40);
+    list.scrollTop = LAYOUT.rowHeight() * 1000; list.dispatchEvent(new Event("scroll")); await sleep(40);
     selectOnly("file1005.bin");
     go("/sdcard");
     goBack();
     await sleep(60);
-    check("back restores scroll position and selection", Math.abs(list.scrollTop - ROW_HEIGHT_PX * 1000) < 2 && FM.picked.has("file1005.bin") && !!rowByName("file1005.bin"), `${list.scrollTop} ${[...FM.picked]}`);
+    check("back restores scroll position and selection", Math.abs(list.scrollTop - LAYOUT.rowHeight() * 1000) < 2 && FM.picked.has("file1005.bin") && !!rowByName("file1005.bin"), `${list.scrollTop} ${[...FM.picked]}`);
     goUp();
     check("up selects the folder we came from", await until(() => S.cwd === "/sdcard" && FM.picked.has("big")), [...FM.picked]);
 
@@ -167,10 +167,10 @@
     // ---- rubber band on the empty area below the rows
     key("Escape");
     const lbox = list.getBoundingClientRect();
-    const yBelow = lbox.top + 6 * ROW_HEIGHT_PX + 20; // in the bottom padding
+    const yBelow = lbox.top + 6 * LAYOUT.rowHeight() + 20; // in the bottom padding
     list.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX: lbox.left + 200, clientY: yBelow }));
-    document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, button: 0, clientX: lbox.left + 220, clientY: lbox.top + ROW_HEIGHT_PX + 5 }));
-    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: lbox.left + 220, clientY: lbox.top + ROW_HEIGHT_PX + 5 }));
+    document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, button: 0, clientX: lbox.left + 220, clientY: lbox.top + LAYOUT.rowHeight() + 5 }));
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0, clientX: lbox.left + 220, clientY: lbox.top + LAYOUT.rowHeight() + 5 }));
     check("rubber band selects covered rows", [...FM.picked].sort().join() === ["Download", "Music", "a.txt", "B.iso", "c.zip"].sort().join(), [...FM.picked]);
 
     // ---- sorting
@@ -820,7 +820,7 @@
     check("row context menu has the actions", ["Add to file pool", "Cut", "Copy", "Paste", "Rename", "Move to Trash"].every((x) => items.includes(x)), items.join("|"));
     key("Escape");
     check("Escape closes the menu", !document.querySelector(".ctx"));
-    list.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: lbox.top + 7 * ROW_HEIGHT_PX + 10 }));
+    list.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: lbox.top + 7 * LAYOUT.rowHeight() + 10 }));
     const items2 = [...document.querySelectorAll(".ctx .ctx-item span")].map((s) => s.textContent);
     check("background menu", items2.includes("New folder") && items2.includes("Add files …") && items2.includes("Scan this folder for games …"), items2.join("|"));
     [...document.querySelectorAll(".ctx .ctx-item")].find((b) => b.textContent.startsWith("Add folder")).click();
@@ -1380,7 +1380,7 @@
     await openDir("/sdcard/poolsrc");
     const menuSeq = () => [...document.querySelectorAll(".ctx > *")].map((c) => c.classList.contains("ctx-sep") ? "-" : c.children[0].textContent).join("|");
     const rightClickRow = (name) => { const b = rowByName(name).getBoundingClientRect(); rowByName(name).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 100, clientY: b.top + 10 })); };
-    const rightClickEmpty = () => { const b = $("#filelist").getBoundingClientRect(); $("#filelist").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 100, clientY: b.top + (S.shown.length + 0.5) * ROW_HEIGHT_PX })); };
+    const rightClickEmpty = () => { const b = $("#filelist").getBoundingClientRect(); $("#filelist").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: b.left + 100, clientY: b.top + (S.shown.length + 0.5) * LAYOUT.rowHeight() })); };
     FM.clip = null;
     selectOnly("p1.bin"); rightClickRow("p1.bin");
     check("row menu, one file: Add to file pool | Cut, Copy, Paste | Rename, Move to Trash", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Rename|Move to Trash", menuSeq());
@@ -2018,6 +2018,19 @@
       showSettingsSection("saves");
       check("settings: Saves holds the Save-Watch switch", visible($("#saves-watch")));
       showTab("start");
+    }
+
+    // ---- layout options (layout.js, issue #117)
+    {
+      showTab("start");
+      LAYOUT.set({ density: "roomy", tile: "l", hiddenTabs: ["log"], hiddenCards: ["drop"] });
+      check("layout: roomy density sets the row height", LAYOUT.rowHeight() === 44 && getComputedStyle($(".list-wrap")).getPropertyValue("--row-h").trim() !== "");
+      check("layout: a hidden tab is not shown, the others are", getComputedStyle($('.tab[data-tab="log"]')).display === "none" && getComputedStyle($('.tab[data-tab="saves"]')).display !== "none");
+      check("layout: a hidden Start card is not shown", getComputedStyle($(".drop-info")).display === "none");
+      LAYOUT.set({ hiddenTabs: ["files", "nonsense"] });
+      check("layout: Start and Files can't be hidden, unknown ids are dropped", LAYOUT.value.hiddenTabs.length === 0);
+      LAYOUT.set({ density: "normal", tile: "m", hiddenTabs: [], hiddenCards: [] });
+      check("layout: reset shows everything again", getComputedStyle($(".drop-info")).display !== "none" && LAYOUT.rowHeight() === 36);
     }
 
     check("no JS errors logged", !(H.logs || []).length, (H.logs || []).join(" | "));
