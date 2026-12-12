@@ -2007,6 +2007,24 @@
       showTab("start");
     }
 
+    // ---- Move history (history.js, issue #121)
+    {
+      H.batches = { "/sdcard/ThorBro/logs/moves-old.jsonl": { op: "move", steps: [{ from: "/sdcard/Download/h1.nsp", to: "/sdcard/ROMs/h1.nsp" }], undone: false } };
+      H.fs.set("/sdcard/ROMs/h1.nsp", { dir: false, size: 5, mtime: 1 });
+      $("#side-history").click();
+      await until(() => $("#modal-box .history-row"));
+      check("history: lists the batch with its count and an Undo button", $("#modal-box .history-row .nm").textContent === "Moved 1 file or folder" && !$("#modal-box .history-row button").disabled);
+      $("#modal-box .history-row button").click();
+      await until(() => $("#modal-box h2")?.textContent === "Undo this?");
+      [...document.querySelectorAll("#modal-box button")].find((b) => b.textContent === "Undo").click();
+      await until(() => H.fs.has("/sdcard/Download/h1.nsp"));
+      check("history: Undo puts the file back after asking", H.fs.has("/sdcard/Download/h1.nsp") && !H.fs.has("/sdcard/ROMs/h1.nsp"));
+      await until(() => $("#modal-box .history-row button")?.disabled);
+      check("history: the entry shows undone", $("#modal-box .history-row .trash-meta").textContent.includes("undone"));
+      key("Escape");
+      H.fs.delete("/sdcard/Download/h1.nsp"); H.batches = {};
+    }
+
     check("no JS errors logged", !(H.logs || []).length, (H.logs || []).join(" | "));
   } catch (e) {
     check("test crashed", false, (e && e.stack) || e);

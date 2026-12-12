@@ -261,10 +261,19 @@ const DE = {
   "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again.": "Schau auf den Bildschirm des Geräts und tippe bei der USB-Debugging-Abfrage auf \"Zulassen\" (\"Immer zulassen\" anhaken). Dann hier nochmal klicken.",
   "Allow USB debugging on the device: tap \"Allow\" in the prompt on its screen": "USB-Debugging am Gerät erlauben: tippe in der Abfrage auf dem Bildschirm auf \"Zulassen\"",
   "Device is offline. Unplug the cable and plug it in again.": "Gerät ist offline. Kabel abziehen und wieder einstecken.",
+  "History": "Verlauf",
+  "The last moves and copies, with Undo": "Die letzten Verschiebungen und Kopien, mit Rückgängig",
+  "Move history": "Verschiebe-Verlauf",
+  "Moves and copies on the Thor, shared with the ThorBro app. Undo puts moved files back (nothing is overwritten) and sends copies to the Trash.": "Verschiebungen und Kopien auf dem Thor, gemeinsam mit der ThorBro-App. Rückgängig legt verschobene Dateien zurück (nichts wird überschrieben) und schickt Kopien in den Papierkorb.",
+  "No moves or copies yet.": "Noch keine Verschiebungen oder Kopien.",
+  "Undo": "Rückgängig",
+  "Undo this?": "Das rückgängig machen?",
+  "Nothing could be undone": "Nichts konnte rückgängig gemacht werden",
 };
 
 /** Texts with numbers or names: [pattern, replacement]. `$1` … refer to the captures. */
 const DE_PATTERNS = [
+  [/^(Moved|Copied) (\d+) files? or folders?$/, (m) => `${m[1] === "Moved" ? "Verschoben" : "Kopiert"}: ${m[2]} ${m[2] === "1" ? "Datei oder Ordner" : "Dateien oder Ordner"}`],
   [/^Game art: (\d+) new, (\d+) of (\d+) games have a cover$/, (m) => `Game-Art: ${m[1]} neu, ${m[2]} von ${m[3]} Spielen haben ein Cover`],
   [/^(\d+) items?\.$/, (m) => `${m[1]} ${m[1] === "1" ? "Eintrag" : "Einträge"}.`],
   [/^(\d+) items? selected$/, (m) => `${m[1]} ausgewählt`], [/^(\d+) selected$/, (m) => `${m[1]} ausgewählt`],
