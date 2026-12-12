@@ -36,6 +36,12 @@ pub struct Settings {
     /// whenever that device is ready; `None` = ThorBro decides (USB before Wi-Fi).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub adb_serial: Option<String>,
+    /// Default scan folder per storage (issue #123): storage root (`/sdcard`, `/storage/1A2B-3C4D`)
+    /// -> folder on it. Same idea as `defaultScan` in the Thor app's folder settings. A storage
+    /// without an entry scans its `Download` folder.
+    pub default_scan: BTreeMap<String, String>,
+    /// Open Files in the default scan folder of the internal storage at start, instead of the last folder.
+    pub files_start_in_scan: bool,
 }
 
 /// Most folders that can be pinned. More would no longer fit the sidebar card and the Start row.
@@ -78,6 +84,19 @@ pub fn add_pin(settings: &mut Settings, pin: Pin) -> Result<(), String> {
 /// Unpins a folder; the others keep their order. Unpinning a folder that isn't pinned changes nothing.
 pub fn remove_pin(settings: &mut Settings, pin: &Pin) {
     settings.pins.retain(|existing| existing != pin);
+}
+
+/// Makes `path` the default scan folder of `storage`. The folder must be on that storage.
+pub fn set_default_scan(settings: &mut Settings, storage: &str, path: &str) -> Result<(), String> {
+    let pin = Pin::new(storage, path)?; // same checks as for a pin: clean paths, folder on the storage
+    settings.default_scan.insert(pin.storage, pin.path);
+    Ok(())
+}
+
+/// The folder a scan of `storage` starts in: the chosen default, else `<storage>/Download`.
+pub fn default_scan_for(settings: &Settings, storage: &str) -> String {
+    let storage = storage.trim_end_matches('/');
+    settings.default_scan.get(storage).cloned().unwrap_or_else(|| format!("{storage}/Download"))
 }
 
 /// Path of `settings.json`, or `None` if the OS has no config directory for this user.
@@ -148,6 +167,20 @@ mod tests {
         let empty: Settings = serde_json::from_str("{}").unwrap();
         assert!(empty.stream.is_empty());
         assert!(empty.pins.is_empty(), "settings from before pins load without any");
+    }
+
+    #[test]
+    fn default_scan_folder_per_storage_falls_back_to_download() {
+        let mut settings = Settings::default();
+        assert_eq!(default_scan_for(&settings, "/sdcard"), "/sdcard/Download");
+        assert_eq!(default_scan_for(&settings, "/storage/1A2B-3C4D/"), "/storage/1A2B-3C4D/Download");
+        set_default_scan(&mut settings, "/sdcard", "/sdcard/Games/").unwrap();
+        assert_eq!(default_scan_for(&settings, "/sdcard"), "/sdcard/Games");
+        assert_eq!(default_scan_for(&settings, "/storage/1A2B-3C4D"), "/storage/1A2B-3C4D/Download", "other storages keep their own");
+        assert!(set_default_scan(&mut settings, "/sdcard", "/storage/1A2B-3C4D/Games").is_err(), "must be on the storage");
+        let loaded: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(loaded.default_scan, settings.default_scan);
+        assert!(!serde_json::from_str::<Settings>("{}").unwrap().files_start_in_scan);
     }
 
     fn pin(path: &str) -> Pin {

@@ -9,7 +9,7 @@
 //! `saves/`, `stream.rs`, `pcstream/` and `unpack.rs`.
 
 use crate::library::{self, Library};
-use crate::{adb, art, catalog, emulators, esde_import, files, logcat, movelog, pcstream, protection, saves, scan, trash, settings, status, stream, systems, unpack, util};
+use crate::{adb, art, catalog, emulators, esde_import, files, logcat, movelog, pcstream, protection, saves, scan, trash, settings, spacecheck, status, stream, systems, unpack, util};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -288,6 +288,59 @@ pub async fn pins_found(paths: Vec<String>) -> CmdResult<Vec<bool>> {
     run_blocking(move || files::dirs_exist(&paths)).await
 }
 
+// --- Default scan folder (issue #123) ----------------------------------------------------------
+
+/// What the UI needs about the scan folders: the chosen folder per storage and the start option.
+#[derive(Serialize)]
+pub struct ScanDefaults {
+    folders: std::collections::BTreeMap<String, String>,
+    start_in_scan: bool,
+}
+
+/// The chosen default scan folders (settings.json, no adb needed).
+#[tauri::command]
+pub fn scan_defaults() -> ScanDefaults {
+    let config = settings::load();
+    ScanDefaults { folders: config.default_scan, start_in_scan: config.files_start_in_scan }
+}
+
+/// Makes `path` the default scan folder of `storage`; returns all defaults.
+#[tauri::command]
+pub fn set_default_scan(storage: String, path: String) -> CmdResult<ScanDefaults> {
+    let mut config = settings::load();
+    settings::set_default_scan(&mut config, &storage, &path)?;
+    settings::save(&config)?;
+    Ok(ScanDefaults { folders: config.default_scan, start_in_scan: config.files_start_in_scan })
+}
+
+/// "Open Files in the default scan folder at start" on or off.
+#[tauri::command]
+pub fn set_start_in_scan(on: bool) -> CmdResult<()> {
+    let mut config = settings::load();
+    config.files_start_in_scan = on;
+    settings::save(&config)
+}
+
+/// The folder a scan of `storage` should use right now: the chosen default if it still exists on
+/// the Thor, else the storage's `Download` folder (also when the default was trashed or renamed).
+#[tauri::command]
+pub async fn resolve_scan_folder(storage: String) -> CmdResult<String> {
+    run_blocking(move || {
+        let config = settings::load();
+        let chosen = settings::default_scan_for(&config, &storage);
+        let fallback = format!("{}/Download", storage.trim_end_matches('/'));
+        if chosen == fallback {
+            return Ok(chosen);
+        }
+        Ok(match files::dirs_exist(std::slice::from_ref(&chosen)) {
+            Ok(found) if found.first() == Some(&true) => chosen,
+            Ok(_) => fallback,
+            Err(_) => chosen, // Thor can't be asked: let the scan report the problem
+        })
+    })
+    .await
+}
+
 // --- File manager ------------------------------------------------------------------------------
 
 /// Lists a Thor folder.
@@ -329,7 +382,16 @@ pub async fn folder_totals(paths: Vec<String>) -> CmdResult<crate::props::Totals
 #[tauri::command]
 pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: String, log: Option<String>, confirmed: Option<bool>) -> CmdResult<Vec<files::ItemResult>> {
     let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
-    run_blocking(move || Ok(guarded_batch(&sources, |src| guard.move_refusal(src, &dest), |allowed| files::move_paths(allowed, &dest, log.as_deref())))).await
+    run_blocking(move || {
+        // A move to another storage copies first: refuse early when it can't fit (spacecheck.rs).
+        let no_room = spacecheck::check_moves(&sources, &dest);
+        Ok(guarded_batch(
+            &sources,
+            |src| guard.move_refusal(src, &dest).or_else(|| no_room.clone().filter(|_| spacecheck::crosses_storage(src, &dest))),
+            |allowed| files::move_paths(allowed, &dest, log.as_deref()),
+        ))
+    })
+    .await
 }
 
 /// Starts the undo log of a move or copy batch on the Thor (`movelog.rs`). Returns its path, which
@@ -337,6 +399,12 @@ pub async fn move_paths(state: State<'_, AppState>, sources: Vec<String>, dest: 
 #[tauri::command]
 pub async fn begin_batch(op: String, folder: String, target: String) -> CmdResult<String> {
     run_blocking(move || movelog::begin(&op, &folder, &target)).await
+}
+
+/// The last moves and copies, newest first (the batch logs on the Thor, shared with the Thor app).
+#[tauri::command]
+pub async fn move_history(limit: Option<usize>) -> CmdResult<Vec<movelog::HistoryItem>> {
+    run_blocking(move || movelog::history(limit.unwrap_or(movelog::HISTORY_MAX))).await
 }
 
 /// Undoes the batch of the undo log `log`.
@@ -354,6 +422,15 @@ pub async fn scan_folder(state: State<'_, AppState>, folder: String) -> CmdResul
     let guard = guard(&state);
     let lib = state.libs.lock().unwrap().first().cloned();
     run_blocking(move || scan::scan(&folder, lib.as_ref(), &guard)).await
+}
+
+/// Names of the new, finished game files in `folder` (the scan's games, updates, DLC and Switch
+/// questions). Read-only, for the opt-in "Watch for new games"; nothing moves.
+#[tauri::command]
+pub async fn watch_new_games(state: State<'_, AppState>, folder: String) -> CmdResult<Vec<String>> {
+    let guard = guard(&state);
+    let lib = state.libs.lock().unwrap().first().cloned();
+    run_blocking(move || Ok(scan::new_game_names(&scan::scan(&folder, lib.as_ref(), &guard)?))).await
 }
 
 /// One file of a scan to move: from `path` into the folder `target`.
@@ -396,7 +473,8 @@ pub async fn scan_move(state: State<'_, AppState>, folder: String, moves: Vec<Sc
                 done.extend(sources.into_iter().map(|path| files::ItemResult { path, error: Some(why.clone()), target: None }));
                 continue;
             }
-            done.extend(guarded_batch(&sources, |src| guard.move_refusal(src, target), |allowed| files::move_paths(allowed, target, log.as_deref())));
+            let no_room = spacecheck::check_moves(&sources, target);
+            done.extend(guarded_batch(&sources, |src| guard.move_refusal(src, target).or_else(|| no_room.clone().filter(|_| spacecheck::crosses_storage(src, target))), |allowed| files::move_paths(allowed, target, log.as_deref())));
         }
         // Back in the order of `moves`.
         let results = moves
@@ -518,6 +596,13 @@ pub async fn debug_info(state: State<'_, AppState>, errors: Vec<String>) -> CmdR
         Ok(crate::debuginfo::collect(device.connected, &device.message, device.wireless, &libraries, &errors))
     })
     .await
+}
+
+/// Every known emulator with installed / missing, version and the save location ThorBro found
+/// (`emuoverview.rs`), for the Start card.
+#[tauri::command]
+pub async fn emulator_overview() -> CmdResult<Vec<crate::emuoverview::Row>> {
+    run_blocking(crate::emuoverview::overview).await
 }
 
 /// "Save log to PC": writes the buffered lines to `path`. Returns the number of lines.
@@ -781,27 +866,57 @@ pub async fn classify(state: State<'_, AppState>, paths: Vec<String>, cwd: Strin
 ///
 /// Copies and moves *on* the Thor are checked against the protection rules first (`protection.rs`):
 /// refused jobs are left out and their reasons returned, for the UI to show.
-pub fn enqueue(app: AppHandle, state: State<'_, AppState>, jobs: Vec<files::Job>, confirmed: Option<bool>) -> Vec<String> {
+pub async fn enqueue(app: AppHandle, state: State<'_, AppState>, jobs: Vec<files::Job>, confirmed: Option<bool>) -> CmdResult<Vec<String>> {
     let guard = guard(&state).confirmed(confirmed.unwrap_or(false));
-    let mut refused = Vec::new();
-    let jobs = jobs
-        .into_iter()
-        .filter(|job| {
-            if !job.thor_copy {
-                return true;
-            }
-            let why = if job.move_after { guard.move_refusal(&job.src, &job.dest) } else { guard.paste_refusal(&job.dest) };
-            match why {
-                Some(why) => {
-                    refused.push(format!("{}: {why}", adb::posix_basename(&job.src)));
-                    false
+    let queue = state.queue.clone();
+    run_blocking(move || {
+        let mut refused = Vec::new();
+        let jobs: Vec<files::Job> = jobs
+            .into_iter()
+            .filter(|job| {
+                if !job.thor_copy {
+                    return true;
                 }
-                None => true,
-            }
-        })
-        .collect();
-    files::enqueue(app, state.queue.clone(), jobs);
-    refused
+                let why = if job.move_after { guard.move_refusal(&job.src, &job.dest) } else { guard.paste_refusal(&job.dest) };
+                match why {
+                    Some(why) => {
+                        refused.push(format!("{}: {why}", adb::posix_basename(&job.src)));
+                        false
+                    }
+                    None => true,
+                }
+            })
+            .collect();
+        // Free space and the FAT32 file size limit of the target storage (spacecheck.rs). Saving to
+        // the PC needs nothing here, and a move inside one storage is only a rename.
+        let needs_room = |job: &files::Job| !job.pull && !(job.thor_copy && job.move_after && spacecheck::storage_root(&job.src) == spacecheck::storage_root(&job.dest));
+        let checked: Vec<(String, spacecheck::Source)> = jobs
+            .iter()
+            .filter(|job| needs_room(job))
+            .map(|job| (job.dest.clone(), spacecheck::Source { path: &job.src, on_thor: job.thor_copy || job.remote, known_bytes: if job.merge { job.bytes } else { 0 } }))
+            .collect();
+        let mut answers = spacecheck::check_jobs(&checked).into_iter();
+        let jobs: Vec<files::Job> = jobs
+            .into_iter()
+            .filter(|job| {
+                if !needs_room(job) {
+                    return true;
+                }
+                match answers.next().flatten() {
+                    Some(why) => {
+                        if !why.is_empty() {
+                            refused.push(why);
+                        }
+                        false
+                    }
+                    None => true,
+                }
+            })
+            .collect();
+        files::enqueue(app, queue, jobs);
+        Ok(refused)
+    })
+    .await
 }
 
 /// Cancels the running copy job; `clear_queue` also drops all waiting jobs.
@@ -1299,6 +1414,13 @@ pub fn open_release(url: String) -> CmdResult<()> {
         return Err(format!("Not a ThorBro release page: {url}"));
     }
     pcstream::open_url(&url)
+}
+
+/// Opens a section of the user guide (docs/GUIDE.md on GitHub) in the browser. `anchor` is the
+/// heading anchor, e.g. "4-sync-saves"; only plain anchors are accepted (`update::guide_url`).
+#[tauri::command]
+pub fn open_guide(anchor: String) -> CmdResult<()> {
+    pcstream::open_url(&crate::update::guide_url(&anchor)?)
 }
 
 /// Opens one of the official pages from `pcstream::LINKS` (by id) in the browser.

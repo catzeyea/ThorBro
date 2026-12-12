@@ -6,7 +6,7 @@
 
 // ---------------------------------------------------------------- Tabs
 
-document.querySelectorAll(".tab").forEach((button) => (button.onclick = () => showTab(button.dataset.tab)));
+document.querySelectorAll(".tab[data-tab]").forEach((button) => (button.onclick = () => showTab(button.dataset.tab)));
 
 /** Switches to "start", "files", "saves", "stream" or "log". */
 function showTab(tab) {
@@ -18,6 +18,7 @@ function showTab(tab) {
   if (tab === "saves") loadGames();
   if (tab === "stream") streamStatus();
   if (tab === "log") logEnter();
+  maybeHelpTip(tab); // help.js: the "How it works" card once per tab, if the option is on
 }
 
 // ---------------------------------------------------------------- Device status
@@ -53,10 +54,12 @@ async function pollDeviceOnce(force) {
   if (changed) renderPool(); // pool.js: its actions need a connected Thor
   if (changed) {
     statusConnectionChanged(); // status.js: new readings for the Start page and the mood
+    if (typeof loadEmulatorOverview === "function") loadEmulatorOverview(true); // emulators.js: new Thor, read again
     if (device.connected) { await loadPlaces(true); checkPins(); if (UPDATES.checkedPc) checkUpdates(); } // checkPins: pins.js; checkUpdates: update.js (the Thor app's version)
     else { S.entries = []; FM.status = "offline"; clearDirCache(); renderFiles(); updateLibHint(); }
     if (S.tab === "saves") refreshCards();
     if (typeof watchSaves === "function") (device.connected ? watchSaves() : renderWatchBadge()); // watch.js (opt-in)
+    if (typeof watchGames === "function") (device.connected ? watchGames() : renderGameWatchBadge()); // gamewatch.js (opt-in)
     if (S.tab === "stream" && PCS.sub !== "mirror") pcThorApps();
   }
 }

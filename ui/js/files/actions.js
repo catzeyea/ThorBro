@@ -491,6 +491,10 @@ function rowMenuItems() {
   ];
   if (one && !one.dir && ARCHIVE_RE.test(one.name)) items.push({ label: "Extract here", run: extractSelected });
   if (folder && storageOf(folder)) items.push({ label: "Scan for games …", run: () => scanForGames(folder) }); // scan.js
+  if (folder && storageOf(folder) && scanFolder(storageOf(folder)) !== folder) items.push({ label: "Set as default scan folder", run: () => setScanFolder(folder) }); // scan.js
+  if (folder && storageOf(folder) === "/sdcard" && scanFolder("/sdcard") === folder) {
+    items.push({ label: SCAN.startHere ? "Don't open Files here at start" : "Open Files here at start", run: () => setStartInScan(!SCAN.startHere) }); // scan.js
+  }
   if (folder) {
     const lib = libAt(folder);
     if (!lib) items.push({ label: "Use as games folder …", run: () => setGamesFolder() });
