@@ -35,3 +35,6 @@ async function copyDebugInfo() {
 }
 
 $("#btn-debug").onclick = copyDebugInfo;
+
+// Layout options (density, tabs, Start cards): layout.js.
+$("#btn-layout").onclick = openLayoutDialog;
