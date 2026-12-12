@@ -2007,6 +2007,27 @@
       showTab("start");
     }
 
+    // ---- How it works cards (help.js, issue #125)
+    {
+      localStorage.removeItem("thorbro.helptips"); localStorage.removeItem("thorbro.helptips.seen");
+      showTab("saves");
+      $("#help-open").click();
+      await until(() => $("#modal") && !$("#modal").classList.contains("hidden") && $("#modal-box .help-card"));
+      check("help: the ? button opens the card of the open tab", $("#modal-box h2").textContent.includes("Saves") && $("#modal-box").querySelectorAll(".help-sec").length === 3);
+      check("help: ? is not a tab and Saves is still the open tab", S.tab === "saves");
+      $("#help-tips").checked = true; $("#help-tips").dispatchEvent(new Event("change"));
+      check("help: the tip option is stored", HELP_TIPS.enabled());
+      key("Escape");
+      showTab("log");
+      await until(() => !$("#modal").classList.contains("hidden"));
+      check("help: with tips on, a tab's card opens once on the first visit", $("#modal-box h2").textContent.includes("Log"));
+      key("Escape");
+      showTab("start"); showTab("log"); await sleep(400);
+      check("help: ... and not again on the second visit", $("#modal").classList.contains("hidden"));
+      HELP_TIPS.setEnabled(false);
+      showTab("start");
+    }
+
     // ---- Settings tab (settings.js, issue #126)
     {
       const visible = (node) => node.getClientRects().length > 0;

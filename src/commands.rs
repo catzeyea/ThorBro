@@ -1289,6 +1289,13 @@ pub fn open_release(url: String) -> CmdResult<()> {
     pcstream::open_url(&url)
 }
 
+/// Opens a section of the user guide (docs/GUIDE.md on GitHub) in the browser. `anchor` is the
+/// heading anchor, e.g. "4-sync-saves"; only plain anchors are accepted (`update::guide_url`).
+#[tauri::command]
+pub fn open_guide(anchor: String) -> CmdResult<()> {
+    pcstream::open_url(&crate::update::guide_url(&anchor)?)
+}
+
 /// Opens one of the official pages from `pcstream::LINKS` (by id) in the browser.
 #[tauri::command]
 pub fn pc_stream_open_link(id: String) -> CmdResult<()> {
