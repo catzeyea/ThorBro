@@ -91,6 +91,8 @@ async function loadPlaces(restore) {
   const select = $("#place");
   select.innerHTML = S.places.map((place, i) => `<option value="${i}">${esc(place.label)}</option>`).join("");
   let wanted = restore ? result.start : S.cwd;
+  // Option "Open Files here at start" (scan.js, issue #123): the default scan folder instead of the last folder.
+  if (restore && SCAN.startHere) wanted = await invoke("resolve_scan_folder", { storage: "/sdcard" }).catch(() => wanted);
   // The location that contains the wanted folder (longest match wins).
   const match = S.places
     .filter((place) => wanted === place.path || wanted.startsWith(place.path + "/"))

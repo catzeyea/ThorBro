@@ -814,6 +814,26 @@
     refreshListing("/sdcard");
     await until(() => FM.status === "ready" && !names().includes("ROMs"));
 
+    // ---- default scan folder per storage (scan.js, issue #123)
+    {
+      showTab("files");
+      go("/sdcard"); await until(() => FM.status === "ready");
+      H.fs.set("/sdcard/Games", { dir: true, size: 0, mtime: 1 });
+      refreshListing("/sdcard"); await until(() => names().includes("Games"));
+      rowByName("Games").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 }));
+      const ctxItems = () => [...document.querySelectorAll(".ctx .ctx-item")];
+      check("scan default: a folder's menu offers 'Set as default scan folder'", ctxItems().some((b) => b.textContent.startsWith("Set as default scan folder")));
+      ctxItems().find((b) => b.textContent.startsWith("Set as default scan folder")).click();
+      await until(() => SCAN.folders["/sdcard"] === "/sdcard/Games");
+      check("scan default: stored per storage and the sidebar button follows", callsOf("set_default_scan").pop().args.storage === "/sdcard" && $("#side-scan .side-name").textContent === "Scan Games", $("#side-scan .side-name").textContent);
+      H.fs.delete("/sdcard/Games");
+      H.calls.length = 0;
+      const folder = await invoke("resolve_scan_folder", { storage: "/sdcard" });
+      check("scan default: a vanished default falls back to Download", folder === "/sdcard/Download", folder);
+      delete H.scanDefaults["/sdcard"]; SCAN.folders = {}; renderScanButton();
+      refreshListing("/sdcard"); await until(() => !names().includes("Games"));
+    }
+
     // ---- context menu
     rowByName("Download").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 }));
     const items = [...document.querySelectorAll(".ctx .ctx-item span")].map((s) => s.textContent);
@@ -1395,7 +1415,7 @@
     check("row menu, two items: no Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("pdir"); rightClickRow("pdir");
-    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Scan for games …|Use as games folder …|-|Rename|Move to Trash", menuSeq());
+    check("row menu, one folder: 'Use as games folder …' (from More) before Rename", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Scan for games …|Set as default scan folder|Use as games folder …|-|Rename|Move to Trash", menuSeq());
     closeMenu();
     selectOnly("arch.zip"); rightClickRow("arch.zip");
     check("row menu, one archive: 'Extract here' (from More)", menuSeq() === "Add to file pool|-|Cut|Copy|Paste|-|Extract here|-|Rename|Move to Trash", menuSeq());
