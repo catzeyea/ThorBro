@@ -1559,7 +1559,7 @@
       [rowEls()[0], anyTile, $(".toolbar"), $("#files-hint"), $("#pool"), $("#progress"), $("#list-head"), $("#pin"), $(".drop-card")].map((n) => sel(n) + ":" + (n.className || n.id)).join());
     check("user-select: text fields can still be selected", sel(probe) === "text", sel(probe));
     probe.remove(); anyTile.remove();
-    const cssText = await (await fetch("style.css")).text();
+    const cssText = await (await fetch("css/base.css")).text();
     check("CSS also has the -webkit- prefixed form (WebKitGTK)", /-webkit-user-select:\s*none/.test(cssText));
     // Pressing a row and dragging must not start a text selection.
     await openDir("/sdcard");

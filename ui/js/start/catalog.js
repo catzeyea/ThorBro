@@ -1,6 +1,6 @@
 // ThorBro UI – the game catalog (Update 9): consoles, games with covers, installed emulators and
 // their saves, all read from the real Thor (→ commands::game_catalog → catalog::build).
-// The Start page (start.js) draws it, the "Add a game save" dialog (saves-add.js) searches it.
+// The Start page (start.js) draws it, the "Add a game save" dialog (add.js) searches it.
 // Covers are iiSU's icons, copied into the PC cache on demand (→ commands::fetch_art) and shown
 // through the thorart:// protocol (art.rs).
 "use strict";

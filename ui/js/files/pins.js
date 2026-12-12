@@ -159,7 +159,7 @@ function renderSidePins() {
     remove.onclick = () => unpin(pin);
     row.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      showMenu(e.clientX, e.clientY, [ // files-actions.js
+      showMenu(e.clientX, e.clientY, [ // actions.js
         { label: "Open", run: () => openPin(pin), disabled: pinMissing(pin) },
         { label: "Unpin", run: () => unpin(pin) },
       ]);

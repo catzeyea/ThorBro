@@ -20,7 +20,7 @@ So the sluggishness is in how the UI *uses* those calls, not in the calls being 
 ## Real causes, in order of how much they hurt
 
 1. **No cache: every folder open waits for adb, and the old list is wiped first.**
-   `go()` (`ui/js/files.js:242-258`) calls `renderFiles("Loading …")` (line 248), which clears the
+   `go()` (`ui/js/files/files.js:242-258`) calls `renderFiles("Loading …")` (line 248), which clears the
    list, then awaits `list_dir`. Going back into a folder you just left costs a full adb round trip
    again and shows an empty "Loading …" list in between. This is the main "flash and wait" effect.
 
@@ -34,7 +34,7 @@ So the sluggishness is in how the UI *uses* those calls, not in the calls being 
 
 3. **Every change re-lists the whole folder over adb and rebuilds the whole list.**
    After New folder / Rename / Delete the handlers call `go(S.cwd)` (lines 375, 385, 400), and after
-   every finished transfer `onTransferFinished` does too (`ui/js/transfer.js:178`). That means:
+   every finished transfer `onTransferFinished` does too (`ui/js/files/transfer.js:178`). That means:
    another adb round trip after the action's own round trip, the "Loading …" flash from cause 1,
    lost selection (`S.sel = -1`, line 245) and lost scroll position (the list is rebuilt from
    scratch). A rename therefore feels like "wait, flash, jump to top".
@@ -42,7 +42,7 @@ So the sluggishness is in how the UI *uses* those calls, not in the calls being 
 4. **Full DOM rebuild on every render, no virtualization.**
    `renderFiles` (lines 287-304) does `list.innerHTML = ""` and then builds one row per entry via
    `buildFileRow` (lines 315-342). Each row is parsed from an HTML string through a `<template>`
-   (`el()`, `ui/js/core.js:56-60`), queried three times with `querySelector`, and gets five
+   (`el()`, `ui/js/core/core.js:56-60`), queried three times with `querySelector`, and gets five
    closures. A ROM folder with a few thousand files creates thousands of nodes and closures at once
    on every render, including renders that change nothing visible: toggling "Hide empty"
    (line 311) or setting a system (line 236).
@@ -69,7 +69,7 @@ So the sluggishness is in how the UI *uses* those calls, not in the calls being 
 
 ## Missing interactions (not performance, but part of "feels sloppy")
 
-- Single selection only (`S.sel` is one index, `ui/js/core.js:74`); no Ctrl/Shift click, no Ctrl+A,
+- Single selection only (`S.sel` is one index, `ui/js/core/core.js:74`); no Ctrl/Shift click, no Ctrl+A,
   no rubber band.
 - No cut / copy / paste, no context menu, no back / forward history, no sorting, no column for
   modification date (the Rust `Entry` has no time field, `src/files.rs:47-52`).

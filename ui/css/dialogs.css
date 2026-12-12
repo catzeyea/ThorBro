@@ -1,0 +1,74 @@
+/* ThorBro UI – Cleanup, sync all, setup backup, media dialogs and the first-run setup card. Part of the stylesheet list in index.html (order matters). */
+/* Library cleanup dialog (js/files/cleanup.js) */
+.cleanup { gap: 14px; }
+.cleanup-sec h3 { margin: 0 0 4px; font-size: 15px; }
+.cleanup-sec > p { margin: 0 0 6px; font-size: 13px; }
+.cleanup-size-row { display: grid; grid-template-columns: 140px 1fr 170px; gap: 10px; align-items: center; font-size: 13px; padding: 2px 0; }
+.cleanup-bar { background: rgba(var(--ink-rgb), 0.12); height: 8px; border-radius: 4px; overflow: hidden; }
+.cleanup-bar i { display: block; height: 100%; background: var(--ink); opacity: 0.7; }
+.cleanup-group { border: var(--line) solid rgba(var(--ink-rgb), 0.2); border-radius: 8px; padding: 6px 10px; margin: 6px 0; }
+.cleanup-group-head { font-size: 12px; color: var(--mute); margin-bottom: 2px; }
+.cleanup-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; cursor: pointer; }
+.cleanup-path { overflow-wrap: anywhere; }
+.cleanup-size { white-space: nowrap; }
+
+/* Sync all dialog (js/saves/all.js) */
+.saves-head-btns { display: flex; gap: 10px; align-items: center; }
+.syncall-row { display: grid; grid-template-columns: 1fr 1.2fr 140px; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: var(--line) solid rgba(var(--ink-rgb), 0.12); font-size: 13px; }
+.syncall-title { font-weight: 600; overflow-wrap: anywhere; }
+.syncall-row.conflict { outline: 2px solid var(--orange); outline-offset: -2px; border-radius: 6px; }
+.syncall-row.warn .syncall-note { color: var(--orange); }
+.syncall-row.same { opacity: 0.6; }
+
+/* Setup backup dialog (js/saves/backup.js) */
+.setupbk-sec h3 { margin: 0 0 4px; font-size: 15px; }
+.setupbk-sec h4 { margin: 10px 0 4px; font-size: 14px; }
+.setupbk-actions { margin-top: 8px; }
+.setupbk-file { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
+
+/* Media sync dialog (js/files/media.js) */
+.media-row { display: flex; gap: 8px; }
+.media-row input { flex: 1; }
+.mediasync select { width: 100%; }
+
+/* Language select on Start (js/core/i18n.js) */
+#lang-select { width: auto; align-self: flex-start; font-size: 12px; padding: 4px 28px 4px 10px; }
+
+/* First-run setup card on Start (js/start/setup-card.js) */
+.setup-card { border: 2px solid var(--orange); border-radius: 14px; padding: 12px 18px 14px; margin: 14px 0; background: var(--orange-soft); }
+.setup-head { display: flex; justify-content: space-between; align-items: center; }
+.setup-head h2 { margin: 0; font-size: 17px; }
+.setup-row { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; }
+.setup-row.ok .setup-mark { color: var(--sage); }
+.setup-state { font-weight: 600; margin: 8px 0 2px; }
+.setup-steps { margin: 4px 0 8px 22px; padding: 0; font-size: 14px; }
+.setup-steps li { padding: 2px 0; }
+.setup-steps li.now { font-weight: 700; color: var(--orange); }
+
+/* Save watch badge (watch.js) */
+.tab-badge { margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; background: var(--accent, #c9a227); color: #111; }
+.saves-watch { display: block; margin-top: 4px; font-size: 12px; }
+/* Screenshots and recordings gallery (shots.js) */
+.shots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; max-height: 52vh; overflow: auto; }
+.shot { display: grid; gap: 2px; padding: 4px; border: 1px solid var(--line, #444); border-radius: 6px; cursor: pointer; }
+.shot-img { display: grid; place-items: center; height: 90px; overflow: hidden; background: rgba(128,128,128,.15); border-radius: 4px; }
+.shot-img img { width: 100%; height: 100%; object-fit: cover; }
+.shot-name, .shot-info { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.shots-trash { margin-left: 12px; font-size: 13px; }
+.device-option { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
+.device-option.active { font-weight: bold; }
+.wifi h4 { margin: 10px 0 2px; font-size: 14px; }
+.wifi-steps { margin: 2px 0 6px 20px; padding: 0; }
+.wifi-more { margin-top: 8px; }
+
+/* More room in the Wi-Fi dialogs (wifi.js, lansend.js) */
+.wifi, .lansend { gap: 14px; padding-bottom: 20px; }
+.wifi p, .wifi li, .lansend p, .lansend li, .modal-head .wifi-steps li { line-height: 1.6; }
+.wifi section { margin: 22px 0; }
+.wifi h4 { margin: 18px 0 6px; }
+.wifi-steps { margin: 6px 0 12px 24px; }
+.wifi-steps li { margin-bottom: 6px; }
+.wifi .wifi-form { margin: 8px 0 12px; gap: 10px; }
+.wifi button, .lansend button { margin-top: 4px; }
+.lansend .media-row { gap: 10px; margin: 6px 0; }
+

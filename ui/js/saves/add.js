@@ -4,7 +4,7 @@
 //   2. exactly one save folder (path, file count, last change) → "Add this save"
 //      (→ commands::add_save). "Wrong folder? Browse" opens the folder picker with the folders
 //      of the emulator's data folder (→ commands::browse_emulator).
-// "The game isn't on the Thor" and "search all folders" go to the older flow in saves-setup.js.
+// "The game isn't on the Thor" and "search all folders" go to the older flow in setup.js.
 "use strict";
 
 /** Most games listed for one search. */
@@ -69,7 +69,7 @@ function addSaveStep1(st) {
     const input = body.querySelector("input");
     const results = body.querySelector(".results");
     input.value = st.query;
-    const toOldFlow = () => { close(null); addWizard(st.query.trim()); }; // saves-setup.js
+    const toOldFlow = () => { close(null); addWizard(st.query.trim()); }; // setup.js
     body.querySelector(".all-folders").onclick = toOldFlow;
     box.append(body);
     const foot = el(`<div class="modal-foot"><button>The game isn't on the Thor</button><button>Cancel</button></div>`);

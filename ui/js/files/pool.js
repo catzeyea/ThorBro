@@ -8,7 +8,7 @@
 // partial copies removed: files.rs pull_one). The pool lives in memory for this session only.
 //
 // guardedTransfer is the shared "large amount? ask first" step for moves and copies *on* the Thor
-// (direct drops onto a folder, paste). Those use transferInto (files-actions.js): moves inside one
+// (direct drops onto a folder, paste). Those use transferInto (actions.js): moves inside one
 // storage are one `mv`, everything else goes through the copy queue, which never deletes a source
 // before its copy is verified (files.rs: remove_source_after_move).
 "use strict";

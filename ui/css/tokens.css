@@ -1,0 +1,146 @@
+/* ThorBro UI styles. Design: docs/design/thorbro-design/DESIGN.md
+   Dark forest background, sage as main color, thick cream outlines, hard offset shadows, orange
+   only for the one main action. All colors and shapes are tokens below; change them there. */
+/* ThorBro UI – Design tokens: colors, type, shapes, shadows, layout. themes.js overrides the colors. Part of the stylesheet list in index.html (order matters). */
+/* ------------------------------------------------------------------ Tokens */
+:root {
+  /* Colors */
+  --bg: #1a1e1f;                          /* page background (flat) */
+  --panel: #252a2a;                       /* cards, tiles, tables, sidebar */
+  --panel-2: #2f3535;                     /* inputs inside panels, tracks */
+  --ink: #EFE7D2;                         /* text, strong outlines */
+  --ink-rgb: 239, 231, 210;               /* --ink as r, g, b (themes.js sets it) */
+  --ink-line: rgba(var(--ink-rgb), 0.78);  /* 2px outline of panels and buttons */
+  --ink-soft: rgba(var(--ink-rgb), 0.7);   /* device chip outline */
+  --ink-rule: rgba(var(--ink-rgb), 0.5);   /* table header rule */
+  --ink-divider: rgba(var(--ink-rgb), 0.3);
+  --ink-faint: rgba(var(--ink-rgb), 0.16); /* row separators, quiet outlines */
+  --ink-tint: rgba(var(--ink-rgb), 0.12);  /* hover on text-only controls */
+  --ink-tint-soft: rgba(var(--ink-rgb), 0.06);
+  --mute: #B4B6AA;                        /* secondary text */
+  --body: #C4C6BA;                        /* body copy */
+  --sage: #A5B98C;                        /* main color: selection, ok, drop zones */
+  --sage-shadow: #4a5c38;
+  --sage-soft: rgba(165, 185, 140, 0.16);
+  --sage-light: #C9D8B4;                  /* highlights in the gauges */
+  --sage-line: rgba(165, 185, 140, 0.7);  /* dashed outline of the drop info line */
+  --orange: #F0A94B;                      /* the one main action, active tab, game counts */
+  --orange-shadow: #7a4a0f;
+  --orange-soft: rgba(240, 169, 75, 0.14);
+  --danger: #FF9C84;
+  --danger-soft: rgba(255, 156, 132, 0.14);
+  --on-color: #1a1e1f;                    /* text on sage / orange / danger fills */
+  --shadow-color: #0c0f0f;
+  --panel-raised: #2b312e;                /* pop-over panels (shortcuts) */
+  --sage-fill: rgba(165, 185, 140, 0.35); /* screen drawings on the mirror tiles */
+  --backdrop: rgba(12, 15, 15, 0.72);
+
+  /* Older names, still used by some rules below */
+  --text: var(--ink);
+  --dim: var(--mute);
+  --border: var(--ink-line);
+  --accent: var(--sage);
+  --accent-soft: var(--sage-soft);
+  --ok: var(--sage);
+  --ok-soft: var(--sage-soft);
+  --warn: var(--orange);
+  --warn-soft: var(--orange-soft);
+
+  /* Type: one family for everything */
+  --font: "JetBrains Mono", ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace;
+  --fs-wordmark: 62px;                    /* header wordmark (Update 6) */
+  --fs-hero: 46px;
+  --fs-section: 30px;
+  --fs-tile: 30px;
+  --fs-lead: 17px;
+  --fs-body: 15px;
+  --fs-row: 15px;
+  --fs-button: 15px;
+  --fs-small: 13px;
+  --fs-page: 32px;                        /* Stream / Help page headings */
+
+  /* Lines and irregular corners (vary them per element, that is the point) */
+  --line: 2px;
+  --r-1: 22px 18px 24px 16px / 18px 24px 16px 22px;
+  --r-2: 18px 24px 16px 22px / 24px 16px 22px 18px;
+  --r-3: 24px 16px 20px 22px / 16px 22px 24px 18px;
+  --r-4: 16px 22px 24px 18px / 22px 18px 16px 24px;
+  --r-hero: 30px 26px 34px 24px / 26px 32px 24px 30px;
+  --r-tab: 22px 16px 24px 15px / 16px 22px 14px 24px;
+  --r-tab-plain: 16px;
+  --r-chip: 18px 22px 16px 24px / 22px 16px 24px 18px;
+  --r-cta: 20px 24px 18px 26px / 24px 18px 26px 20px;
+  --r-field: 16px 14px 18px 13px / 14px 18px 13px 16px;
+  --r-btn-1: 16px 13px 17px 12px;
+  --r-btn-2: 13px 17px 12px 16px;
+  --r-btn-3: 16px 12px 15px 13px;
+  --r-btn-4: 12px 16px 13px 17px;
+  --r-icon-1: 15px 12px 16px 12px;
+  --r-icon-2: 12px 16px 12px 15px;
+  --r-icon-pin: 15px 12px 13px 16px;
+  --r-chip-pin: 16px 12px 17px 13px;
+  --r-item: 13px 10px 14px 11px;
+  --r-small: 10px 8px 11px 9px;
+  --r-pill: 999px;
+  --r-chip-sm: 14px 11px 15px 12px;
+  --r-key: 8px 6px 9px 7px;
+  --r-bar: 10px 8px 11px 7px;
+
+  /* Hard offset shadows, no blur */
+  --shadow-1: 5px 5px 0 var(--shadow-color);
+  --shadow-2: 4px 6px 0 var(--shadow-color);
+  --shadow-3: 6px 4px 0 var(--shadow-color);
+  --shadow-4: 5px 6px 0 var(--shadow-color);
+  --shadow-small: 3px 3px 0 var(--shadow-color);
+  --shadow-hover: 8px 8px 0 var(--shadow-color);
+  --shadow-5: 4px 5px 0 var(--shadow-color);
+  --shadow-pop: 6px 6px 0 var(--shadow-color);
+  --shadow-orange: 3px 3px 0 var(--orange-shadow);
+  --shadow-sage: 3px 3px 0 var(--sage-shadow);
+
+  /* Small rotations, so it looks hand-made */
+  --tilt-tab: -1deg;
+  --tilt-logo: -5deg;
+  --tilt-a: 0.6deg;
+  --tilt-b: 0.4deg;
+  --tilt-c: 0.3deg;
+  --tilt-d: 0.7deg;
+  --tilt-e: 0.5deg;
+
+  /* Layout */
+  --pad-y: 28px;
+  --pad-x: 48px;
+  --content-max: 1344px;
+  --side-w: 270px;
+  --control-h: 46px;
+  /* Header (Update 6): wordmark with three ThorBros, status ThorBro next to the pill */
+  --bro-s: 82px;                          /* sage and coral ThorBro */
+  --bro-l: 90px;                          /* orange ThorBro in the middle */
+  --status-mascot: 124px;
+  --tab-pad-x: 20px;
+  /* Start page status (Update 7) */
+  --mood-img: 210px;
+  --fs-mood: 48px;
+  --gauge-pad: 24px;
+  --gap-header: 24px;
+  --gap-files: 16px;
+
+  color-scheme: dark;
+}
+
+@media (max-width: 1100px) { :root { --pad-y: 22px; --pad-x: 28px; --side-w: 240px; } }
+@media (max-width: 700px)  { :root { --pad-y: 16px; --pad-x: 16px; --fs-hero: 34px; --fs-section: 24px; } }
+/* Short windows (the app opens at 980 x 760): less air, so the file list keeps its rows. */
+@media (max-height: 820px) { :root { --pad-y: 16px; --gap-files: 12px; } }
+/* Header sizes. Full size (wordmark 62 px, ThorBros 82 / 90 / 82 px, status ThorBro 124 px) where it
+   fits in one row; smaller in the default 980 px wide window, and smaller still in short or
+   narrow windows, so the pages below keep their room. */
+@media (max-width: 1180px) {
+  :root { --fs-wordmark: 52px; --bro-s: 69px; --bro-l: 76px; --status-mascot: 96px; --tab-pad-x: 12px; --gap-header: 10px;
+          --mood-img: 160px; --fs-mood: 40px; --gauge-pad: 12px; }
+}
+@media (max-height: 620px), (max-width: 760px) {
+  :root { --fs-wordmark: 40px; --bro-s: 54px; --bro-l: 60px; --status-mascot: 76px; --tab-pad-x: 14px; --gap-header: 12px;
+          --mood-img: 110px; --fs-mood: 30px; --gauge-pad: 12px; }
+}
+

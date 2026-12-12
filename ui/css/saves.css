@@ -1,0 +1,94 @@
+/* ThorBro UI – Saves page: cards, add dialog. Part of the stylesheet list in index.html (order matters). */
+/* ------------------------------------------------------------------ Saves (Update 9: cards with emulator chip, 2-step add dialog) */
+.saves-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 22px; padding: 0 6px 6px 0; }
+@media (max-width: 420px) { .cards { grid-template-columns: 1fr; } }
+.card {
+  background: var(--panel); border: var(--line) solid var(--ink-line); border-radius: var(--r-1);
+  box-shadow: var(--shadow-1);
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
+}
+.card:nth-child(4n+2) { border-radius: var(--r-2); box-shadow: var(--shadow-2); }
+.card:nth-child(4n+3) { border-radius: var(--r-4); box-shadow: var(--shadow-3); }
+.card:nth-child(4n)   { border-radius: var(--r-3); box-shadow: var(--shadow-4); }
+.card-head { display: flex; gap: 14px; align-items: flex-start; }
+.card-art { flex: none; width: 76px; }
+.card-art .cover { border-radius: var(--r-small); box-shadow: var(--shadow-small); }
+.card-art .cover-initials { font-size: 24px; }
+.card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; align-items: flex-start; }
+.card-top { display: flex; align-items: flex-start; gap: 6px; align-self: stretch; }
+.card-top h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.card-top .menu { margin-left: auto; flex: none; }
+/* Save state with a dot (Update 9 board PCSaves): green in sync, orange one side newer, red only on one side. */
+.save-state { font-weight: 500; font-size: 14px; color: var(--body); display: flex; align-items: center; gap: 9px; }
+.save-state::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--mute); flex: none; }
+.save-state.ok::before { background: var(--sage); }
+.save-state.accent::before, .save-state.warn::before { background: var(--orange); }
+.save-state.only::before { background: var(--danger); }
+.save-state.dim { color: var(--mute); }
+.card .detail { font-size: 12px; color: var(--mute); white-space: pre-wrap; }
+.card-emu { flex: none; }
+.card-note { margin: 0; font-size: 12px; color: var(--orange); line-height: 1.45; }
+/* Sync buttons: side by side when the card is wide enough, else stacked; the text wraps instead of running out of the card. */
+.card .btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 4px; }
+.card .btns.one { grid-template-columns: 1fr; }
+.card .btns button { padding: 10px 12px; min-width: 0; white-space: normal; line-height: 1.25; }
+.card .btns button:nth-child(even):not(.primary) { border-radius: var(--r-btn-2); }
+.spin { display: inline-block; width: 14px; height: 14px; border: var(--line) solid var(--ink-faint); border-top-color: var(--sage); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.menu { position: relative; }
+.menu-pop {
+  position: absolute; right: 0; top: 100%; z-index: 30;
+  background: var(--panel); border: var(--line) solid var(--ink-line); border-radius: var(--r-3); box-shadow: var(--shadow-1);
+  display: flex; flex-direction: column; gap: 1px; padding: 6px; min-width: 210px;
+}
+.menu-pop button { border-color: transparent; text-align: left; background: transparent; border-radius: var(--r-item); }
+.menu-pop button:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
+.empty { text-align: center; padding: 50px 10px; }
+
+.side-box { border: var(--line) solid var(--ink-faint); border-radius: var(--r-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.side-box .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.note { font-size: 12px; color: var(--mute); white-space: pre-wrap; }
+.note.ai { font-style: italic; }
+.hint-ok { color: var(--sage); }
+.hint-warn { color: var(--orange); }
+
+/* "+ Add a game save" (boards PCSavesAdd1 / PCSavesAdd2) */
+.step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.step-head .step { font-size: 13px; color: var(--mute); white-space: nowrap; }
+.add-save { gap: 12px; }
+.add-save .search { font-size: 16px; }
+.add-save .results { display: flex; flex-direction: column; gap: 10px; }
+.add-save .small { font-size: 13px; margin: 0; }
+.add-save .busy { padding: 16px 0; }
+.picked-game { display: flex; flex-direction: column; gap: 4px; }
+.picked-game .t { font-size: 18px; }
+.pick-row, .emu-row-pick {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;
+  padding: 12px 18px; text-align: left; white-space: normal; background: var(--panel);
+}
+.pick-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+.pick-row .s, .emu-row-pick .s { font-size: 13px; color: var(--mute); font-weight: 500; }
+.emu-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.emu-row-pick .state { font-size: 14px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.emu-row-pick.found { border-color: var(--ink); }
+.emu-row-pick.found .state { color: var(--sage); }
+.emu-row-pick:disabled { opacity: .55; }
+.save-game { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 18px; }
+.save-folder {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 18px;
+  border: var(--line) solid var(--sage-line); border-radius: var(--r-2);
+}
+.save-folder .path { font-size: 15px; word-break: break-all; -webkit-user-select: text; user-select: text; }
+.save-folder .info { font-size: 13px; }
+.add-save .why { margin: 0; line-height: 1.5; color: var(--body); }
+.modal-foot .foot-gap { flex: 1; }
+.modal-foot .link-btn { align-self: center; }
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--sage); }
+.big-choice { display: flex; flex-direction: column; gap: 10px; }
+.big-choice button { text-align: left; padding: 12px 14px; white-space: normal; }
+.big-choice button small { display: block; color: var(--mute); }
+.busy { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px 0; }
+.busy .spin { width: 32px; height: 32px; border-width: 3px; }
+

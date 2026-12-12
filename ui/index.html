@@ -4,12 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ThorBro</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="js/themes.js"></script>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/header.css">
+  <link rel="stylesheet" href="css/start.css">
+  <link rel="stylesheet" href="css/files.css">
+  <link rel="stylesheet" href="css/modals.css">
+  <link rel="stylesheet" href="css/saves.css">
+  <link rel="stylesheet" href="css/stream.css">
+  <link rel="stylesheet" href="css/pool.css">
+  <link rel="stylesheet" href="css/dialogs.css">
+  <link rel="stylesheet" href="css/themes-preview.css">
+  <script src="js/core/themes.js"></script>
 </head>
 <body>
   <!-- One header for every page. The connection state (pill + ThorBro awake / asleep) is set by
-       js/device.js (renderDeviceStatus) on every device poll. -->
+       js/start/device.js (renderDeviceStatus) on every device poll. -->
   <header class="topbar">
     <!-- Wordmark in the back, three ThorBros standing on top of the letters in front of it. -->
     <div class="brand" role="img" aria-label="ThorBro">
@@ -31,15 +42,15 @@
       <button type="button" class="device" id="device" title="Reconnect">
         <span class="dot"></span><span id="device-text">Looking for Thor …</span>
       </button>
-      <!-- Shows ThorBro's mood (js/status.js): asleep (thorbro-wait-off, tilted) without a Thor. -->
+      <!-- Shows ThorBro's mood (js/start/status.js): asleep (thorbro-wait-off, tilted) without a Thor. -->
       <img class="status-mascot" id="device-mascot" src="assets/mascot/thorbro-wait-off.svg" alt="" width="124" height="124">
     </div>
   </header>
 
   <!-- ============================ Start ============================ -->
-  <!-- Filled by js/start.js (games from js/catalog.js), js/status.js and js/pins.js. -->
+  <!-- Filled by js/start/start.js (games from js/start/catalog.js), js/start/status.js and js/files/pins.js. -->
   <section class="page active" id="page-start">
-    <!-- Thor status (js/status.js): ThorBro's mood and one row of drawn gauges. A value that
+    <!-- Thor status (js/start/status.js): ThorBro's mood and one row of drawn gauges. A value that
          can't be read has no column. Readings only while this page is open and a Thor is connected. -->
     <section class="thor-status" id="thor-status" aria-label="Thor status">
       <div class="mood">
@@ -47,11 +58,11 @@
         <div class="mood-text" aria-live="polite">
           <span class="mood-head" id="mood-head">Zzz…</span>
           <span class="mood-line" id="mood-line">Waiting for my Thor. Plug it in with USB.</span>
-          <!-- The Thor over Wi-Fi (js/wifi.js). -->
+          <!-- The Thor over Wi-Fi (js/start/wifi.js). -->
           <button type="button" class="flat wifi-btn" id="btn-wifi" title="Use the Thor without a cable">Use over Wi-Fi …</button>
-          <!-- Bug report helper (js/debuginfo.js). -->
+          <!-- Bug report helper (js/start/debuginfo.js). -->
           <select id="lang-select" class="wifi-btn" aria-label="Language" title="Language"><option value="auto">Auto (system language)</option><option value="en">English</option><option value="de">Deutsch</option></select>
-          <!-- Color theme (js/themes.js). The five color fields show for "Custom colors". -->
+          <!-- Color theme (js/core/themes.js). The five color fields show for "Custom colors". -->
           <select id="theme-select" class="wifi-btn" aria-label="Theme" title="Color theme"></select>
           <span id="theme-custom" class="theme-custom hidden"></span>
           <button type="button" class="flat wifi-btn" id="btn-debug" title="Copy version, system and device info for a bug report">Copy debug info</button>
@@ -59,11 +70,11 @@
       </div>
       <div class="gauges hidden" id="gauges"></div>
     </section>
-    <!-- First-run setup: missing adb / scrcpy, USB debugging steps (js/setup-card.js). Shown only while something needs attention. -->
+    <!-- First-run setup: missing adb / scrcpy, USB debugging steps (js/start/setup-card.js). Shown only while something needs attention. -->
     <section class="setup-card hidden" id="setup-card" aria-label="Setup" aria-live="polite"></section>
-    <!-- New releases of ThorBro and the Thor app, only a hint with a link (js/update.js). -->
+    <!-- New releases of ThorBro and the Thor app, only a hint with a link (js/start/update.js). -->
     <section class="update-hint hidden" id="update-hint" aria-label="Updates" aria-live="polite"></section>
-    <!-- Info only, not a button: drops are handled on every page by js/transfer.js (incoming). -->
+    <!-- Info only, not a button: drops are handled on every page by js/files/transfer.js (incoming). -->
     <section class="drop-info" aria-label="Drop files anywhere">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
       <div class="drop-info-text">
@@ -71,12 +82,12 @@
         <span class="drop-info-body">On any page. Games, updates and DLC go into the right folder on your Thor, other files into the folder open in Files.</span>
       </div>
     </section>
-    <!-- Pinned Thor folders (js/pins.js). Hidden when there are none. -->
+    <!-- Pinned Thor folders (js/files/pins.js). Hidden when there are none. -->
     <section class="pins-row hidden" id="start-pins" aria-label="Pinned folders">
       <span class="label">pinned</span>
       <div class="pin-chips" id="start-pin-chips"></div>
     </section>
-    <!-- Games by console (js/start.js, data from js/catalog.js): emulator chips and square
+    <!-- Games by console (js/start/start.js, data from js/start/catalog.js): emulator chips and square
          covers from iiSU's art on the Thor (ThorBro ships no art). -->
     <section class="games" aria-labelledby="start-games-title">
       <div class="section-head">
@@ -91,19 +102,19 @@
 
   <!-- ============================ Files ============================ -->
   <section class="page" id="page-files">
-    <!-- Sidebar (js/start.js): the same locations as the #place drop-down, which replaces it in narrow windows. -->
+    <!-- Sidebar (js/start/start.js): the same locations as the #place drop-down, which replaces it in narrow windows. -->
     <aside class="side" id="side" aria-label="Locations">
       <!-- Storages, pins and libraries scroll; the file pool below them always stays in view. -->
       <div class="side-scroll">
         <div class="side-card side-storage">
           <span class="label">storage</span>
           <div class="side-list" id="side-storage"></div>
-          <!-- The Trash of all storages, shared with the Thor app (js/trash.js). -->
+          <!-- The Trash of all storages, shared with the Thor app (js/files/trash.js). -->
           <button type="button" class="side-item" id="side-trash" title="Restore or delete for good what was moved to the Trash"><span class="side-name">Trash</span></button>
-          <!-- Folder scan: sorts the games in Download (or the folder chosen in the scan) (js/scan.js). -->
+          <!-- Folder scan: sorts the games in Download (or the folder chosen in the scan) (js/files/scan.js). -->
           <button type="button" class="side-item" id="side-scan"><span class="side-name">Scan Download</span></button>
         </div>
-        <!-- Pinned Thor folders (js/pins.js). -->
+        <!-- Pinned Thor folders (js/files/pins.js). -->
         <div class="side-card side-pins">
           <span class="label">pinned</span>
           <div class="side-list" id="side-pins"></div>
@@ -114,7 +125,7 @@
           <div class="side-list" id="side-libs"></div>
         </div>
       </div>
-      <!-- File pool (js/pool.js): rows dragged in here are only collected; "Copy to PC…" copies them to the PC. -->
+      <!-- File pool (js/files/pool.js): rows dragged in here are only collected; "Copy to PC…" copies them to the PC. -->
       <div class="pool is-empty" id="pool" role="region" aria-label="File pool">
         <div class="pool-head">
           <div class="pool-titles"><span class="pool-title">File pool</span><span class="pool-count" id="pool-count"></span></div>
@@ -137,12 +148,12 @@
         <button class="icon" id="back" title="Back (Alt+Left)" aria-label="Back" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></button>
         <button class="icon" id="forward" title="Forward (Alt+Right)" aria-label="Forward" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
         <button class="icon" id="reload" title="Refresh (F5)" aria-label="Refresh"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
-        <!-- Path bar: every segment opens that folder (files.js); the pin button sits inside (js/pins.js). -->
+        <!-- Path bar: every segment opens that folder (files.js); the pin button sits inside (js/files/pins.js). -->
         <div class="pathbar">
           <div class="crumbs" id="crumbs"></div>
           <button class="pin-btn" id="pin" title="Pin this folder (Ctrl+D)" aria-label="Pin this folder" aria-pressed="false"></button>
         </div>
-        <!-- Search (js/search.js): filters the open folder while typing; with "Sub folders", Enter searches below it. -->
+        <!-- Search (js/files/search.js): filters the open folder while typing; with "Sub folders", Enter searches below it. -->
         <div class="search-box">
           <input type="search" id="file-search" placeholder="Filter (Ctrl+F)" aria-label="Filter this folder" autocomplete="off" spellcheck="false">
           <label class="toggle" title="Enter also searches the sub folders"><input type="checkbox" id="search-deep"> Sub folders</label>
@@ -151,7 +162,7 @@
         <!-- List / grid with picture thumbnails (files.js: setView). -->
         <button id="view-toggle" class="mkdir" aria-pressed="false">Grid</button>
         <button id="btn-mkdir" class="mkdir" title="Ctrl+Shift+N">New folder</button>
-        <!-- Keyboard shortcuts: opens on hover, focus or click (js/start.js). Lists only shortcuts files.js handles. -->
+        <!-- Keyboard shortcuts: opens on hover, focus or click (js/start/start.js). Lists only shortcuts files.js handles. -->
         <div class="keys" id="keys">
           <button type="button" class="keys-btn" id="btn-keys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" aria-expanded="false" aria-controls="keys-panel">?</button>
           <div class="keys-panel hidden" id="keys-panel" role="dialog" aria-label="Keyboard shortcuts">
@@ -203,7 +214,7 @@
           <span class="list-offline-title">No Thor connected</span>
           <span class="list-offline-text">Plug the Thor in with USB and make sure USB debugging is on. ThorBro wakes up as soon as it sees it.</span>
         </div>
-        <!-- Shown while files from the PC are dragged over the window (js/transfer.js). -->
+        <!-- Shown while files from the PC are dragged over the window (js/files/transfer.js). -->
         <div class="drop-card-wrap hidden" id="drop-card" aria-hidden="true">
           <div class="drop-card">
             <img src="assets/mascot/thorbro-base.png" alt="" width="80" height="80">
@@ -212,7 +223,7 @@
           </div>
         </div>
       </div>
-      <!-- Transfer strip, driven by the "transfer" events from Rust (js/transfer.js). Hidden when nothing runs. -->
+      <!-- Transfer strip, driven by the "transfer" events from Rust (js/files/transfer.js). Hidden when nothing runs. -->
       <div class="xfer hidden" id="progress" role="status" aria-label="Transfer progress">
         <img class="xfer-mascot" id="p-mascot" src="assets/mascot/thorbro-busy.svg" alt="" width="64" height="64">
         <div class="xfer-main">
@@ -243,7 +254,7 @@
   </section>
 
   <!-- ============================ Log ============================ -->
-  <!-- The Thor's system log (adb logcat) and the Thor app's own logs (js/thorlog.js). -->
+  <!-- The Thor's system log (adb logcat) and the Thor app's own logs (js/log/thorlog.js). -->
   <section class="page" id="page-log">
     <div class="saves-head">
       <div>
@@ -275,7 +286,7 @@
       <button type="button" class="help-btn" id="stream-help"><span class="help-q" aria-hidden="true">?</span>Help</button>
     </div>
 
-    <!-- Stream PC games: Sunshine on the PC, Moonlight on the Thor (js/pcstream.js, src/pcstream/).
+    <!-- Stream PC games: Sunshine on the PC, Moonlight on the Thor (js/stream/pcstream.js, src/pcstream/).
          Only what is needed to play; everything else is on the Help page below. -->
     <div class="subpage" id="stream-sub-pc">
       <div class="chips" id="pc-chips-row">
@@ -312,7 +323,7 @@
       </div>
     </div>
 
-    <!-- Mirror Thor screens: scrcpy quick start with the fixed display ids 0 (top) and 4 (bottom) (js/stream.js). -->
+    <!-- Mirror Thor screens: scrcpy quick start with the fixed display ids 0 (top) and 4 (bottom) (js/stream/stream.js). -->
     <div class="subpage active" id="stream-sub-mirror">
       <div class="page-head">
         <h1>Mirror screens</h1>
@@ -339,7 +350,7 @@
       </div>
     </div>
 
-    <!-- Help and details: everything not needed to play. Filled by js/pcstream.js like before. -->
+    <!-- Help and details: everything not needed to play. Filled by js/stream/pcstream.js like before. -->
     <div class="subpage" id="stream-sub-help">
       <div class="help-head">
         <img class="mascot" src="assets/mascot/thorbro-ask.svg" alt="" width="150" height="150">
@@ -408,44 +419,45 @@
   <div class="modal-wrap hidden" id="modal"><div class="modal" id="modal-box"></div></div>
   <div class="toasts" id="toasts"></div>
 
-  <!-- Plain scripts sharing one global scope, no bundler. The order matters, see js/core.js. -->
-  <script src="js/core.js"></script>
-  <script src="js/dialogs.js"></script>
-  <script src="js/device.js"></script>
-  <script src="js/files.js"></script>
-  <script src="js/files-actions.js"></script>
-  <script src="js/preview.js"></script>
-  <script src="js/pool.js"></script>
-  <script src="js/trash.js"></script>
-  <script src="js/scan.js"></script>
-  <script src="js/search.js"></script>
-  <script src="js/thorlog.js"></script>
-  <script src="js/esde.js"></script>
-  <script src="js/transfer.js"></script>
-  <script src="js/catalog.js"></script>
-  <script src="js/saves.js"></script>
-  <script src="js/saves-all.js"></script>
-  <script src="js/saves-watch.js"></script>
-  <script src="js/setup-backup.js"></script>
-  <script src="js/saves-setup.js"></script>
-  <script src="js/saves-add.js"></script>
-  <script src="js/saves-import.js"></script>
-  <script src="js/stream.js"></script>
-  <script src="js/pcstream.js"></script>
-  <script src="js/pins.js"></script>
-  <script src="js/status.js"></script>
-  <script src="js/start.js"></script>
-  <script src="js/update.js"></script>
-  <script src="js/wifi.js"></script>
-  <script src="js/debuginfo.js"></script>
-  <script src="js/cleanup.js"></script>
-  <script src="js/media.js"></script>
-  <script src="js/lansend.js"></script>
-  <script src="js/saves-wifi.js"></script>
-  <script src="js/shots.js"></script>
-  <script src="js/compare.js"></script>
-  <script src="js/setup-card.js"></script>
+  <!-- Plain scripts sharing one global scope, no bundler. The order matters, see js/core/core.js. -->
+  <script src="js/core/core.js"></script>
+  <script src="js/core/dialogs.js"></script>
+  <script src="js/core/kit.js"></script>
+  <script src="js/start/device.js"></script>
+  <script src="js/files/files.js"></script>
+  <script src="js/files/actions.js"></script>
+  <script src="js/files/preview.js"></script>
+  <script src="js/files/pool.js"></script>
+  <script src="js/files/trash.js"></script>
+  <script src="js/files/scan.js"></script>
+  <script src="js/files/search.js"></script>
+  <script src="js/log/thorlog.js"></script>
+  <script src="js/files/esde.js"></script>
+  <script src="js/files/transfer.js"></script>
+  <script src="js/start/catalog.js"></script>
+  <script src="js/saves/saves.js"></script>
+  <script src="js/saves/all.js"></script>
+  <script src="js/saves/watch.js"></script>
+  <script src="js/saves/backup.js"></script>
+  <script src="js/saves/setup.js"></script>
+  <script src="js/saves/add.js"></script>
+  <script src="js/saves/import.js"></script>
+  <script src="js/stream/stream.js"></script>
+  <script src="js/stream/pcstream.js"></script>
+  <script src="js/files/pins.js"></script>
+  <script src="js/start/status.js"></script>
+  <script src="js/start/start.js"></script>
+  <script src="js/start/update.js"></script>
+  <script src="js/start/wifi.js"></script>
+  <script src="js/start/debuginfo.js"></script>
+  <script src="js/files/cleanup.js"></script>
+  <script src="js/files/media.js"></script>
+  <script src="js/start/lansend.js"></script>
+  <script src="js/saves/wifi.js"></script>
+  <script src="js/files/shots.js"></script>
+  <script src="js/saves/compare.js"></script>
+  <script src="js/start/setup-card.js"></script>
   <script src="js/main.js"></script>
-  <script src="js/i18n.js"></script>
+  <script src="js/core/i18n.js"></script>
 </body>
 </html>

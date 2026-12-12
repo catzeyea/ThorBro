@@ -1,0 +1,70 @@
+/* ThorBro UI – Header and page switching. Part of the stylesheet list in index.html (order matters). */
+/* ------------------------------------------------------------------ Header (all tabs) */
+.topbar {
+  width: 100%; max-width: calc(var(--content-max) + 2 * var(--pad-x)); margin: 0 auto;
+  padding: 10px var(--pad-x) 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--gap-header);
+}
+.brand { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; }
+/* The bros stand in front of the wordmark with their feet near the top edge of the letters
+   (the SVGs have about 11 % empty space under the feet, hence the overlap). */
+.brand-bros {
+  order: -1; position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: center;
+  margin-bottom: calc(var(--fs-wordmark) * -0.36);
+}
+.bro { display: block; opacity: .9; }
+.bro + .bro { margin-left: calc(var(--bro-s) * -0.26); }
+.bro-sage   { width: var(--bro-s); height: var(--bro-s); transform: rotate(-5deg); }
+.bro-orange { width: var(--bro-l); height: var(--bro-l); transform: rotate(3deg); }
+.bro-coral  { width: var(--bro-s); height: var(--bro-s); transform: rotate(-2deg); }
+.brand-word {
+  font-weight: 700; font-size: var(--fs-wordmark); line-height: 1; letter-spacing: -0.02em;
+  opacity: .72; white-space: nowrap;
+}
+.tabs { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tab {
+  padding: 9px var(--tab-pad-x); border: var(--line) solid transparent; border-radius: var(--r-tab-plain);
+  background: transparent; font-size: 16px; font-weight: 500; color: var(--ink);
+}
+.tab:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
+.tab.active, .tab.active:hover:not(:disabled) {
+  padding: 9px calc(var(--tab-pad-x) + 2px); border-color: var(--ink); border-radius: var(--r-tab);
+  background: var(--orange); color: var(--on-color); font-weight: 600;
+  box-shadow: var(--shadow-orange); transform: rotate(var(--tilt-tab));
+}
+.status { flex: 0 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+/* Phone-narrow windows: wordmark and status in the first row, the nav centered in a second one. */
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; row-gap: 2px; padding-top: 6px; }
+  .tabs { order: 1; flex-basis: 100%; justify-content: center; }
+  .status { flex: 1 1 0; } /* stays next to the wordmark; the pill text shortens with "…" */
+}
+.device {
+  display: inline-flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 9px 18px; border: var(--line) dashed var(--ink-divider); border-radius: var(--r-chip);
+  font-weight: 500; font-size: var(--fs-button); color: var(--mute);
+  overflow: hidden; white-space: nowrap;
+}
+.wifi-btn { align-self: flex-start; margin-top: 6px; padding: 6px 12px; font-size: var(--fs-small); }
+.wifi section { margin: 12px 0; }
+.wifi h3 { margin: 0 0 4px; font-size: 16px; }
+.wifi-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.wifi-form input { flex: 1; min-width: 160px; }
+.device:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
+/* Not connected: hollow grey dot. Connected: solid outline, green dot, normal text. */
+.device .dot { width: 10px; height: 10px; border-radius: 50%; border: var(--line) solid var(--mute); background: transparent; flex: none; }
+.device.on { border-style: solid; border-color: var(--ink-soft); color: var(--ink); }
+.device.on .dot { border-color: var(--sage); background: var(--sage); }
+#device-text { overflow: hidden; text-overflow: ellipsis; }
+.status-mascot { width: var(--status-mascot); height: var(--status-mascot); flex: none; display: block; }
+.status.asleep .status-mascot { transform: rotate(14deg); } /* only the sleeping ThorBro is tilted */
+
+/* ------------------------------------------------------------------ Pages */
+.page {
+  display: none; flex: 1; min-height: 0;
+  width: 100%; max-width: calc(var(--content-max) + 2 * var(--pad-x)); margin: 0 auto;
+  padding: 8px var(--pad-x) var(--pad-y);
+  flex-direction: column; gap: 14px; overflow: auto;
+}
+.page.active { display: flex; }
+

@@ -43,7 +43,7 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --all-targets -- -D warnings
       - name: Syntax check of the frontend
-        run: for f in ui/js/*.js; do node --check "$f"; done
+        run: for f in ui/js/*.js ui/js/*/*.js; do node --check "$f"; done
       # The UI tests drive the real ui/ in headless Firefox with a fake Tauri bridge.
       # They were mostly run in Chromium so far, so a failure here is reported but does not block yet.
       - name: UI tests (Firefox)

@@ -1,5 +1,5 @@
 // ThorBro UI – the Trash (trash.rs in Rust): one per storage in <storage>/ThorBro/trash, shared with
-// the Thor app. Del in Files moves entries there (files-actions.js: deleteSelected). This dialog lists
+// the Thor app. Del in Files moves entries there (actions.js: deleteSelected). This dialog lists
 // everything in the Trash of all storages and offers Restore, Delete for good and Empty Trash.
 // Emptying and "Delete for good" ask first and are the only ways to delete for good.
 "use strict";

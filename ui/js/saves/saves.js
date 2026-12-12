@@ -1,7 +1,7 @@
 // ThorBro UI – saves tab: one card per managed save (one per game and emulator) with its sync
 // status, the card menu, and the "Continue on PC / Thor" sync flow.
-// Adding a save lives in saves-add.js (by title ID, Update 9) and saves-setup.js (searching all
-// folders), importing a save in saves-import.js.
+// Adding a save lives in add.js (by title ID, Update 9) and setup.js (searching all
+// folders), importing a save in import.js.
 "use strict";
 
 // ---------------------------------------------------------------- Game list
@@ -41,10 +41,10 @@ function refreshCards() {
 
 $("#btn-fetch-art").onclick = () => scrapeGameArt($("#btn-fetch-art"), $("#btn-fetch-art-start")); // catalog.js
 $("#btn-fetch-art-start").onclick = () => scrapeGameArt($("#btn-fetch-art"), $("#btn-fetch-art-start"));
-$("#btn-add-game").onclick = () => addSaveWizard(""); // saves-add.js
-$("#btn-sync-all").onclick = () => openSyncAll(); // saves-all.js
-$("#btn-wifi-saves").onclick = () => openWifiSaves(); // saves-wifi.js
-$("#btn-setup-backup").onclick = () => openSetupBackup(); // setup-backup.js
+$("#btn-add-game").onclick = () => addSaveWizard(""); // add.js
+$("#btn-sync-all").onclick = () => openSyncAll(); // all.js
+$("#btn-wifi-saves").onclick = () => openWifiSaves(); // wifi.js
+$("#btn-setup-backup").onclick = () => openSetupBackup(); // backup.js
 
 // ---------------------------------------------------------------- Game card
 
@@ -128,20 +128,9 @@ class GameCard {
     if (this.bThor && this.blocked) this.bThor.disabled = true;
   }
 
-  /** Opens / closes the ⋮ menu. */
+  /** Opens / closes the ⋮ menu (kit.js). */
   menu() {
-    const menuEl = this.el.querySelector(".menu");
-    const oldPopup = menuEl.querySelector(".menu-pop");
-    if (oldPopup) return oldPopup.remove();
-    const popup = el(`<div class="menu-pop"></div>`);
-    for (const [label, action] of this.menuItems()) {
-      const button = el(`<button>${esc(label)}</button>`);
-      button.onclick = () => { popup.remove(); action(); };
-      popup.append(button);
-    }
-    menuEl.append(popup);
-    // Any click elsewhere closes the menu (registered after the current click is done).
-    setTimeout(() => document.addEventListener("click", () => popup.remove(), { once: true }), 0);
+    popupMenu(this.el.querySelector(".menu"), this.menuItems());
   }
 
   /** [label, action] pairs of the ⋮ menu. */
@@ -162,7 +151,7 @@ class GameCard {
     ];
     if (this.cfg.emulator && profileById(this.cfg.emulator)) {
       items.push(["Change the PC folder", async () => { if (await choosePcFolder(this)) loadGames(); }]);
-      items.push(["Change the Thor folder", () => changeThorFolder(this)]); // saves-add.js
+      items.push(["Change the Thor folder", () => changeThorFolder(this)]); // add.js
     } else {
       items.push(["Search folders again", () => addWizard(this.name)]);
     }
