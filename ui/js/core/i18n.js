@@ -261,6 +261,13 @@ const DE = {
   "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again.": "Schau auf den Bildschirm des Geräts und tippe bei der USB-Debugging-Abfrage auf \"Zulassen\" (\"Immer zulassen\" anhaken). Dann hier nochmal klicken.",
   "Allow USB debugging on the device: tap \"Allow\" in the prompt on its screen": "USB-Debugging am Gerät erlauben: tippe in der Abfrage auf dem Bildschirm auf \"Zulassen\"",
   "Device is offline. Unplug the cable and plug it in again.": "Gerät ist offline. Kabel abziehen und wieder einstecken.",
+  "Emulators": "Emulatoren",
+  "Show": "Anzeigen",
+  "Show or hide the list": "Liste ein- oder ausblenden",
+  "installed": "installiert",
+  "missing": "fehlt",
+  "version unknown": "Version unbekannt",
+  "no saves found yet": "noch keine Spielstände gefunden",
   "History": "Verlauf",
   "The last moves and copies, with Undo": "Die letzten Verschiebungen und Kopien, mit Rückgängig",
   "Move history": "Verschiebe-Verlauf",
@@ -385,6 +392,8 @@ const DE = {
 
 /** Texts with numbers or names: [pattern, replacement]. `$1` … refer to the captures. */
 const DE_PATTERNS = [
+  [/^(\d+) of (\d+) installed$/, (m) => `${m[1]} von ${m[2]} installiert`],
+  [/^Not installed\. Only needed for (.+)\.$/, (m) => `Nicht installiert. Nur nötig für ${m[1]}.`],
   [/^(Moved|Copied) (\d+) files? or folders?$/, (m) => `${m[1] === "Moved" ? "Verschoben" : "Kopiert"}: ${m[2]} ${m[2] === "1" ? "Datei oder Ordner" : "Dateien oder Ordner"}`],
   [/^(\d+) new games? in (.+)\. Sort them now\?$/, (m) => `${m[1]} ${m[1] === "1" ? "neues Spiel" : "neue Spiele"} in ${m[2]}. Jetzt sortieren?`],
   [/^(\d+) new games? in (.+)$/, (m) => `${m[1]} ${m[1] === "1" ? "neues Spiel" : "neue Spiele"} in ${m[2]}`],

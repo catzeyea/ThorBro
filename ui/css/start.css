@@ -145,6 +145,11 @@ button.cover-tile:hover:not(:disabled) { transform: translate(-1px, -2px); }
 .pin-chip .pin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 
+/* Emulator overview card (js/start/emulators.js, issue #120) */
+.emu-list { display: flex; flex-direction: column; gap: 4px; }
+.emu-line { display: grid; grid-template-columns: 170px 90px 120px 1fr; gap: 12px; align-items: center; text-align: left; padding: 6px 12px; font-size: var(--fs-small); }
+.emu-line .emu-save { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emu-line.is-missing { opacity: 0.5; }
 /* ------------------------------------------------------------------ Settings tab (js/start/settings.js, issue #126) */
 #page-settings { gap: 22px; }
 #page-settings.active { display: flex; flex-direction: row; align-items: flex-start; }

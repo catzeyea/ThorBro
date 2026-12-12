@@ -21,6 +21,7 @@ mod cli;
 mod commands;
 mod debuginfo;
 mod emulators;
+mod emuoverview;
 mod esde_import;
 mod files;
 mod library;
@@ -152,6 +153,7 @@ fn main() {
             commands::wifi_forget,
             commands::check_updates,
             commands::open_release,
+            commands::emulator_overview,
             commands::move_history,
             commands::watch_new_games,
             commands::scan_defaults,
