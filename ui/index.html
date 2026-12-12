@@ -16,7 +16,11 @@
   <link rel="stylesheet" href="css/pool.css">
   <link rel="stylesheet" href="css/dialogs.css">
   <link rel="stylesheet" href="css/themes-preview.css">
+  <link rel="stylesheet" href="css/pictures.css">
+  <link rel="stylesheet" href="css/layout.css">
   <script src="js/core/themes.js"></script>
+  <script src="js/core/layout.js"></script>
+  <script src="js/core/picturefirst.js"></script>
 </head>
 <body>
   <!-- One header for every page. The connection state (pill + ThorBro awake / asleep) is set by
@@ -37,6 +41,9 @@
       <button class="tab" data-tab="saves" role="tab">Saves</button>
       <button class="tab" data-tab="stream" role="tab">Stream</button>
       <button class="tab" data-tab="log" role="tab">Log</button>
+      <!-- "How it works" card of the open tab (js/start/help.js, also F1). -->
+      <button type="button" class="tab tab-icon" id="help-open" aria-label="How it works" title="How it works (F1)">?</button>
+      <button class="tab tab-icon" data-tab="settings" role="tab" aria-label="Settings" title="Settings">⚙</button>
     </nav>
     <div class="status asleep" id="status">
       <button type="button" class="device" id="device" title="Reconnect">
@@ -58,14 +65,6 @@
         <div class="mood-text" aria-live="polite">
           <span class="mood-head" id="mood-head">Zzz…</span>
           <span class="mood-line" id="mood-line">Waiting for my Thor. Plug it in with USB.</span>
-          <!-- The Thor over Wi-Fi (js/start/wifi.js). -->
-          <button type="button" class="flat wifi-btn" id="btn-wifi" title="Use the Thor without a cable">Use over Wi-Fi …</button>
-          <!-- Bug report helper (js/start/debuginfo.js). -->
-          <select id="lang-select" class="wifi-btn" aria-label="Language" title="Language"><option value="auto">Auto (system language)</option><option value="en">English</option><option value="de">Deutsch</option></select>
-          <!-- Color theme (js/core/themes.js). The five color fields show for "Custom colors". -->
-          <select id="theme-select" class="wifi-btn" aria-label="Theme" title="Color theme"></select>
-          <span id="theme-custom" class="theme-custom hidden"></span>
-          <button type="button" class="flat wifi-btn" id="btn-debug" title="Copy version, system and device info for a bug report">Copy debug info</button>
         </div>
       </div>
       <div class="gauges hidden" id="gauges"></div>
@@ -115,6 +114,8 @@
           <button type="button" class="side-item" id="side-history" title="The last moves and copies, with Undo"><span class="side-name">History</span></button>
           <!-- Folder scan: sorts the games in Download (or the folder chosen in the scan) (js/files/scan.js). -->
           <button type="button" class="side-item" id="side-scan"><span class="side-name">Scan Download</span></button>
+          <!-- Opt-in: look at that folder every few minutes and say when new games are in it (js/files/gamewatch.js). -->
+          <label class="side-hint games-watch" title="While the Thor is connected, look at the scan folder every few minutes and tell you when new games are there. Nothing moves by itself."><input type="checkbox" id="games-watch"> Watch for new games</label>
         </div>
         <!-- Pinned Thor folders (js/files/pins.js). -->
         <div class="side-card side-pins">
@@ -244,14 +245,68 @@
       <div>
         <h1>Saves</h1>
         <p class="dim">Move a save between PC and Thor with one click. Every copy makes a backup first.</p>
-        <label class="dim saves-watch" title="When the Thor connects, look at every save in the background (nothing is copied) and show a badge here"><input type="checkbox" id="saves-watch"> Check for newer saves when the Thor connects</label>
       </div>
-      <div class="saves-head-btns"><button id="btn-setup-backup" title="Back up ES-DE gamelists, favorites and emulator settings, or restore them">Backup setup …</button><button id="btn-fetch-art" title="Copy missing game art from the Thor (iiSU) into the PC cache">Fetch game art</button><button id="btn-wifi-saves" title="Compare your saves with the backups in the Thor app over Wi-Fi (no adb)">Sync over Wi-Fi …</button><button id="btn-sync-all"title="Check every save and copy the newer side in one go">Sync all …</button><button class="primary" id="btn-add-game">+ Add a game save</button></div>
+      <div class="saves-head-btns"><button id="btn-fetch-art" title="Copy missing game art from the Thor (iiSU) into the PC cache">Fetch game art</button><button id="btn-wifi-saves" title="Compare your saves with the backups in the Thor app over Wi-Fi (no adb)">Sync over Wi-Fi …</button><button id="btn-sync-all"title="Check every save and copy the newer side in one go">Sync all …</button><button class="primary" id="btn-add-game">+ Add a game save</button></div>
     </div>
     <div id="game-list" class="cards"></div>
     <div id="games-empty" class="empty hidden">
       <h2>No saves yet</h2>
       <p class="dim">Add a game save: search the game, pick the emulator that has your save, done.</p>
+    </div>
+  </section>
+
+  <!-- ============================ Settings ============================ -->
+  <!-- Every option in one place (issue #126, js/start/settings.js). The controls keep their ids; the code
+       that handles them lives where it did before. A change applies at once, no Save button. -->
+  <section class="page" id="page-settings">
+    <nav class="set-nav" aria-label="Settings sections" id="set-nav">
+      <button type="button" data-sec="appearance" class="active">Appearance</button>
+      <button type="button" data-sec="device">Device</button>
+      <button type="button" data-sec="library">Library</button>
+      <button type="button" data-sec="saves">Saves</button>
+      <button type="button" data-sec="notifications">Notifications</button>
+      <button type="button" data-sec="backup">Backup</button>
+      <button type="button" data-sec="about">About</button>
+    </nav>
+    <div class="set-body">
+      <section class="set-sec" data-sec="appearance" aria-labelledby="set-h-appearance">
+        <h2 id="set-h-appearance">Appearance</h2>
+        <div class="set-row"><span>Language</span><select id="lang-select" class="wifi-btn" aria-label="Language" title="Language"><option value="auto">Auto (system language)</option><option value="en">English</option><option value="de">Deutsch</option></select></div>
+        <div class="set-row"><span>Theme</span><select id="theme-select" class="wifi-btn" aria-label="Theme" title="Color theme"></select></div>
+        <div class="set-row"><span>Colors</span><span id="theme-custom" class="theme-custom hidden"></span></div>
+        <div class="set-row"><span>Layout</span><!-- Density, tile size, hidden tabs and Start cards (js/core/layout.js). --><button type="button" class="flat" id="btn-layout" title="Density, tile size, which tabs and Start cards show">Layout …</button></div>
+        <div class="set-row"><span>Pictures</span><!-- Picture size and when titles show (js/core/picturefirst.js). --><button type="button" class="flat" id="btn-pictures" title="Picture size and when titles show">Pictures …</button></div>
+        <button type="button" class="flat set-reset" data-reset="appearance" title="Language auto, theme Forest">Reset section</button>
+      </section>
+      <section class="set-sec hidden" data-sec="device" aria-labelledby="set-h-device">
+        <h2 id="set-h-device">Device</h2>
+        <div class="set-row"><span>Connection</span><button type="button" class="flat wifi-btn" id="btn-wifi" title="Use the Thor without a cable">Use over Wi-Fi …</button></div>
+        <div class="set-row"><span>Several devices</span><button type="button" class="flat" id="set-pick-device" title="Choose which Android device ThorBro uses">Choose device …</button></div>
+        <p class="dim">adb and scrcpy are found automatically. If one is missing, the setup card on Start offers to download it.</p>
+      </section>
+      <section class="set-sec hidden" data-sec="library" aria-labelledby="set-h-library">
+        <h2 id="set-h-library">Library</h2>
+        <div class="set-row"><span>Games folder</span><button type="button" class="flat" id="set-games-folder" title="Choose the folder that holds your games on the Thor">Set games folder …</button></div>
+        <p class="dim">Hide empty systems and the pinned folders are in Files.</p>
+      </section>
+      <section class="set-sec hidden" data-sec="saves" aria-labelledby="set-h-saves">
+        <h2 id="set-h-saves">Saves</h2>
+        <label class="dim saves-watch" title="When the Thor connects, look at every save in the background (nothing is copied) and show a badge here"><input type="checkbox" id="saves-watch"> Check for newer saves when the Thor connects</label>
+      </section>
+      <section class="set-sec hidden" data-sec="notifications" aria-labelledby="set-h-notifications">
+        <h2 id="set-h-notifications">Notifications</h2>
+        <p class="dim">No notification options yet.</p>
+      </section>
+      <section class="set-sec hidden" data-sec="backup" aria-labelledby="set-h-backup">
+        <h2 id="set-h-backup">Backup</h2>
+        <div class="set-row"><span>Setup backup</span><button id="btn-setup-backup" title="Back up ES-DE gamelists, favorites and emulator settings, or restore them">Backup setup …</button></div>
+        <div class="set-row"><span>Bug report</span><button type="button" class="flat wifi-btn" id="btn-debug" title="Copy version, system and device info for a bug report">Copy debug info</button></div>
+      </section>
+      <section class="set-sec hidden" data-sec="about" aria-labelledby="set-h-about">
+        <h2 id="set-h-about">About</h2>
+        <p>ThorBro <b id="set-version"></b></p>
+        <p class="dim">New releases show as a hint on Start. Licenses of the bundled parts are in THIRD-PARTY-NOTICES.txt next to the app.</p>
+      </section>
     </div>
   </section>
 
@@ -433,6 +488,7 @@
   <script src="js/files/trash.js"></script>
   <script src="js/files/history.js"></script>
   <script src="js/files/scan.js"></script>
+  <script src="js/files/gamewatch.js"></script>
   <script src="js/files/search.js"></script>
   <script src="js/log/thorlog.js"></script>
   <script src="js/files/esde.js"></script>
@@ -453,6 +509,8 @@
   <script src="js/start/update.js"></script>
   <script src="js/start/wifi.js"></script>
   <script src="js/start/debuginfo.js"></script>
+  <script src="js/start/help.js"></script>
+  <script src="js/start/settings.js"></script>
   <script src="js/files/cleanup.js"></script>
   <script src="js/files/media.js"></script>
   <script src="js/start/lansend.js"></script>

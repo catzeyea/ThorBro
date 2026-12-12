@@ -136,6 +136,16 @@ pub fn check(connected: bool) -> Updates {
     Updates { pc, thor_app }
 }
 
+/// Web address of a section of docs/GUIDE.md on GitHub (the in-app help cards link to it). The
+/// anchor may only hold lowercase letters, digits and `-`, so nothing else can be opened this way.
+pub fn guide_url(anchor: &str) -> Result<String, String> {
+    if !anchor.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') {
+        return Err(format!("Not a guide section: {anchor}"));
+    }
+    let base = "https://github.com/catzeyea/ThorBro/blob/main/docs/GUIDE.md";
+    Ok(if anchor.is_empty() { base.to_string() } else { format!("{base}#{anchor}") })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +182,14 @@ mod tests {
         let update = update_from(&release, "0.3.3", None).unwrap();
         assert_eq!((update.current.as_str(), update.latest.as_str()), ("0.3.3", "0.3.4"));
         assert!(update_from(&release, "0.3.4", None).is_none());
+    }
+
+    #[test]
+    fn guide_links_only_for_plain_anchors() {
+        assert_eq!(guide_url("4-sync-saves").unwrap(), "https://github.com/catzeyea/ThorBro/blob/main/docs/GUIDE.md#4-sync-saves");
+        assert_eq!(guide_url("").unwrap(), "https://github.com/catzeyea/ThorBro/blob/main/docs/GUIDE.md");
+        assert!(guide_url("x?evil=1").is_err());
+        assert!(guide_url("../x").is_err());
     }
 
     /// Network: asks GitHub for real (needs internet).

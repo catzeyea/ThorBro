@@ -20,7 +20,7 @@
     .filter(([p]) => p !== dir && p.startsWith(dir + "/") && !p.slice(dir.length + 1).includes("/"))
     .map(([p, e]) => ({ name: p.slice(dir.length + 1), dir: e.dir, size: e.size, mtime: e.mtime }));
 
-  const H = (window.HARNESS = { log: { lines: [], started: [], running: false, notRunning: [] }, calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], maxPins: 12, bigSize: {}, trash: [], batches: {} });
+  const H = (window.HARNESS = { log: { lines: [], started: [], running: false, notRunning: [] }, calls: [], latency: {}, fail: {}, defaultLatency: 30, fs, pins: [], scanDefaults: {}, maxPins: 12, bigSize: {}, trash: [], batches: {} });
   // Answer of the "device" command (adb::Device). Tests flip it to fake plugging the Thor in or out.
   H.device = { connected: true, message: "Thor (fake)" };
   // Answer of "thor_status" (status::ThorStatus). Fake values with an SD card; tests replace it.
@@ -187,6 +187,13 @@
         .map(([path, e]) => ({ path, dir: e.dir })).sort((a, b) => a.path.localeCompare(b.path));
       return { hits: hits.slice(0, 500), more: hits.length > 500 };
     },
+    // "Watch for new games" (scan::new_game_names): the names a scan of the folder would sort.
+    watch_new_games: ({ folder }) => (H.watchNames ? H.watchNames.slice() : []),
+    // Default scan folder per storage (settings.rs default_scan, issue #123).
+    scan_defaults: () => ({ folders: { ...H.scanDefaults }, start_in_scan: !!H.scanStart }),
+    set_default_scan: ({ storage, path }) => { H.scanDefaults[storage] = path.replace(/\/+$/, ""); return { folders: { ...H.scanDefaults }, start_in_scan: !!H.scanStart }; },
+    set_start_in_scan: ({ on }) => { H.scanStart = on; },
+    resolve_scan_folder: ({ storage }) => { const chosen = H.scanDefaults[storage]; return chosen && fs.has(chosen) ? chosen : `${storage}/Download`; },
     // Folder scan (scan.rs): H.scanResult(folder) gives the preview; scan_move moves like move_paths, one undo log.
     scan_folder: ({ folder }) => (H.scanResult ? JSON.parse(JSON.stringify(H.scanResult(folder))) : { folder, library: null, switch_dir: null, items: [] }),
     scan_move: ({ moves }) => {
