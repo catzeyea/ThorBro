@@ -68,3 +68,6 @@
 }
 .page.active { display: flex; }
 
+/* Settings tab (issue #126): only a gear, so the header keeps its room for the connection pill. */
+.tab-icon { font-size: 20px; line-height: 1; padding-top: 7px; padding-bottom: 7px; }
+.tab.tab-icon, .tab.tab-icon.active, .tab.tab-icon.active:hover:not(:disabled) { padding-left: 8px; padding-right: 8px; }
