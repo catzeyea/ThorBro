@@ -186,6 +186,8 @@
         .map(([path, e]) => ({ path, dir: e.dir })).sort((a, b) => a.path.localeCompare(b.path));
       return { hits: hits.slice(0, 500), more: hits.length > 500 };
     },
+    // "Watch for new games" (scan::new_game_names): the names a scan of the folder would sort.
+    watch_new_games: ({ folder }) => (H.watchNames ? H.watchNames.slice() : []),
     // Default scan folder per storage (settings.rs default_scan, issue #123).
     scan_defaults: () => ({ folders: { ...H.scanDefaults }, start_in_scan: !!H.scanStart }),
     set_default_scan: ({ storage, path }) => { H.scanDefaults[storage] = path.replace(/\/+$/, ""); return { folders: { ...H.scanDefaults }, start_in_scan: !!H.scanStart }; },
