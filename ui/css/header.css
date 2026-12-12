@@ -76,4 +76,6 @@
 .help-card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 /* Settings tab (issue #126): only a gear, so the header keeps its room for the connection pill. */
 .tab-icon { font-size: 20px; line-height: 1; padding-top: 7px; padding-bottom: 7px; }
-.tab.tab-icon, .tab.tab-icon.active, .tab.tab-icon.active:hover:not(:disabled) { padding-left: 8px; padding-right: 8px; }
+.tab.tab-icon, .tab.tab-icon.active, .tab.tab-icon.active:hover:not(:disabled) { padding-left: 4px; padding-right: 4px; margin-left: -3px; }
+/* Medium windows: a tighter connection pill, so the pill text still fits next to the gear and ? tabs. */
+@media (max-width: 1180px) { .device { padding-left: 12px; padding-right: 12px; } }
