@@ -397,6 +397,15 @@ pub async fn scan_folder(state: State<'_, AppState>, folder: String) -> CmdResul
     run_blocking(move || scan::scan(&folder, lib.as_ref(), &guard)).await
 }
 
+/// Names of the new, finished game files in `folder` (the scan's games, updates, DLC and Switch
+/// questions). Read-only, for the opt-in "Watch for new games"; nothing moves.
+#[tauri::command]
+pub async fn watch_new_games(state: State<'_, AppState>, folder: String) -> CmdResult<Vec<String>> {
+    let guard = guard(&state);
+    let lib = state.libs.lock().unwrap().first().cloned();
+    run_blocking(move || Ok(scan::new_game_names(&scan::scan(&folder, lib.as_ref(), &guard)?))).await
+}
+
 /// One file of a scan to move: from `path` into the folder `target`.
 #[derive(serde::Deserialize)]
 pub struct ScanMove {

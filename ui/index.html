@@ -112,6 +112,8 @@
           <button type="button" class="side-item" id="side-trash" title="Restore or delete for good what was moved to the Trash"><span class="side-name">Trash</span></button>
           <!-- Folder scan: sorts the games in Download (or the folder chosen in the scan) (js/files/scan.js). -->
           <button type="button" class="side-item" id="side-scan"><span class="side-name">Scan Download</span></button>
+          <!-- Opt-in: look at that folder every few minutes and say when new games are in it (js/files/gamewatch.js). -->
+          <label class="side-hint games-watch" title="While the Thor is connected, look at the scan folder every few minutes and tell you when new games are there. Nothing moves by itself."><input type="checkbox" id="games-watch"> Watch for new games</label>
         </div>
         <!-- Pinned Thor folders (js/files/pins.js). -->
         <div class="side-card side-pins">
@@ -483,6 +485,7 @@
   <script src="js/files/pool.js"></script>
   <script src="js/files/trash.js"></script>
   <script src="js/files/scan.js"></script>
+  <script src="js/files/gamewatch.js"></script>
   <script src="js/files/search.js"></script>
   <script src="js/log/thorlog.js"></script>
   <script src="js/files/esde.js"></script>

@@ -2027,6 +2027,27 @@
       showTab("start");
     }
 
+    // ---- Watch for new games (gamewatch.js, issue #122)
+    {
+      localStorage.removeItem("gamesWatch");
+      H.watchNames = ["A.nsp", "B.gba"];
+      await watchGames();
+      check("game watch: off by default, no call, no badge", callsOf("watch_new_games").length === 0 && !document.querySelector('.tab[data-tab="files"] .tab-badge'));
+      $("#games-watch").checked = true; $("#games-watch").dispatchEvent(new Event("change"));
+      await until(() => document.querySelector('.tab[data-tab="files"] .tab-badge'));
+      check("game watch: on -> badge with the count and one toast with 'Sort now'", document.querySelector('.tab[data-tab="files"] .tab-badge').textContent === "2" && document.querySelectorAll("#toasts .toast button").length >= 1);
+      const toastsBefore = document.querySelectorAll("#toasts .toast").length;
+      await watchGames();
+      check("game watch: the same files are not announced twice", document.querySelectorAll("#toasts .toast").length === toastsBefore);
+      H.watchNames = ["A.nsp", "B.gba", "C.iso"];
+      await watchGames();
+      check("game watch: a new file is announced again and the badge follows", document.querySelector('.tab[data-tab="files"] .tab-badge').textContent === "3");
+      $("#games-watch").checked = false; $("#games-watch").dispatchEvent(new Event("change"));
+      check("game watch: off removes the badge", !document.querySelector('.tab[data-tab="files"] .tab-badge'));
+      H.watchNames = null;
+      document.querySelectorAll("#toasts .toast").forEach((t) => t.remove());
+    }
+
     // ---- Picture-first options (picturefirst.js, issue #116)
     {
       showTab("files");

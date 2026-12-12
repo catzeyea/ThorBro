@@ -94,6 +94,18 @@ pub struct ScanResult {
     pub items: Vec<Item>,
 }
 
+/// Names of the finished files in a scan that the scan would offer to sort: games, updates, DLC and
+/// Switch files that still need an answer. Unfinished downloads, files already in place, mods and
+/// unclear files don't count. Used by the opt-in "Watch for new games" (issue #122).
+pub fn new_game_names(result: &ScanResult) -> Vec<String> {
+    result
+        .items
+        .iter()
+        .filter(|item| !item.dir && matches!(item.group, Group::Games | Group::Updates | Group::Dlc | Group::Ask))
+        .map(|item| item.name.clone())
+        .collect()
+}
+
 /// Scans `folder` on the Thor for `lib` (the main library, `None` = none found).
 pub fn scan(folder: &str, lib: Option<&Library>, guard: &Guard) -> Result<ScanResult, String> {
     let folder = folder.trim_end_matches('/').to_string();
@@ -370,6 +382,26 @@ mod tests {
         assert!(not_guessed("Lifesaver.gba").is_none());
         assert!(not_guessed("config.json").is_some());
         assert!(not_guessed("Game.nsp").is_none());
+    }
+
+    #[test]
+    fn watch_counts_only_what_a_scan_would_sort() {
+        let make = |name: &str, group, dir| Item { name: name.into(), path: format!("/d/{name}"), dir, size: 1, group, target: None, reason: String::new(), on: false, ask_key: None, ask_name: None };
+        let result = ScanResult {
+            folder: "/d".into(),
+            library: Some("/r".into()),
+            switch_dir: None,
+            items: vec![
+                make("a.nsp", Group::Games, false),
+                make("b.xci", Group::Ask, false),
+                make("c.zip.part", Group::Skipped, false),
+                make("d.gba", Group::InPlace, false),
+                make("e.pchtxt", Group::Mods, false),
+                make("f.txt", Group::Review, false),
+                make("Folder", Group::Games, true),
+            ],
+        };
+        assert_eq!(new_game_names(&result), ["a.nsp", "b.xci"]);
     }
 
     #[test]
