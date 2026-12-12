@@ -3,6 +3,22 @@
 .layout-form { display: flex; flex-direction: column; gap: 12px; }
 /* Sizes */
 .card-art { width: var(--pic-cover, 76px); }
+/* Covers on Start: medium keeps the 6 / 4 / 2 columns of start.css. */
+html[data-pic-size="s"] .covers { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+html[data-pic-size="l"] .covers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  html[data-pic-size="s"] .covers { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  html[data-pic-size="l"] .covers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  html[data-pic-size="s"] .covers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-pic-size="l"] .covers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* "auto" (default): where there is a picture, the text comes on hover or focus. Covers without art keep it. */
+html[data-pic-titles="auto"] .cover-tile:has(.cover.has-img):not(:hover):not(:focus-visible) :is(.cover-title, .cover-sub),
+html[data-pic-titles="hover"] .cover-tile:not(:hover):not(:focus-visible) :is(.cover-title, .cover-sub),
+html[data-pic-titles="never"] .cover-tile :is(.cover-title, .cover-sub),
+html[data-pic-titles="auto"] .card:has(.cover.has-img):not(:has(.save-state.warn)):not(:hover):not(:focus-within) .detail { visibility: hidden; }
 .shots-grid { grid-template-columns: repeat(auto-fill, minmax(var(--pic-shot, 150px), 1fr)); }
 /* Titles: Files grid tiles, saves cards, screenshot gallery */
 html[data-pic-titles="hover"] .list.grid .row:not(:hover):not(.sel):not(.focus) .nm,

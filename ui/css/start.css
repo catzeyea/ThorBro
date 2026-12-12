@@ -4,7 +4,17 @@
 /* Thor status (js/start/status.js, DESIGN-UPDATE-7 Main / StartNoSD): ThorBro's mood, then ONE row of
    drawn gauges without cards. Columns are separated by a dashed line; the row scrolls sideways
    inside itself when the window is too narrow. */
-.thor-status { display: flex; flex-direction: column; gap: 22px; }
+/* Mascot and compact gauges share one row; the gauges go below only when the window is too narrow. */
+.thor-status { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
+.thor-status .mood { flex: 1 1 320px; }
+.thor-status .mood-img { width: calc(var(--mood-img) * .6); height: calc(var(--mood-img) * .6); }
+.thor-status .mood-head { font-size: calc(var(--fs-mood) * .7); }
+.thor-status .gauges { flex: 0 1 auto; max-width: 100%; min-width: 0; zoom: .75; }
+.quick-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.fold { align-self: center; padding: 0 6px; border: none; background: none; box-shadow: none; color: var(--mute); }
+.fold::before { content: "▾"; }
+.fold[aria-expanded="false"]::before { content: "▸"; }
+.console.collapsed > :not(.console-head) { display: none; }
 .mood { display: flex; align-items: center; gap: 24px; }
 .mood-img { width: var(--mood-img); height: var(--mood-img); flex: none; display: block; }
 .mood-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

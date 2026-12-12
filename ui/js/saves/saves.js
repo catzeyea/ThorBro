@@ -20,13 +20,47 @@ async function loadGames() {
   const title = (name) => games[name].title || name;
   const names = Object.keys(games).sort((a, b) => title(a).localeCompare(title(b), undefined, { sensitivity: "base" }) || a.localeCompare(b));
   $("#games-empty").classList.toggle("hidden", names.length > 0);
-  for (const name of names) {
-    const card = new GameCard(name, games[name]);
-    cards[name] = card;
-    list.append(card.el);
-  }
+  for (const name of names) cards[name] = new GameCard(name, games[name]);
+  list.append(...saveGroups(Object.values(cards)));
   refreshCards();
   if (!CAT.data && S.connected) loadCatalog(); // covers for the cards (calls updateCardArt when done)
+}
+
+/** One collapsible section per emulator, A–Z; entries without an emulator come last. */
+function saveGroups(all) {
+  const groups = new Map(); // emulator id ("" = none) → cards
+  for (const card of all) {
+    const id = card.cfg.emulator || "";
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(card);
+  }
+  const label = (id) => (id ? emulatorName(id) : t("Other saves"));
+  const ids = [...groups.keys()].sort((a, b) => !a - !b || label(a).localeCompare(label(b)));
+  return ids.map((id) => {
+    const section = el(`<section class="save-group">
+        <div class="save-group-head"><button type="button" class="fold" title="Collapse or expand"></button><h3></h3><span class="save-group-count"></span></div>
+        <div class="cards"></div></section>`);
+    section.querySelector("h3").textContent = label(id);
+    section.querySelector(".cards").append(...groups.get(id).map((card) => card.el));
+    const fold = section.querySelector(".fold");
+    const showFold = (collapsed) => {
+      section.classList.toggle("collapsed", collapsed);
+      fold.setAttribute("aria-expanded", String(!collapsed));
+    };
+    showFold(COLLAPSED.has("saves:" + id));
+    fold.onclick = () => showFold(COLLAPSED.toggle("saves:" + id));
+    updateGroupCount(section);
+    return section;
+  });
+}
+
+/** "x of y in sync" in a group head; only the number of saves without a Thor or for PC-only entries. */
+function updateGroupCount(section) {
+  const all = section.querySelectorAll(".game-card").length;
+  const syncable = section.querySelectorAll(".game-card:not(.pc-only)").length;
+  const inSync = section.querySelectorAll(".save-state.ok").length;
+  const text = S.connected && syncable ? `${inSync} of ${syncable} in sync` : `${all} ${all === 1 ? "save" : "saves"}`;
+  section.querySelector(".save-group-count").textContent = t(text);
 }
 
 /** Puts newly found covers on the cards (called when the catalog is loaded). */
@@ -63,15 +97,15 @@ class GameCard {
     this.blocked = profile && !profile.write ? profile.write_note : null;
     this.pcOnly = !!cfg.pc && !cfg.thor;
     this.el = el(`<div class="card game-card">
-      <div class="card-head"><div class="card-art"></div>
+      <div class="card-head"><div class="card-cover"><div class="card-art"></div><span class="emu-chip card-emu hidden"></span></div>
         <div class="card-main">
           <div class="card-top"><h2></h2><span class="spin hidden"></span>
             <div class="menu"><button class="icon flat" title="More">⋮</button></div></div>
-          <span class="emu-chip card-emu hidden"></span>
           <div class="save-state dim"></div>
         </div></div>
       <div class="detail"></div><p class="card-note hidden"></p>
       <div class="btns"></div></div>`);
+    this.el.classList.toggle("pc-only", this.pcOnly);
     this.artBox = this.el.querySelector(".card-art");
     this.showArt();
     this.el.querySelector("h2").textContent = this.title;
@@ -189,6 +223,8 @@ class GameCard {
     this.status.title = tooltip;
     this.detail.textContent = detail;
     [this.bPc, this.bThor].forEach((button) => button && button.classList.remove("primary"));
+    const group = this.el.closest(".save-group");
+    if (group) updateGroupCount(group);
   }
 
   /** "last synced today 08:30" or "never synced". */

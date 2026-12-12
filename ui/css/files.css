@@ -206,6 +206,15 @@
   .row .dt, .list-head .col-date { display: none; }
   .list-wrap { --row-pad: 14px; }
 }
+/* Details of the selection (grid view). Never takes clicks or drags from the tiles below. */
+.file-info {
+  position: absolute; right: 16px; bottom: 12px; z-index: 3; width: 200px; max-width: 50%; pointer-events: none;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; overflow-wrap: anywhere;
+  background: var(--panel-raised); border: var(--line) solid var(--ink-line); border-radius: var(--r-3); box-shadow: var(--shadow-small);
+  font-size: var(--fs-small); color: var(--body);
+}
+.file-info > :first-child { font-weight: 600; color: var(--ink); }
+.list-wrap.offline .file-info { display: none; }
 .band { position: absolute; z-index: 2; border: var(--line) dashed var(--sage); background: var(--sage-soft); pointer-events: none; }
 
 /* ------------------------------------------------------------------ Dragging, context menu */

@@ -54,10 +54,8 @@ function renderStart() {
   const data = S.connected ? CAT.data : null;
   const blocks = data ? data.consoles : [];
   list.replaceChildren(...blocks.map(consoleBlock));
-  // Needs no adb: sends to the ThorBro app over Wi-Fi (lansend.js)
-  const lan = el(`<button type="button" class="add-console lansend-open" title="No cable needed: the Thor app receives the files">Send over Wi-Fi (no adb) …</button>`);
-  lan.onclick = () => openLanSend(); // lansend.js
-  list.append(lan);
+  $("#quick-scan").classList.toggle("hidden", !S.connected);
+  $("#quick-sync").classList.toggle("hidden", !S.connected);
   if (S.connected) {
     const shots = el(`<button type="button" class="add-console shots-open" title="Gallery of the Thor's screenshots and recordings, copy them to the PC">Screenshots and recordings …</button>`);
     shots.onclick = () => openShots(); // shots.js
@@ -94,13 +92,21 @@ function renderStart() {
 function consoleBlock(block) {
   const title = systemTitle(block.folder || block.id, { full: block.full });
   const section = el(`<section class="console">
-      <div class="console-head"><h3></h3><span class="console-count"></span></div>
+      <div class="console-head"><button type="button" class="fold" title="Collapse or expand"></button><h3></h3><span class="console-count"></span></div>
       <div class="emu-row"><span class="label">emulators</span></div>
       <div class="emu-row bios-row hidden"><span class="label">files needed</span></div>
       <div class="covers"></div></section>`);
   section.dataset.console = block.id;
   section.querySelector("h3").textContent = title;
   section.querySelector(".console-count").textContent = `${block.games.length} ${block.games.length === 1 ? "game" : "games"}`;
+
+  const fold = section.querySelector(".fold");
+  const showFold = (collapsed) => {
+    section.classList.toggle("collapsed", collapsed);
+    fold.setAttribute("aria-expanded", String(!collapsed));
+  };
+  showFold(COLLAPSED.has("console:" + block.id));
+  fold.onclick = () => showFold(COLLAPSED.toggle("console:" + block.id));
 
   const row = section.querySelector(".emu-row");
   for (const id of block.emulators) row.append(emulatorChip(id));
@@ -222,6 +228,15 @@ async function addEmulatorDialog(block, title) {
   if (choice === "open") call("open_profiles_dir", {});
   if (choice === "reload") { await loadProfiles(true); loadCatalog(); }
 }
+
+// ---------------------------------------------------------------- Start tab: quick actions
+
+$("#quick-scan").onclick = () => scanForGames(); // scan.js, which also names the button
+$("#quick-sync").onclick = async () => {
+  await loadGames(); // saves.js: Sync all works on the cards of the Saves tab
+  openSyncAll(); // all.js
+};
+$("#quick-lan").onclick = () => openLanSend(); // lansend.js
 
 // ---------------------------------------------------------------- Files sidebar
 

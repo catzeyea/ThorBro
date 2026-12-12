@@ -69,6 +69,12 @@
       </div>
       <div class="gauges hidden" id="gauges"></div>
     </section>
+    <!-- Quick actions (js/start/start.js). Scan and Sync show only while a Thor is connected. -->
+    <section class="quick-actions" aria-label="Quick actions">
+      <button type="button" id="quick-scan">Scan Download</button>
+      <button type="button" id="quick-sync" title="Check every save and copy the newer side in one go">Sync all saves …</button>
+      <button type="button" class="lansend-open" id="quick-lan" title="No cable needed: the Thor app receives the files">Send over Wi-Fi (no adb) …</button>
+    </section>
     <!-- First-run setup: missing adb / scrcpy, USB debugging steps (js/start/setup-card.js). Shown only while something needs attention. -->
     <section class="setup-card hidden" id="setup-card" aria-label="Setup" aria-live="polite"></section>
     <!-- New releases of ThorBro and the Thor app, only a hint with a link (js/start/update.js). -->
@@ -221,6 +227,9 @@
           <div class="list-sizer" id="list-sizer"><div class="band hidden" id="band"></div></div>
           <div class="list-msg hidden" id="list-msg"></div>
         </div>
+        <!-- Details of the selection in the grid view (files.js: updateFileInfo). Lies over the list, so
+             selecting never moves the tiles. The list view has these as columns. -->
+        <aside class="file-info hidden" id="file-info" aria-label="Details" data-no-i18n></aside>
         <!-- No Thor connected: shown instead of the list head and rows (files.js renderFiles). -->
         <div class="list-offline hidden" id="list-offline" role="status">
           <span class="list-offline-title">No Thor connected</span>
@@ -257,7 +266,8 @@
       </div>
       <div class="saves-head-btns"><button id="btn-fetch-art" title="Copy missing game art from the Thor (iiSU) into the PC cache">Fetch game art</button><button id="btn-wifi-saves" title="Compare your saves with the backups in the Thor app over Wi-Fi (no adb)">Sync over Wi-Fi …</button><button id="btn-sync-all"title="Check every save and copy the newer side in one go">Sync all …</button><button class="primary" id="btn-add-game">+ Add a game save</button></div>
     </div>
-    <div id="game-list" class="cards"></div>
+    <!-- One collapsible group per emulator (js/saves/saves.js). -->
+    <div id="game-list" class="save-groups"></div>
     <div id="games-empty" class="empty hidden">
       <h2>No saves yet</h2>
       <p class="dim">Add a game save: search the game, pick the emulator that has your save, done.</p>

@@ -69,6 +69,9 @@ function renderScanButton() {
   const folder = scanFolder();
   $(".side-name", button).textContent = `Scan ${basename(folder) || folder}`;
   button.title = `Look for games in ${folder} and sort them into the games folder`;
+  // The same action in the quick actions on Start.
+  $("#quick-scan").textContent = `Scan ${basename(folder) || folder}`;
+  $("#quick-scan").title = button.title;
 }
 
 /** What the scan does, shown once before the first scan on this PC. Resolves false if cancelled. */

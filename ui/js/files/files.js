@@ -576,7 +576,27 @@ function renderFiles(placeholder) {
   messageEl.classList.toggle("hidden", !message);
   updateSortHeader();
   updateHint();
+  updateFileInfo();
   renderRows();
+}
+
+/** Grid view: name, size and date of the selection in a slim panel; hidden when nothing is selected. */
+function updateFileInfo() {
+  const panel = $("#file-info");
+  const picked = FM.view === "grid" ? selectedEntries() : [];
+  panel.classList.toggle("hidden", !picked.length);
+  if (!picked.length) return;
+  const [first] = picked;
+  const files = picked.filter((entry) => !entry.dir);
+  const size = files.length ? human(files.reduce((sum, entry) => sum + entry.size, 0)) : "";
+  const lines = picked.length === 1
+    ? [first.name, size, formatTime(first.mtime)]
+    : [t(`${picked.length} items`), size];
+  panel.replaceChildren(...lines.filter(Boolean).map((text) => {
+    const line = document.createElement("span");
+    line.textContent = text;
+    return line;
+  }));
 }
 
 /** Row elements in the DOM by entry name, and detached rows ready for reuse. */
@@ -811,6 +831,7 @@ function resetSelection() {
 function afterSelection() {
   syncSel();
   updateHint();
+  updateFileInfo();
   renderRows();
 }
 

@@ -3,6 +3,18 @@
 // Needs core.js (`el`, `esc`). Loaded right after dialogs.js; pages use these by name.
 "use strict";
 
+/** Collapsed sections (consoles on Start, emulator groups on Saves), remembered per PC. */
+const COLLAPSED = {
+  ids: new Set(),
+  has(id) { return this.ids.has(id); },
+  toggle(id) {
+    if (!this.ids.delete(id)) this.ids.add(id);
+    try { localStorage.setItem("thorbro.collapsed", JSON.stringify([...this.ids])); } catch (_) { /* not remembered */ }
+    return this.ids.has(id);
+  },
+};
+try { COLLAPSED.ids = new Set(JSON.parse(localStorage.getItem("thorbro.collapsed") || "[]")); } catch (_) { /* all open */ }
+
 /**
  * A chip element. `kind` adds a class ("broken" for a warning chip), `title` is the hover text.
  * `text` is set as text, never as HTML, so game and emulator names are safe.
