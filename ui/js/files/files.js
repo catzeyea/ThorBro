@@ -15,8 +15,9 @@
 
 // ---------------------------------------------------------------- Tuning
 
-/** Height of one list row in px. Must be fixed for the virtualized list (see --row-h in CSS). */
-const ROW_HEIGHT_PX = 36;
+/** Height of one list row in px. Must be fixed for the virtualized list. It follows the density
+ *  setting (layout.js), which also sets --row-h in CSS. */
+const rowHeightPx = () => LAYOUT.rowHeight();
 /** Rows rendered above and below the visible area, so fast scrolling doesn't show gaps. */
 const OVERSCAN_ROWS = 8;
 /** Empty space below the last row: room to start a rubber band or right-click the background. */
@@ -100,6 +101,11 @@ async function loadPlaces(restore) {
 /** Switches to the location `root` and opens `path` (default: the root). */
 function selectPlace(root, path, history = true) {
   S.root = root;
+  // The list/grid view is remembered per place (layout option, issue #117), falling back to the last used view.
+  try {
+    const saved = localStorage.getItem("fileView:" + root);
+    if (saved && saved !== FM.view) { applyView(saved); for (const row of ROWS.values()) row._y = row._content = null; }
+  } catch (_) { /* not remembered */ }
   $("#place").value = String(S.places.findIndex((place) => place.path === root));
   go(path || root, { history });
 }
@@ -589,12 +595,12 @@ function requestRender() {
  * The list view has one full-width row per line, the grid view as many tiles as fit.
  */
 function layout() {
-  if (FM.view !== "grid") return { cols: 1, w: 0, h: ROW_HEIGHT_PX };
+  if (FM.view !== "grid") return { cols: 1, w: 0, h: rowHeightPx() };
   const width = $("#filelist").clientWidth || 800;
-  // Smallest tile width = tile height in px (tiles stretch to fill the width): the picture size option (picturefirst.js).
-  const tile = PIC.tile();
-  const cols = Math.max(1, Math.floor(width / tile));
-  return { cols, w: Math.floor(width / cols), h: tile };
+  // Smallest tile width and the tile height in px (tiles stretch to fill the width): the tile size setting (layout.js).
+  const tile = LAYOUT.tile();
+  const cols = Math.max(1, Math.floor(width / tile.w));
+  return { cols, w: Math.floor(width / cols), h: tile.h };
 }
 
 function renderRows() {
@@ -761,7 +767,7 @@ function setView(view) {
   applyView(view);
   const after = layout();
   list.scrollTop = Math.floor(first / after.cols) * after.h;
-  try { localStorage.setItem("fileView", FM.view); } catch (_) { /* not remembered */ }
+  try { localStorage.setItem("fileView", FM.view); localStorage.setItem("fileView:" + S.root, FM.view); } catch (_) { /* not remembered */ }
   for (const row of ROWS.values()) row._y = row._content = null; // new places and contents
   renderFiles();
   if (FM.focus !== null && FM.index.has(FM.focus)) scrollToRow(FM.index.get(FM.focus));

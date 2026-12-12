@@ -1,6 +1,6 @@
 // ThorBro UI – picture-first options (issue #116, like ThorBroAndroid): how big the pictures are and
 // when titles show. Two settings, remembered on this PC (localStorage "thorbro.pictures"):
-//   - size: "s" | "m" | "l"  → Files grid tiles, saves covers, screenshot gallery
+//   - size: "s" | "m" | "l"  → saves covers and screenshot gallery; also sets the Files grid tile size of layout.js
 //   - titles: "always" (default, as before) | "hover" (title on hover, focus or selection) | "never"
 // css/pictures.css does the work from html[data-pic-titles] and the --pic-* variables, so it also
 // reaches things built later. A title that is hidden stays in the tooltip. Snappy: no animation.
@@ -23,11 +23,10 @@ const PIC = {
   },
   set(patch) {
     this.value = { ...this.value, ...patch };
+    if (patch.size && typeof LAYOUT !== "undefined") LAYOUT.set({ tile: patch.size }); // layout.js: the Files grid tile size is the same s/m/l
     try { localStorage.setItem("thorbro.pictures", JSON.stringify(this.value)); } catch (_) { /* not remembered */ }
     applyPictures();
   },
-  /** Smallest tile width / tile height of the Files grid in px. */
-  tile() { return PIC_SIZES[this.value.size].tile; },
 };
 
 function applyPictures() {

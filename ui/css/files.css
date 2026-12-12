@@ -126,9 +126,9 @@
 
 /* ------------------------------------------------------------------ Files: the list */
 /* A header with sort buttons plus a virtualized list. Rows are absolutely positioned inside
-   .list-sizer with a fixed height (--row-h, same as ROW_HEIGHT_PX in files.js). */
+   .list-sizer with a fixed height (--row-h, set from the density in layout.js, rowHeightPx() in files.js). */
 .list-wrap {
-  --row-h: 36px;
+  --row-h: var(--row-h-density, 36px);
   --row-pad: 24px;
   position: relative;
   flex: 1; min-height: 0;
