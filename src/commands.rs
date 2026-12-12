@@ -288,6 +288,59 @@ pub async fn pins_found(paths: Vec<String>) -> CmdResult<Vec<bool>> {
     run_blocking(move || files::dirs_exist(&paths)).await
 }
 
+// --- Default scan folder (issue #123) ----------------------------------------------------------
+
+/// What the UI needs about the scan folders: the chosen folder per storage and the start option.
+#[derive(Serialize)]
+pub struct ScanDefaults {
+    folders: std::collections::BTreeMap<String, String>,
+    start_in_scan: bool,
+}
+
+/// The chosen default scan folders (settings.json, no adb needed).
+#[tauri::command]
+pub fn scan_defaults() -> ScanDefaults {
+    let config = settings::load();
+    ScanDefaults { folders: config.default_scan, start_in_scan: config.files_start_in_scan }
+}
+
+/// Makes `path` the default scan folder of `storage`; returns all defaults.
+#[tauri::command]
+pub fn set_default_scan(storage: String, path: String) -> CmdResult<ScanDefaults> {
+    let mut config = settings::load();
+    settings::set_default_scan(&mut config, &storage, &path)?;
+    settings::save(&config)?;
+    Ok(ScanDefaults { folders: config.default_scan, start_in_scan: config.files_start_in_scan })
+}
+
+/// "Open Files in the default scan folder at start" on or off.
+#[tauri::command]
+pub fn set_start_in_scan(on: bool) -> CmdResult<()> {
+    let mut config = settings::load();
+    config.files_start_in_scan = on;
+    settings::save(&config)
+}
+
+/// The folder a scan of `storage` should use right now: the chosen default if it still exists on
+/// the Thor, else the storage's `Download` folder (also when the default was trashed or renamed).
+#[tauri::command]
+pub async fn resolve_scan_folder(storage: String) -> CmdResult<String> {
+    run_blocking(move || {
+        let config = settings::load();
+        let chosen = settings::default_scan_for(&config, &storage);
+        let fallback = format!("{}/Download", storage.trim_end_matches('/'));
+        if chosen == fallback {
+            return Ok(chosen);
+        }
+        Ok(match files::dirs_exist(std::slice::from_ref(&chosen)) {
+            Ok(found) if found.first() == Some(&true) => chosen,
+            Ok(_) => fallback,
+            Err(_) => chosen, // Thor can't be asked: let the scan report the problem
+        })
+    })
+    .await
+}
+
 // --- File manager ------------------------------------------------------------------------------
 
 /// Lists a Thor folder.
@@ -1327,6 +1380,13 @@ pub fn open_release(url: String) -> CmdResult<()> {
         return Err(format!("Not a ThorBro release page: {url}"));
     }
     pcstream::open_url(&url)
+}
+
+/// Opens a section of the user guide (docs/GUIDE.md on GitHub) in the browser. `anchor` is the
+/// heading anchor, e.g. "4-sync-saves"; only plain anchors are accepted (`update::guide_url`).
+#[tauri::command]
+pub fn open_guide(anchor: String) -> CmdResult<()> {
+    pcstream::open_url(&crate::update::guide_url(&anchor)?)
 }
 
 /// Opens one of the official pages from `pcstream::LINKS` (by id) in the browser.

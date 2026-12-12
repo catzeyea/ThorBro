@@ -19,21 +19,56 @@ const SCAN_GROUPS = [
   { id: "skipped", title: "Still downloading" },
 ];
 
-/** The folder the sidebar button scans (remembered per PC). */
-function scanFolder() {
-  try { return localStorage.getItem("scanFolder") || SCAN_DEFAULT; } catch (_) { return SCAN_DEFAULT; }
+/**
+ * Default scan folder per storage (issue #123): kept in settings.json (commands::scan_defaults), like on
+ * Android. A storage without a choice scans its Download folder. `startHere`: Files opens in the
+ * default scan folder of the internal storage at start-up.
+ */
+const SCAN = { folders: {}, startHere: false };
+
+/** Loads the choices from settings.json (no Thor needed). */
+async function loadScanDefaults() {
+  const loaded = await call("scan_defaults", {}, true).catch(() => null); // → commands::scan_defaults
+  if (!loaded) return;
+  SCAN.folders = loaded.folders;
+  SCAN.startHere = loaded.start_in_scan;
+  renderScanButton();
 }
 
-function setScanFolder(path) {
-  try { localStorage.setItem("scanFolder", path); } catch (_) { /* not remembered */ }
+/** The storage the open folder is on (internal storage before any listing). */
+function scanStorage() {
+  return storageOf(S.cwd) || S.root || "/sdcard";
+}
+
+/** The folder the sidebar button scans for `storage` (default: the open one). */
+function scanFolder(storage = scanStorage()) {
+  return SCAN.folders[storage] || `${storage}/Download`;
+}
+
+/** "Set as default scan folder": remembered for the storage the folder is on. */
+async function setScanFolder(path) {
+  const storage = storageOf(path);
+  if (!storage) return;
+  const saved = await call("set_default_scan", { storage, path }).catch(() => null); // → commands::set_default_scan
+  if (!saved) return;
+  SCAN.folders = saved.folders;
   renderScanButton();
+  toast(`${path} is now the default scan folder`);
+}
+
+/** "Open Files here at start": Files opens in the default scan folder of the internal storage instead of the last folder. */
+async function setStartInScan(on) {
+  await call("set_start_in_scan", { on }).catch(() => null); // → commands::set_start_in_scan
+  SCAN.startHere = on;
+  toast(on ? "Files now opens in the default scan folder at start" : "Files opens in the last folder at start again");
 }
 
 function renderScanButton() {
   const button = $("#side-scan");
   if (!button) return;
-  $(".side-name", button).textContent = `Scan ${basename(scanFolder()) || scanFolder()}`;
-  button.title = `Look for games in ${scanFolder()} and sort them into the games folder`;
+  const folder = scanFolder();
+  $(".side-name", button).textContent = `Scan ${basename(folder) || folder}`;
+  button.title = `Look for games in ${folder} and sort them into the games folder`;
 }
 
 /** What the scan does, shown once before the first scan on this PC. Resolves false if cancelled. */
@@ -57,8 +92,10 @@ async function scanInfoSeen() {
 }
 
 /** Scans `folder` on the Thor and shows the preview. */
-async function scanForGames(folder = scanFolder()) {
+async function scanForGames(folder = null) {
   if (!S.connected) return toast("Thor is not connected", true);
+  // The default folder may be gone (renamed, trashed): then the storage's Download is scanned.
+  if (!folder) folder = await invoke("resolve_scan_folder", { storage: scanStorage() }).catch(() => scanFolder()); // → commands::resolve_scan_folder
   if (!(await scanInfoSeen())) return;
   toast(`Scanning ${basename(folder) || folder} …`);
   let result;
@@ -118,7 +155,6 @@ function scanPreview(result) {
     $("#scan-default", foot).onclick = (e) => {
       setScanFolder(result.folder);
       e.currentTarget.classList.add("hidden");
-      toast(`The sidebar now scans ${result.folder}`);
     };
 
     const chosen = () => result.items.filter((item) => item.target && item.on);
@@ -210,3 +246,4 @@ async function runScanMoves(folder, moves) {
 
 $("#side-scan").onclick = () => scanForGames();
 renderScanButton();
+loadScanDefaults();
