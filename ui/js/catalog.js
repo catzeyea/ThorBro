@@ -13,6 +13,8 @@ const CAT = {
   error: "",
   profiles: null,  // answer of emulator_profiles (no adb, loaded once and on demand)
   cached: new Set(), // cover keys that are in the PC cache
+  artIndex: null,  // covers by title ID and by title, built from `data` on demand (artForSave)
+  fetching: null,  // the running fetchCovers (Promise) or null
 };
 
 /** Result of the keys / firmware / BIOS check per console id (→ commands::bios_check), null until known. */
@@ -54,12 +56,14 @@ function loadCatalog() {
       const data = await call("game_catalog", {}, true);
       for (const block of data.consoles) for (const game of block.games) if (game.art && game.art.cached) CAT.cached.add(game.art.key);
       CAT.data = data;
+      CAT.artIndex = null;
       CAT.error = "";
     } catch (e) {
       CAT.error = String(e);
     }
     if (S.tab === "start") renderStart();
     fetchCovers();
+    if (typeof updateCardArt === "function") updateCardArt(); // saves.js: covers of the save cards
     loadBios();
     return CAT.data;
   })().finally(() => {
@@ -94,26 +98,72 @@ function coverUrl(key) {
   return T.core.convertFileSrc ? T.core.convertFileSrc(key, "thorart") : `thorart://localhost/${encodeURIComponent(key)}`;
 }
 
-/** Copies the missing covers of the catalog into the PC cache, a few at a time, and shows each one when it arrives. */
-async function fetchCovers() {
+/** Copies the missing covers of the catalog into the PC cache (one run at a time). Resolves with how many arrived. */
+function fetchCovers() {
+  if (!CAT.fetching) CAT.fetching = fetchCoversNow().finally(() => { CAT.fetching = null; });
+  return CAT.fetching;
+}
+
+/** The work of fetchCovers: a few covers at a time, each shown when it arrives. */
+async function fetchCoversNow() {
   const data = CAT.data;
-  if (!data) return;
+  if (!data) return 0;
   const wanted = new Map();
   for (const block of data.consoles) {
     for (const game of block.games) if (game.art && !CAT.cached.has(game.art.key)) wanted.set(game.art.key, game.art);
   }
   const items = [...wanted.values()];
+  let fetched = 0;
   for (let i = 0; i < items.length; i += COVER_BATCH) {
-    if (CAT.data !== data || !S.connected) return; // a newer catalog takes over
+    if (CAT.data !== data || !S.connected) return fetched; // a newer catalog takes over
     const batch = items.slice(i, i + COVER_BATCH).map((art) => ({ path: art.path, key: art.key }));
     // → commands::fetch_art → art::fetch (adb cat into ~/.cache/thorBro/art)
     const done = await call("fetch_art", { items: batch }, true).catch(() => batch.map(() => false));
     batch.forEach((item, index) => {
       if (!done[index]) return;
+      fetched++;
       CAT.cached.add(item.key);
       document.querySelectorAll(`.cover[data-art="${item.key}"]`).forEach(showCoverImage);
     });
   }
+  return fetched;
+}
+
+/** "Fetch game art": reads the Thor's games again and copies the covers that are missing. */
+async function scrapeGameArt(...buttons) {
+  if (!S.connected) return toast("Thor is not connected", true);
+  buttons.forEach((b) => b && (b.disabled = true));
+  try {
+    toast("Looking for game art on the Thor …");
+    await loadCatalog();
+    const fetched = await fetchCovers();
+    let games = 0, withArt = 0;
+    for (const block of (CAT.data ? CAT.data.consoles : [])) for (const game of block.games) { games++; if (game.art) withArt++; }
+    toast(`Game art: ${fetched} new, ${withArt} of ${games} games have a cover`);
+  } finally {
+    buttons.forEach((b) => b && (b.disabled = false));
+  }
+}
+
+/** Plain text for matching titles ("The Legend of Zelda (USA)" and "the legend of zelda" are the same game). */
+const matchTitle = (title) => String(title).toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, "").replace(/[^a-z0-9]+/g, "");
+
+/** The cover (art reference) of a managed save: by title ID, then by title. null if the catalog has none. */
+function artForSave(cfg) {
+  if (!CAT.data) return null;
+  if (!CAT.artIndex) {
+    const byId = new Map(), byTitle = new Map();
+    for (const block of CAT.data.consoles) {
+      for (const game of block.games) {
+        if (!game.art) continue;
+        if (game.title_id) byId.set(String(game.title_id).toLowerCase(), game.art);
+        byTitle.set(matchTitle(game.title), game.art);
+      }
+    }
+    CAT.artIndex = { byId, byTitle };
+  }
+  const id = cfg.title_id ? String(cfg.title_id).toLowerCase() : "";
+  return (id && CAT.artIndex.byId.get(id)) || CAT.artIndex.byTitle.get(matchTitle(cfg.title || "")) || null;
 }
 
 /** Replaces the initials placeholder of a cover element with its cached image. */

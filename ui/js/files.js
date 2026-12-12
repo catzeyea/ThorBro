@@ -428,9 +428,11 @@ function goUp() {
   go(dirname(S.cwd), { focus: basename(S.cwd) });
 }
 
-/** Opens a folder entry of the open folder. Files are not opened (there is nothing to open them with). */
+/** Opens a folder entry of the open folder, or a picture in the preview (preview.js). Other files are not opened (there is nothing to open them with). */
 function openEntry(entry) {
-  if (entry && entry.dir && !entry.pending) go(joinPath(S.cwd, entry.name));
+  if (!entry || entry.pending) return;
+  if (entry.dir) go(joinPath(S.cwd, entry.name));
+  else if (isPicture(entry)) openPreview(entry); // preview.js
 }
 
 $("#back").onclick = goBack;
@@ -628,7 +630,7 @@ function renderRows() {
     const index = FM.index.get(name);
     updateRow(row, S.shown[index], index);
   }
-  if (FM.view === "grid") queueThumbnails(); // thumbnails of the pictures in view
+  queueThumbnails(); // thumbnails of the pictures in view (list and grid)
 }
 
 function createRow() {
@@ -667,7 +669,7 @@ function updateRow(row, entry, index) {
   row.classList.toggle("faded", !!(system && system.count === 0));
   if (FM.edit && FM.edit.name === entry.name) return; // the text field owns the name cell
   const systemKey = system ? `${system.id}|${system.full}|${system.origin}|${system.count}` : "";
-  const thumb = FM.view === "grid" ? thumbUrl(path, entry) : null;
+  const thumb = thumbUrl(path, entry);
   const content = `${entry.name}\u0000${entry.dir}\u0000${entry.size}\u0000${entry.mtime}\u0000${systemKey}\u0000${pooled}\u0000${thumb}`;
   if (row._content === content) return;
   row._content = content;
@@ -727,7 +729,6 @@ async function queueThumbnails() {
   THUMB_QUEUE.running = true;
   try {
     for (;;) {
-      if (FM.view !== "grid") return;
       const wanted = [];
       for (const row of ROWS.values()) {
         const entry = row._entry;
@@ -960,7 +961,7 @@ document.addEventListener("keydown", (e) => {
   else if (key === "Escape") clearSelection();
   else if (key === "ContextMenu" || (e.shiftKey && key === "F10")) openMenuForFocus();
   else if (tag === "BUTTON" && (key === "Enter" || key === " ")) return; // let the button act
-  else if (key === "Enter") openEntry(focusedEntry());
+  else if (key === "Enter" || (key === " " && !ctrl && !e.shiftKey)) openEntry(focusedEntry());
   else if (ctrl && key === " ") { if (FM.focus !== null) toggleSelect(FM.focus); }
   else if (FOCUS_KEYS.has(key)) moveFocus(key, e);
   else if (e.key.length === 1 && !ctrl && e.key !== " ") typeAhead(e.key);

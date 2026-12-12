@@ -89,6 +89,13 @@ const DE = {
   "A real mouse pointer on the Thor; if that doesn't work, clicks and drags act as touch": "Ein echter Mauszeiger auf dem Thor; wenn das nicht klappt, wirken Klicks und Ziehen wie Berührungen",
   "Language": "Sprache", "Auto (system language)": "Automatisch (Systemsprache)",
 
+  // ---- themes, game art, picture preview
+  "Theme": "Design", "Color theme": "Farbdesign", "Forest": "Wald", "Midnight": "Mitternacht", "Dusk": "Dämmerung", "Aurora": "Aurora", "Cherry": "Kirsche", "Paper": "Papier", "High contrast": "Hoher Kontrast", "Custom colors": "Eigene Farben",
+  "Background": "Hintergrund", "Cards": "Karten", "Text": "Text", "Accent": "Akzent", "Main action": "Hauptaktion",
+  "Fetch game art": "Game-Art holen", "Copy missing game art from the Thor (iiSU) into the PC cache": "Fehlende Game-Art vom Thor (iiSU) in den PC-Cache kopieren", "Looking for game art on the Thor …": "Suche Game-Art auf dem Thor …",
+  "Previous picture (←)": "Vorheriges Bild (←)", "Next picture (→)": "Nächstes Bild (→)", "Add this picture to the file pool": "Bild zur Dateisammlung hinzufügen", "Add to pool": "Zur Sammlung", "Loading …": "Lade …",
+  "This picture can't be shown (too big or unreadable).": "Dieses Bild kann nicht angezeigt werden (zu groß oder nicht lesbar).",
+
   // ---- new dialogs (cleanup, sync all, backups, media, BIOS, debug)
   "Clean up the library …": "Bibliothek aufräumen …", "Clean up the library": "Bibliothek aufräumen",
   "Sizes, duplicates, broken archives and junk": "Größen, Duplikate, kaputte Archive und Müll",
@@ -258,6 +265,7 @@ const DE = {
 
 /** Texts with numbers or names: [pattern, replacement]. `$1` … refer to the captures. */
 const DE_PATTERNS = [
+  [/^Game art: (\d+) new, (\d+) of (\d+) games have a cover$/, (m) => `Game-Art: ${m[1]} neu, ${m[2]} von ${m[3]} Spielen haben ein Cover`],
   [/^(\d+) items?\.$/, (m) => `${m[1]} ${m[1] === "1" ? "Eintrag" : "Einträge"}.`],
   [/^(\d+) items? selected$/, (m) => `${m[1]} ausgewählt`], [/^(\d+) selected$/, (m) => `${m[1]} ausgewählt`],
   [/^(\d+) items?$/, (m) => `${m[1]} ${m[1] === "1" ? "Eintrag" : "Einträge"}`],
