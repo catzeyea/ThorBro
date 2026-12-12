@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ThorBro</title>
   <link rel="stylesheet" href="style.css">
+  <script src="js/themes.js"></script>
 </head>
 <body>
   <!-- One header for every page. The connection state (pill + ThorBro awake / asleep) is set by
@@ -50,6 +51,9 @@
           <button type="button" class="flat wifi-btn" id="btn-wifi" title="Use the Thor without a cable">Use over Wi-Fi …</button>
           <!-- Bug report helper (js/debuginfo.js). -->
           <select id="lang-select" class="wifi-btn" aria-label="Language" title="Language"><option value="auto">Auto (system language)</option><option value="en">English</option><option value="de">Deutsch</option></select>
+          <!-- Color theme (js/themes.js). The five color fields show for "Custom colors". -->
+          <select id="theme-select" class="wifi-btn" aria-label="Theme" title="Color theme"></select>
+          <span id="theme-custom" class="theme-custom hidden"></span>
           <button type="button" class="flat wifi-btn" id="btn-debug" title="Copy version, system and device info for a bug report">Copy debug info</button>
         </div>
       </div>
@@ -78,6 +82,7 @@
       <div class="section-head">
         <h2 id="start-games-title">Games</h2>
         <span class="label">by console, with covers from the launchers on your Thor</span>
+        <button type="button" class="flat" id="btn-fetch-art-start" title="Copy missing game art from the Thor (iiSU) into the PC cache">Fetch game art</button>
       </div>
       <div class="consoles" id="start-consoles"></div>
       <p class="tiles-empty dim hidden" id="start-games-empty"></p>
@@ -228,7 +233,7 @@
         <p class="dim">Move a save between PC and Thor with one click. Every copy makes a backup first.</p>
         <label class="dim saves-watch" title="When the Thor connects, look at every save in the background (nothing is copied) and show a badge here"><input type="checkbox" id="saves-watch"> Check for newer saves when the Thor connects</label>
       </div>
-      <div class="saves-head-btns"><button id="btn-setup-backup" title="Back up ES-DE gamelists, favorites and emulator settings, or restore them">Backup setup …</button><button id="btn-wifi-saves" title="Compare your saves with the backups in the Thor app over Wi-Fi (no adb)">Sync over Wi-Fi …</button><button id="btn-sync-all"title="Check every save and copy the newer side in one go">Sync all …</button><button class="primary" id="btn-add-game">+ Add a game save</button></div>
+      <div class="saves-head-btns"><button id="btn-setup-backup" title="Back up ES-DE gamelists, favorites and emulator settings, or restore them">Backup setup …</button><button id="btn-fetch-art" title="Copy missing game art from the Thor (iiSU) into the PC cache">Fetch game art</button><button id="btn-wifi-saves" title="Compare your saves with the backups in the Thor app over Wi-Fi (no adb)">Sync over Wi-Fi …</button><button id="btn-sync-all"title="Check every save and copy the newer side in one go">Sync all …</button><button class="primary" id="btn-add-game">+ Add a game save</button></div>
     </div>
     <div id="game-list" class="cards"></div>
     <div id="games-empty" class="empty hidden">
@@ -409,6 +414,7 @@
   <script src="js/device.js"></script>
   <script src="js/files.js"></script>
   <script src="js/files-actions.js"></script>
+  <script src="js/preview.js"></script>
   <script src="js/pool.js"></script>
   <script src="js/trash.js"></script>
   <script src="js/scan.js"></script>

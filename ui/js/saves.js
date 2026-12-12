@@ -26,6 +26,12 @@ async function loadGames() {
     list.append(card.el);
   }
   refreshCards();
+  if (!CAT.data && S.connected) loadCatalog(); // covers for the cards (calls updateCardArt when done)
+}
+
+/** Puts newly found covers on the cards (called when the catalog is loaded). */
+function updateCardArt() {
+  Object.values(cards).forEach((card) => card.showArt());
 }
 
 /** Re-reads the save status of every card. */
@@ -33,6 +39,8 @@ function refreshCards() {
   Object.values(cards).forEach((card) => card.refresh());
 }
 
+$("#btn-fetch-art").onclick = () => scrapeGameArt($("#btn-fetch-art"), $("#btn-fetch-art-start")); // catalog.js
+$("#btn-fetch-art-start").onclick = () => scrapeGameArt($("#btn-fetch-art"), $("#btn-fetch-art-start"));
 $("#btn-add-game").onclick = () => addSaveWizard(""); // saves-add.js
 $("#btn-sync-all").onclick = () => openSyncAll(); // saves-all.js
 $("#btn-wifi-saves").onclick = () => openWifiSaves(); // saves-wifi.js
@@ -54,11 +62,18 @@ class GameCard {
     const profile = cfg.emulator ? profileById(cfg.emulator) : null;
     this.blocked = profile && !profile.write ? profile.write_note : null;
     this.pcOnly = !!cfg.pc && !cfg.thor;
-    this.el = el(`<div class="card">
-      <div class="card-top"><h2></h2><span class="spin hidden"></span><span class="emu-chip card-emu hidden"></span>
-        <div class="menu"><button class="icon flat" title="More">⋮</button></div></div>
-      <div class="save-state dim"></div><div class="detail"></div><p class="card-note hidden"></p>
+    this.el = el(`<div class="card game-card">
+      <div class="card-head"><div class="card-art"></div>
+        <div class="card-main">
+          <div class="card-top"><h2></h2><span class="spin hidden"></span>
+            <div class="menu"><button class="icon flat" title="More">⋮</button></div></div>
+          <span class="emu-chip card-emu hidden"></span>
+          <div class="save-state dim"></div>
+        </div></div>
+      <div class="detail"></div><p class="card-note hidden"></p>
       <div class="btns"></div></div>`);
+    this.artBox = this.el.querySelector(".card-art");
+    this.showArt();
     this.el.querySelector("h2").textContent = this.title;
     this.el.querySelector("h2").title = this.title;
     if (cfg.emulator) {
@@ -78,6 +93,15 @@ class GameCard {
     this.buildButtons(this.el.querySelector(".btns"));
     const menuButton = this.el.querySelector(".menu button");
     menuButton.onclick = (e) => { e.stopPropagation(); this.menu(); };
+  }
+
+  /** The cover of this game (catalog.js), or its initials until there is one. */
+  showArt() {
+    const art = artForSave(this.cfg); // catalog.js
+    const key = art ? art.key : "";
+    if (this.artKey === key && this.artBox.firstChild) return;
+    this.artKey = key;
+    this.artBox.replaceChildren(coverElement(this.title, art)); // catalog.js
   }
 
   /** Sync buttons, or a single import button for an entry without a Thor folder. */
