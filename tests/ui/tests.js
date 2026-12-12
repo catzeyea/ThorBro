@@ -2007,6 +2007,19 @@
       showTab("start");
     }
 
+    // ---- Settings tab (settings.js, issue #126)
+    {
+      const visible = (node) => node.getClientRects().length > 0;
+      showTab("settings");
+      check("settings: the page opens on Appearance with language and theme", visible($("#page-settings")) && visible($("#lang-select")) && visible($("#theme-select")));
+      check("settings: other sections are hidden until chosen", !visible($("#btn-debug")));
+      showSettingsSection("backup");
+      check("settings: Backup shows setup backup and debug info", visible($("#btn-debug")) && visible($("#btn-setup-backup")) && !visible($("#lang-select")));
+      showSettingsSection("saves");
+      check("settings: Saves holds the Save-Watch switch", visible($("#saves-watch")));
+      showTab("start");
+    }
+
     check("no JS errors logged", !(H.logs || []).length, (H.logs || []).join(" | "));
   } catch (e) {
     check("test crashed", false, (e && e.stack) || e);
