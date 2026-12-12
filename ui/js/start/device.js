@@ -6,7 +6,7 @@
 
 // ---------------------------------------------------------------- Tabs
 
-document.querySelectorAll(".tab").forEach((button) => (button.onclick = () => showTab(button.dataset.tab)));
+document.querySelectorAll(".tab[data-tab]").forEach((button) => (button.onclick = () => showTab(button.dataset.tab)));
 
 /** Switches to "start", "files", "saves", "stream" or "log". */
 function showTab(tab) {
@@ -18,6 +18,7 @@ function showTab(tab) {
   if (tab === "saves") loadGames();
   if (tab === "stream") streamStatus();
   if (tab === "log") logEnter();
+  maybeHelpTip(tab); // help.js: the "How it works" card once per tab, if the option is on
 }
 
 // ---------------------------------------------------------------- Device status
