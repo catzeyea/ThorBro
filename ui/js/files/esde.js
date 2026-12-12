@@ -219,7 +219,7 @@ async function createGameFolders() {
     return;
   }
   const failed = results.filter((result) => !result.ok);
-  toastErrors(failed.map((result) => `${result.folder}: ${result.text}`)); // files-actions.js
+  toastErrors(failed.map((result) => `${result.folder}: ${result.text}`)); // actions.js
   const made = results.length - failed.length;
   if (made) toast(`${made} ${made === 1 ? "console folder" : "console folders"} ready in ${request.library}`);
   await loadPlaces(false);

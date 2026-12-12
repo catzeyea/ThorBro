@@ -1,6 +1,6 @@
 // ThorBro UI – file manager tab, part 1: locations, games folder setup, the folder listing with
 // its cache, the virtualized list, selection, history and keyboard shortcuts.
-// Part 2 (files-actions.js): clipboard, rename / new folder / move / delete, context menu and
+// Part 2 (actions.js): clipboard, rename / new folder / move / delete, context menu and
 // dragging rows. Sending files *to* the Thor (drop, Ctrl+O, "Add files …") lives in transfer.js,
 // the file pool (the way to the PC) in pool.js.
 //
@@ -10,7 +10,7 @@
 // - Only the visible rows exist in the DOM (fixed row height). Rows are keyed by file name and
 //   only rewritten when their data changed, so a refresh that changes nothing touches nothing.
 // - Changes (rename, move, delete, new folder) are applied to the listing first and confirmed by
-//   adb afterwards; see files-actions.js.
+//   adb afterwards; see actions.js.
 "use strict";
 
 // ---------------------------------------------------------------- Tuning
@@ -49,7 +49,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", ti
  * `S.shown` if that row is selected, else -1.
  */
 const FM = {
-  /** Last move/copy batch that Ctrl+Z can undo: { log, label } (files-actions.js: undoLast). */
+  /** Last move/copy batch that Ctrl+Z can undo: { log, label } (actions.js: undoLast). */
   undo: null,
   /** Filter text of the search box (search.js): only names containing it are shown. */
   query: "",
@@ -445,7 +445,7 @@ function updateNavButtons() {
   $("#forward").disabled = !FM.fwd.length;
 }
 
-/** Breadcrumb buttons for the current path. Each crumb is also a drop target (see files-actions.js). */
+/** Breadcrumb buttons for the current path. Each crumb is also a drop target (see actions.js). */
 function renderCrumbs() {
   const place = S.places.find((p) => p.path === S.root);
   const crumbs = $("#crumbs");
@@ -952,7 +952,7 @@ document.addEventListener("keydown", (e) => {
   else if (ctrl && key === "x") setClip("cut");
   else if (ctrl && key === "c") setClip("copy");
   else if (ctrl && key === "v") pasteInto(S.cwd);
-  else if (ctrl && key === "z") undoLast(); // files-actions.js
+  else if (ctrl && key === "z") undoLast(); // actions.js
   else if (ctrl && key === "r") refreshCurrent();
   else if (key === "F5") refreshCurrent();
   else if (key === "F2") renameFocused();

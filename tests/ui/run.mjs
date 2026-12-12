@@ -11,7 +11,7 @@ const repo = resolve(here, "../..");
 const shots = process.argv.includes("--shots");
 const html = readFileSync(join(repo, "ui/index.html"), "utf8")
   .replace("<head>", `<head><base href="file://${repo}/ui/">`)
-  .replace('<script src="js/core.js"></script>', `<script src="file://${here}stub.js"></script><script src="js/core.js"></script>`);
+  .replace('<script src="js/core/core.js"></script>', `<script src="file://${here}stub.js"></script><script src="js/core/core.js"></script>`);
 writeFileSync(join(here, "test.html"), html);
 
 const profile = mkdtempSync(join(tmpdir(), "thorbro-ui-test-"));

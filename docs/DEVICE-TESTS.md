@@ -170,7 +170,7 @@ Use a **copy** of one save per emulator. *Backups* are in the game's menu → *O
 | # | Do | Expected | Result |
 |---|---|---|---|
 | 9.1 | Start → language select → *Deutsch*. | The page reloads in German: tabs, Start, Files, Saves, Stream, Log, dialogs. File and game names stay as they are. | |
-| 9.2 | Note English text that stays in a German page. | Add it to `ui/js/i18n.js` (or list it in an issue). | |
+| 9.2 | Note English text that stays in a German page. | Add it to `ui/js/core/i18n.js` (or list it in an issue). | |
 
 ## Honest status
 

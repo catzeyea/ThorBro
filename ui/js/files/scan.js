@@ -1,6 +1,6 @@
 // ThorBro UI – folder scan (scan.rs in Rust, a port of the Thor app's "Scan this folder"): looks at
 // the files directly in one Thor folder and shows where each would go. Nothing moves until "Move";
-// then all of it is one undo batch, so Ctrl+Z (files-actions.js: undoLast) puts the whole scan back.
+// then all of it is one undo batch, so Ctrl+Z (actions.js: undoLast) puts the whole scan back.
 // Entry points: the sidebar button (the default scan folder, Download unless changed here) and
 // "Scan for games …" in the Files context menus.
 "use strict";

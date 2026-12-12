@@ -3,7 +3,7 @@
 // Pinned folders (on the Start tab and in the sidebar) are drawn by pins.js, the Thor status and
 // ThorBro's mood at the top of the Start tab by status.js. The games come from the catalog
 // (catalog.js → commands::game_catalog), the sidebar from S.places / S.libs (files.js).
-// Looks are in style.css.
+// Looks are in css/*.css.
 "use strict";
 
 // ---------------------------------------------------------------- Library data for display
@@ -137,17 +137,14 @@ function renderBiosRow(row, consoleId) {
   const problems = items.filter((item) => item.state !== "ok");
   const chips = [];
   for (const item of problems) {
-    const chip = el(`<span class="emu-chip broken"></span>`);
     const what = item.state === "missing" ? "missing" : "incomplete?";
-    chip.textContent = `${item.emulator}: ${item.label} ${what}${item.required ? "" : " (optional)"}`;
-    chip.title = `${item.detail}\n${item.hint}${item.checked ? "" : "\nThe location is the emulator's usual one, not yet confirmed on a Thor."}`;
-    chips.push(chip);
+    chips.push(chip(`${item.emulator}: ${item.label} ${what}${item.required ? "" : " (optional)"}`, { // kit.js
+      kind: "broken",
+      title: `${item.detail}\n${item.hint}${item.checked ? "" : "\nThe location is the emulator's usual one, not yet confirmed on a Thor."}`,
+    }));
   }
   if (!problems.length) {
-    const chip = el(`<span class="emu-chip"></span>`);
-    chip.textContent = "keys, firmware and BIOS look ready";
-    chip.title = items.map((item) => `${item.emulator}: ${item.label} (${item.detail})`).join("\n");
-    chips.push(chip);
+    chips.push(chip("keys, firmware and BIOS look ready", { title: items.map((item) => `${item.emulator}: ${item.label} (${item.detail})`).join("\n") })); // kit.js
   }
   row.append(...chips);
   row.classList.remove("hidden");

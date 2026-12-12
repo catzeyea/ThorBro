@@ -39,15 +39,15 @@ For screen mirroring it starts `scrcpy`.
 | `files.rs` | File manager (list, rename, delete, sizes), copy queue with progress and Cancel: PC → Thor, inside the Thor (verified moves), Thor → PC ("Copy to PC…" from the file pool). |
 | `library.rs` | Finding ES-DE `ROMs` folders and assigning dropped files to a system (Switch title ID, header bytes, file extension). |
 | `protection.rs` | Folders the Files view must not cut/move/delete/rename or paste into (storage roots, `Android/`, `ThorBro/`, library and system folders, Azahar's data); same rules as the Android app's `Protection.kt`. Checked in `commands.rs` before moves, deletes, renames, new folders and Thor-side copy jobs. |
-| `logcat.rs` | "Thor log": one `adb shell logcat` at a time (threadtime, last 500 lines, lowest level, `--pid` of one app), its lines in a 5000-line ring buffer the UI polls; save to a PC file; the Thor app's own logs in `ThorBro/logs`. UI: `ui/js/thorlog.js`. |
-| `trash.rs` | The Trash, shared with the Android app's `Trash.kt`: `<storage>/ThorBro/trash/files` + `info/<name>.json`. Move in (json first, then one `mv`), list (cleans leftovers), restore (back to the origin, or a chosen folder), delete for good. UI: `ui/js/trash.js`. |
+| `logcat.rs` | "Thor log": one `adb shell logcat` at a time (threadtime, last 500 lines, lowest level, `--pid` of one app), its lines in a 5000-line ring buffer the UI polls; save to a PC file; the Thor app's own logs in `ThorBro/logs`. UI: `ui/js/log/thorlog.js`. |
+| `trash.rs` | The Trash, shared with the Android app's `Trash.kt`: `<storage>/ThorBro/trash/files` + `info/<name>.json`. Move in (json first, then one `mv`), list (cleans leftovers), restore (back to the origin, or a chosen folder), delete for good. UI: `ui/js/files/trash.js`. |
 | `scan.rs` | Folder scan (port of the Android app's `ScanPlanner.kt`): lists one Thor folder, reads the first bytes, the ISO volume descriptor and the end of a .zip of every file in one adb script, guesses with `library::classify_remote` (the drop rules) and builds a preview in groups (games, updates, DLC, Switch question, mods, already in place, unclear, still downloading). Moves nothing; `commands::scan_move` moves with one undo log. |
 | `movelog.rs` | Undo log of moves and copies on the Thor, in the Android app's `MoveLog.kt` format (`/sdcard/ThorBro/logs/moves-<time>.jsonl`, one line per step, written on the Thor right after the step). `undo` moves back newest first, never overwriting; a copy batch moves its copies to the Trash. |
 | `systems.rs` | Built-in list of known systems (aliases, extensions) for folders without ES-DE `systeminfo.txt`. |
 | `emulators/` | Emulator profiles (Update 9): `mod.rs` loads and validates the declarative JSON profiles (built-in from `profiles/*.json`, the user's from `<config dir>/thorBro/profiles`, same id replaces), placeholders, path rules, matching a save folder to a profile; `ids.rs` parses title IDs (Switch file names, 3DS headers), yuzu `profiles.dat`, ini values, display titles; `thor.rs` resolves a profile on the Thor (installed apps, `{base}`, `{user}`, existing save folders, games an emulator brings, browse folders). Format: `profiles/README.md`. |
 | `catalog.rs` | The game catalog for Start and "Add a game save": library games with title IDs, games from emulators, installed emulators and their saves, covers (three parts in parallel threads). |
 | `art.rs` | Covers from iiSU's icons on the Thor: index, PC cache (`<cache dir>/thorBro/art`), the `thorart://` protocol registered in `main.rs`. Also the thumbnails of the Files grid view (`thumbnails`: JPEG/PNG/WebP up to 16 MB, same cache). |
-| `esde_import.rs` | "Import ES-DE info": preview and write ES-DE `systeminfo.txt` files (one place for the format), optional case-only renames to ES-DE folder names. Also "Create game folders" (`create_library`): `<storage>/ROMs/<system>` with a `systeminfo.txt` each, for a Thor without ES-DE (UI in `js/esde.js`). |
+| `esde_import.rs` | "Import ES-DE info": preview and write ES-DE `systeminfo.txt` files (one place for the format), optional case-only renames to ES-DE folder names. Also "Create game folders" (`create_library`): `<storage>/ROMs/<system>` with a `systeminfo.txt` each, for a Thor without ES-DE (UI in `js/files/esde.js`). |
 | `settings.rs` | `<config dir>/thorBro/settings.json` (`%APPDATA%`, `~/Library/Application Support`, `~/.config`): custom game library folders, systems picked per folder, pinned Thor folders (storage + path, in pin order, at most 12) and the last used stream options per display. |
 | `unpack.rs` | Extracting archives (zip/7z/tar in Rust, otherwise external 7z/bsdtar/unrar), making file names FAT-safe. |
 | `status.rs` | Thor status for the Start page in ONE `adb shell` call: battery (`dumpsys battery`), internal storage and SD card (`df -k`), CPU counters (`/proc/stat`), RAM (`/proc/meminfo`), hottest CPU thermal zone. Unreadable values stay `None`. |
@@ -70,27 +70,28 @@ For screen mirroring it starts `scrcpy`.
 | File | Purpose |
 |---|---|
 | `index.html` | Skeleton of the three tabs (Files, Saves, Stream); loads the scripts in a fixed order. |
-| `style.css` | Look and feel. |
-| `js/core.js` | Tauri access (`T`, `invoke`), helpers (`$`, `esc`, `el`, `human`), global state `S`, `toast`, `call`. |
-| `js/dialogs.js` | Modal dialogs: `modal`, `dialog`, `ask`, `busyModal`, `folderPicker`. |
-| `js/device.js` | Tabs, device detection (`pollDevice`) and the connection state in the header (`renderDeviceStatus`: status pill, ThorBro in the current mood). `pollDevice` never runs twice at the same time. |
-| `js/files.js` | File manager tab, part 1: locations, listing cache, virtualized list, selection, history, keyboard. |
-| `js/files-actions.js` | File manager tab, part 2: cut/copy/paste, rename in place, move, delete, context menus, dragging rows (into folders or into the file pool). |
-| `js/transfer.js` | Sending to the Thor: drag & drop with the drop card, Ctrl+O / "Add files …", sort dialog, copy queue, transfer strip (shows the "transfer" events, incl. "file X of Y"). |
-| `js/pool.js` | The file pool in the sidebar (collect Thor files, "Copy to PC…"), the large-transfer confirmation used by drops and paste. |
-| `js/trash.js` | The Trash dialog (sidebar "Trash"): list of all storages' Trash, Restore, Delete for good, Empty Trash. |
-| `js/scan.js` | Folder scan (sidebar "Scan Download", context menu "Scan … for games"): info before the first scan, preview with checkboxes and the Switch question, Move as one undo batch. |
-| `js/search.js` | Files search box: filters the open folder while typing (`deriveShown` in files.js), Ctrl+F; with "Sub folders" Enter runs `files::search` (`find` on the Thor, at most 500 hits) and opens the picked hit's folder. |
-| `js/catalog.js` | The game catalog (`game_catalog`), emulator profiles, covers (`fetch_art`, `thorart://`), placeholders. |
-| `js/saves.js` | Save cards (one per game and emulator, emulator chip), card menu, sync flow, asking for the PC folder. |
-| `js/saves-add.js` | "+ Add a game save": search → emulators with a save → one folder → add; "Wrong folder? Browse". |
-| `js/saves-setup.js` | Searching all folders for a save (PC + Thor, AI suggestion): fallback for emulators without a profile and PC-only saves. |
-| `js/saves-import.js` | Importing a save. |
-| `js/stream.js` | Stream tab, sub-tab "Mirror Thor screens": three tiles (both / top / bottom, fixed ids 0 and 4), Stop, failures; the scrcpy display detection for the screen picker. |
-| `js/pcstream.js` | Stream tab, sub-tab "Stream PC games" (status chips, "Play on Thor", "Send to Thor app", pairing) and the Help page (Sunshine and login, addresses, Thor apps, screen picker, checklist, stream profile). |
-| `js/pins.js` | Pinned Thor folders: pin button in the path bar (Ctrl+D), "pinned" card in the sidebar, "pinned" row on the Start tab, "not found" state (`pins`, `add_pin`, `remove_pin`, `pins_found`). |
-| `js/status.js` | Thor status on the Start tab (drawn gauges) and ThorBro's mood (priority table and thresholds in one constants block), shown on the Start tab and in the header. Reads `thor_status` only while Start is open and a Thor is connected; a tick is skipped while the last reading runs. |
-| `js/start.js` | Start tab games by console (emulator chips, square covers, "+ Add emulator", "+ Add a console or a folder"), the file manager's location sidebar, its keyboard shortcuts panel. |
+| `css/*.css` | Look and feel, split by area (`tokens.css` colors and shapes, `base.css`, `header.css`, `start.css`, `files.css`, `saves.css`, `stream.css` …); `index.html` links them in this order. |
+| `js/core/core.js` | Tauri access (`T`, `invoke`), helpers (`$`, `esc`, `el`, `human`), global state `S`, `toast`, `call`. |
+| `js/core/kit.js` | Small shared pieces: `chip` (emulator labels) and `popupMenu` (the ⋮ menu of a card). |
+| `js/core/dialogs.js` | Modal dialogs: `modal`, `dialog`, `ask`, `busyModal`, `folderPicker`. |
+| `js/start/device.js` | Tabs, device detection (`pollDevice`) and the connection state in the header (`renderDeviceStatus`: status pill, ThorBro in the current mood). `pollDevice` never runs twice at the same time. |
+| `js/files/files.js` | File manager tab, part 1: locations, listing cache, virtualized list, selection, history, keyboard. |
+| `js/files/actions.js` | File manager tab, part 2: cut/copy/paste, rename in place, move, delete, context menus, dragging rows (into folders or into the file pool). |
+| `js/files/transfer.js` | Sending to the Thor: drag & drop with the drop card, Ctrl+O / "Add files …", sort dialog, copy queue, transfer strip (shows the "transfer" events, incl. "file X of Y"). |
+| `js/files/pool.js` | The file pool in the sidebar (collect Thor files, "Copy to PC…"), the large-transfer confirmation used by drops and paste. |
+| `js/files/trash.js` | The Trash dialog (sidebar "Trash"): list of all storages' Trash, Restore, Delete for good, Empty Trash. |
+| `js/files/scan.js` | Folder scan (sidebar "Scan Download", context menu "Scan … for games"): info before the first scan, preview with checkboxes and the Switch question, Move as one undo batch. |
+| `js/files/search.js` | Files search box: filters the open folder while typing (`deriveShown` in files.js), Ctrl+F; with "Sub folders" Enter runs `files::search` (`find` on the Thor, at most 500 hits) and opens the picked hit's folder. |
+| `js/start/catalog.js` | The game catalog (`game_catalog`), emulator profiles, covers (`fetch_art`, `thorart://`), placeholders. |
+| `js/saves/saves.js` | Save cards (one per game and emulator, emulator chip), card menu, sync flow, asking for the PC folder. |
+| `js/saves/add.js` | "+ Add a game save": search → emulators with a save → one folder → add; "Wrong folder? Browse". |
+| `js/saves/setup.js` | Searching all folders for a save (PC + Thor, AI suggestion): fallback for emulators without a profile and PC-only saves. |
+| `js/saves/import.js` | Importing a save. |
+| `js/stream/stream.js` | Stream tab, sub-tab "Mirror Thor screens": three tiles (both / top / bottom, fixed ids 0 and 4), Stop, failures; the scrcpy display detection for the screen picker. |
+| `js/stream/pcstream.js` | Stream tab, sub-tab "Stream PC games" (status chips, "Play on Thor", "Send to Thor app", pairing) and the Help page (Sunshine and login, addresses, Thor apps, screen picker, checklist, stream profile). |
+| `js/files/pins.js` | Pinned Thor folders: pin button in the path bar (Ctrl+D), "pinned" card in the sidebar, "pinned" row on the Start tab, "not found" state (`pins`, `add_pin`, `remove_pin`, `pins_found`). |
+| `js/start/status.js` | Thor status on the Start tab (drawn gauges) and ThorBro's mood (priority table and thresholds in one constants block), shown on the Start tab and in the header. Reads `thor_status` only while Start is open and a Thor is connected; a tick is skipped while the last reading runs. |
+| `js/start/start.js` | Start tab games by console (emulator chips, square covers, "+ Add emulator", "+ Add a console or a folder"), the file manager's location sidebar, its keyboard shortcuts panel. |
 | `js/main.js` | Startup: opens Start (every launch, the last tab is not remembered), first device poll and timers (device, stream, Start page status). |
 
 The JS files are classic `<script>` files without `type="module"`. They share one global scope,
@@ -103,7 +104,7 @@ earlier file. Code **inside functions** runs later and may use anything.
 ### 1. JavaScript calls Rust: `invoke`
 
 ```js
-// ui/js/files.js
+// ui/js/files/files.js
 const entries = await invoke("list_dir", { path });
 ```
 
@@ -163,7 +164,7 @@ let _ = app.emit("transfer", progress);   // Progress is #[derive(Serialize)]
 ```
 
 ```js
-// ui/js/transfer.js
+// ui/js/files/transfer.js
 T.event.listen("transfer", async ({ payload: progress }) => { /* update the bar */ });
 ```
 
@@ -179,7 +180,7 @@ being dragged from the system onto the window (`transfer.js`).
 
 1. **Startup.** `ui/js/main.js` calls `pollDevice(true)`, then `pollDevice(false)` every
    3 seconds.
-2. **Request.** `pollDevice` in `ui/js/device.js` calls `invoke("device")`.
+2. **Request.** `pollDevice` in `ui/js/start/device.js` calls `invoke("device")`.
 3. **Command.** `commands::device` in `src/commands.rs` runs `adb::device_status()` in the thread
    pool via `run_blocking`.
 4. **adb.** `adb::device_status` in `src/adb.rs` runs `adb devices`. The adb program was looked
@@ -205,7 +206,7 @@ being dragged from the system onto the window (`transfer.js`).
 ## Example 2: Sorting a game in by drop
 
 1. **Drop.** The user drags e.g. `Zelda [0100F2C0115B6000].nsp` onto the window. Tauri calls the
-   `onDragDropEvent` handler in `ui/js/transfer.js` with `type: "drop"` and the local paths.
+   `onDragDropEvent` handler in `ui/js/files/transfer.js` with `type: "drop"` and the local paths.
 2. **Route.** If the import dialog is open, the path goes there (`S.importTarget`).
    Otherwise `incoming(paths)` is called.
 3. **Classify.** `incoming` calls `invoke("classify", { paths, cwd, lib: 0, force: false })`.
@@ -253,7 +254,7 @@ being dragged from the system onto the window (`transfer.js`).
 Starting point: the game is registered in `~/.config/thor-save/games.json` with a PC folder and a
 Thor folder. You last played on the Thor.
 
-1. **Show status.** When the Saves tab opens, `loadGames()` (`ui/js/saves.js`) calls
+1. **Show status.** When the Saves tab opens, `loadGames()` (`ui/js/saves/saves.js`) calls
    `invoke("games")` and builds a `GameCard` per game. `card.refresh()` calls
    `invoke("game_status", { name, connected })`.
 2. **Fingerprints.** `commands::game_status` → `saves::status` (`saves/sync.rs`):

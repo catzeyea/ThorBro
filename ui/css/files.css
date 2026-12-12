@@ -1,0 +1,271 @@
+/* ThorBro UI – Files: sidebar, path bar, list, dragging, sending and progress. Part of the stylesheet list in index.html (order matters). */
+/* ------------------------------------------------------------------ Files: layout and sidebar */
+#page-files { flex-direction: row; align-items: stretch; gap: 30px; overflow: hidden; position: relative; }
+/* The sidebar: storages, pins and libraries scroll; the file pool below them always stays in view. */
+.side {
+  flex: 0 0 var(--side-w); min-height: 0;
+  display: flex; flex-direction: column; gap: 22px;
+}
+.side-scroll {
+  /* Gives way first when the window is short (shrinks 100x faster than the pool). */
+  flex: 0 100 auto; min-height: 90px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 26px;
+  padding: 2px 8px 8px 0; /* room for the offset shadows */
+  scrollbar-width: thin;
+}
+.side-card {
+  flex: none; padding: 18px 16px 16px; border: var(--line) solid var(--ink-line); border-radius: var(--r-1);
+  background: var(--panel); box-shadow: var(--shadow-1); display: flex; flex-direction: column; gap: 4px;
+}
+.side-card.side-libs { border-radius: var(--r-2); box-shadow: var(--shadow-2); }
+.side-card.side-pins { border-radius: var(--r-3); box-shadow: var(--shadow-3); }
+.side-card > .label { padding: 0 10px 6px; font-size: 14px; line-height: 1; }
+.side-list { display: flex; flex-direction: column; gap: 4px; }
+.side-item {
+  display: flex; align-items: baseline; gap: 12px; width: 100%;
+  padding: 9px 12px; border: var(--line) solid transparent; border-radius: var(--r-item);
+  background: transparent; text-align: left; font-size: 16px; font-weight: 500;
+}
+.side-item:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
+.side-item.sel, .side-item.sel:hover:not(:disabled) { background: var(--sage); color: var(--on-color); border-color: var(--ink); font-weight: 600; }
+.side-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.side-count { font-weight: 600; font-size: var(--fs-button); line-height: 1; }
+@media (max-width: 1100px) { .side-item { font-size: var(--fs-body); } }
+.side-hint { padding: 8px 12px 0; font-size: var(--fs-small); color: var(--mute); }
+
+/* Pinned folders: orange pin icon, "×" to unpin on hover / focus, dimmed with "not found" when missing. */
+.pin-ic { display: inline-flex; flex: none; color: var(--orange); }
+.side-pin { position: relative; }
+.pin-item { align-items: center; gap: 10px; padding-right: 38px; }
+.pin-item .pin-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-note { flex: none; font-size: 12px; font-weight: 500; color: var(--mute); }
+.side-pin.missing .pin-item, .pin-chip.missing { opacity: .55; }
+.pin-x {
+  position: absolute; right: 6px; top: 0; bottom: 0; margin: auto 0;
+  width: 28px; height: 28px; padding: 0; line-height: 1; font-size: 18px;
+  border-color: transparent; border-radius: var(--r-small);
+  opacity: 0;
+}
+.side-pin:hover .pin-x, .side-pin:focus-within .pin-x { opacity: 1; }
+.pin-x:hover:not(:disabled) { background: var(--ink-tint); border-color: var(--ink-line); transform: none; }
+.files-main { flex: 999 1 560px; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--gap-files); }
+/* Narrow windows: the location drop-down replaces storages, pins and libraries; the file pool
+   stays (it is the only way to copy to the PC), in a narrower column. */
+#place { display: none; }
+@media (max-width: 900px) {
+  .side { flex-basis: 210px; }
+  .side-scroll { display: none; }
+  .pool-mascot { width: 44px; height: 44px; }
+  #place { display: block; }
+}
+
+/* ------------------------------------------------------------------ Files: path bar and actions */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+#place { max-width: 260px; height: var(--control-h); }
+.toolbar { align-items: center; }
+.toolbar button.icon { display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+.toolbar button.icon:disabled { opacity: .4; }
+/* Path bar: the segments, then the round pin button inside the bar. */
+.pathbar {
+  flex: 1 1 300px; min-width: 0; height: var(--control-h);
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 6px 0 14px; background: var(--panel); border: var(--line) solid var(--ink-line); border-radius: var(--r-field);
+}
+/* Pin button: outline icon, orange filled icon while the open folder is pinned. */
+.pin-btn {
+  flex: none; width: 34px; height: 34px; padding: 0; margin: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border-color: var(--ink-divider);
+}
+.pin-btn.on { color: var(--orange); }
+.crumbs {
+  flex: 1; min-width: 0; height: 100%;
+  display: flex; gap: 2px; align-items: center;
+  overflow: hidden; white-space: nowrap;
+  font-weight: 500; font-size: 16px;
+}
+.crumbs button { border: none; background: transparent; padding: 2px 5px; border-radius: 8px; font-size: inherit; font-weight: inherit; }
+.crumbs button:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
+.crumbs button.here { color: var(--orange); font-weight: 600; }
+.crumbs .sep { color: var(--mute); }
+.crumbs button.drop { background: var(--sage-soft); box-shadow: inset 0 0 0 var(--line) var(--sage); }
+.toggle { display: flex; gap: 6px; align-items: center; font-size: var(--fs-small); color: var(--mute); white-space: nowrap; }
+
+.toolbar .mkdir { margin: 0; padding: 10px 18px; border-radius: var(--r-btn-4); font-weight: 600; }
+.toolbar .keys-btn { margin: 0; }
+.files-hint { padding: 2px 6px; min-height: 22px; font-size: 14px; line-height: 1.5; color: var(--mute); }
+
+/* "?" keyboard shortcuts button and its panel */
+.keys { position: relative; }
+.keys-btn {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  border-color: var(--ink); background: var(--panel); font-weight: 700; font-size: 18px; line-height: 1;
+}
+.keys-panel {
+  position: absolute; right: 0; top: calc(100% + 12px); z-index: 31; width: 340px; max-width: calc(100vw - 32px);
+  padding: 18px 20px; display: flex; flex-direction: column; gap: 4px;
+  background: var(--panel-raised); border: var(--line) solid var(--ink); border-radius: var(--r-3); box-shadow: var(--shadow-pop);
+}
+.keys-panel > .label { padding-bottom: 6px; }
+.keys-panel dl { margin: 0; display: flex; flex-direction: column; gap: 9px; }
+.keys-panel dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.keys-panel dt { font-size: 14px; color: var(--body); }
+.keys-panel dd { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.keys-panel kbd {
+  margin: 0; opacity: 1; padding: 3px 9px; border: var(--line) solid var(--ink); border-radius: var(--r-key);
+  font: 700 13px var(--font); color: var(--ink); white-space: nowrap;
+}
+
+.lib-hint {
+  display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: var(--r-4); font-size: 14px; line-height: 1.45;
+  background: var(--orange-soft); border: var(--line) solid var(--orange);
+}
+.lib-hint button { padding: 8px 16px; }
+.lib-hint span { flex: 1 1 300px; }
+
+/* ------------------------------------------------------------------ Files: the list */
+/* A header with sort buttons plus a virtualized list. Rows are absolutely positioned inside
+   .list-sizer with a fixed height (--row-h, same as ROW_HEIGHT_PX in files.js). */
+.list-wrap {
+  --row-h: 36px;
+  --row-pad: 24px;
+  position: relative;
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column;
+  background: var(--panel); border: var(--line) solid var(--ink-line); border-radius: var(--r-1);
+  box-shadow: var(--shadow-4);
+  overflow: hidden;
+  margin: 0 6px 6px 0; /* room for the shadow */
+}
+.row-grid, .row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto 100px 190px;
+  gap: 14px; align-items: center;
+}
+.list-head {
+  padding: 12px var(--row-pad) 8px; border-bottom: var(--line) solid var(--ink-rule);
+  font-size: var(--fs-small); font-weight: 500; line-height: 1.1; color: var(--mute); text-transform: lowercase;
+}
+.list-head button { border: none; background: transparent; padding: 0; text-align: left; color: inherit; border-radius: 0; font-size: inherit; font-weight: inherit; line-height: inherit; text-transform: inherit; }
+.list-head button.num { text-align: right; }
+.list-head button:hover:not(:disabled) { background: transparent; color: var(--ink); transform: none; }
+.list-head button.asc::after { content: " ▲"; font-size: 9px; }
+.list-head button.desc::after { content: " ▼"; font-size: 9px; }
+.list { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; outline: none; contain: strict; }
+.list-sizer { position: relative; width: 100%; }
+.list-msg { position: absolute; inset: 0 0 auto 0; padding: 40px; text-align: center; color: var(--mute); pointer-events: none; }
+/* No Thor connected: the list panel becomes an empty card with one message (FilesClean5). */
+.list-wrap.offline .list-head, .list-wrap.offline .list { display: none; }
+.list-offline {
+  flex: 1; min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 32px 28px; text-align: center;
+}
+.list-offline-title { font-weight: 700; font-size: 22px; }
+.list-offline-text { max-width: 460px; font-size: var(--fs-body); color: var(--body); }
+.list-wrap.loading::after {
+  content: ""; position: absolute; left: 0; top: 0; width: 30%; height: 3px;
+  background: var(--sage);
+  animation: listload 1s infinite linear;
+}
+@keyframes listload { from { left: -30%; } to { left: 100%; } }
+.row {
+  position: absolute; left: 0; right: 0; top: 0;
+  height: var(--row-h); padding: 0 var(--row-pad);
+  border-bottom: 1px solid var(--ink-faint);
+  font-size: var(--fs-row); font-weight: 500;
+  cursor: default; contain: layout style;
+}
+.row:hover { background: var(--ink-tint-soft); }
+.row.sel { background: var(--sage); color: var(--on-color); }
+.list:focus .row.focus { box-shadow: inset 0 0 0 var(--line) var(--sage); }
+.list:focus .row.sel.focus { box-shadow: inset 0 0 0 var(--line) var(--ink); }
+.row.cut, .row.pending { opacity: .5; }
+.row.faded { opacity: .45; }
+.row.drop { background: var(--sage-soft); box-shadow: inset 0 0 0 var(--line) var(--sage); }
+.row .ic { text-align: center; font-size: 12px; color: var(--sage); }
+.row.sel .ic { color: var(--on-color); }
+/* Rows in the file pool: dimmed, with a small orange "in pool" tag (FilesClean2). */
+.row.inpool:not(.sel) { color: var(--mute); }
+.row.inpool:not(.sel) .sz, .row.inpool:not(.sel) .dt { color: var(--mute); }
+.pool-tag { font-size: 12px; font-weight: 600; color: var(--orange); }
+.row.sel .pool-tag { color: var(--on-color); }
+.row .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.dir .nm { font-weight: 600; }
+.row.dir .nm::after { content: "/"; }
+.row .info { color: var(--mute); font-size: var(--fs-small); display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+.row .sz { color: var(--body); font-size: 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row .dt { color: var(--body); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.row.sel .info, .row.sel .sz, .row.sel .dt { color: var(--on-color); }
+.row .mini { padding: 2px 9px; font-size: 12px; border-radius: var(--r-small); }
+.row.sel .mini { border-color: var(--on-color); color: var(--on-color); }
+.row input.rename { padding: 2px 8px; border-radius: var(--r-small); height: calc(var(--row-h) - 8px); color: var(--ink); }
+@media (max-width: 700px) {
+  .row-grid, .row { grid-template-columns: 14px minmax(0, 1fr) auto 84px; }
+  .row .dt, .list-head .col-date { display: none; }
+  .list-wrap { --row-pad: 14px; }
+}
+.band { position: absolute; z-index: 2; border: var(--line) dashed var(--sage); background: var(--sage-soft); pointer-events: none; }
+
+/* ------------------------------------------------------------------ Dragging, context menu */
+body.dragging, body.dragging * { cursor: grabbing !important; }
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 55; pointer-events: none;
+  background: var(--panel); border: var(--line) solid var(--ink-line); border-radius: var(--r-btn-1); box-shadow: var(--shadow-small);
+  padding: 5px 12px; font-size: var(--fs-small); white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis;
+}
+.drag-ghost.copy { border-color: var(--sage); }
+.ctx {
+  position: fixed; z-index: 45; min-width: 230px; padding: 6px;
+  background: var(--panel); border: var(--line) solid var(--ink-line); border-radius: var(--r-3); box-shadow: var(--shadow-1);
+  display: flex; flex-direction: column; gap: 1px;
+}
+.ctx-item { display: flex; justify-content: space-between; gap: 18px; border: none; background: transparent; text-align: left; padding: 7px 10px; border-radius: var(--r-item); }
+.ctx-item:hover:not(:disabled), .ctx-item:focus-visible { background: var(--ink-tint); outline: none; transform: none; }
+.ctx-item.danger { color: var(--danger); }
+.ctx-item kbd { margin: 0; }
+.ctx-sep { height: 1px; background: var(--ink-faint); margin: 4px 6px; }
+
+/* ------------------------------------------------------------------ Files: sending and progress */
+.esde-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.2fr) 2fr; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--ink-faint); }
+.esde-row:last-child { border-bottom: none; }
+.esde-row .act { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-small); }
+.esde-row .warn { color: var(--orange); }
+.bad { color: var(--danger); }
+.spacer { flex: 1; }
+/* Transfer strip (js/files/transfer.js): mascot, name, "file X of Y · %", bar, Cancel. */
+.xfer {
+  display: flex; align-items: center; gap: 20px; flex: none;
+  padding: 12px 20px 12px 12px; margin: 0 6px 6px 0;
+  background: var(--panel); border: var(--line) solid var(--ink-line); border-radius: var(--r-cta); box-shadow: var(--shadow-5);
+}
+.xfer-mascot { width: 64px; height: 64px; flex: none; display: block; }
+.xfer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.xfer-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: var(--fs-body); }
+.xfer-line b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xfer-meta { color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.xfer-detail { font-size: var(--fs-small); color: var(--mute); min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xfer.failed .xfer-detail { color: var(--danger); white-space: normal; }
+.xfer > button { flex: none; }
+.bar { height: 16px; background: var(--bg); border: var(--line) solid var(--ink-line); border-radius: var(--r-bar); overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--orange); transition: width .4s; }
+.xfer.done .bar > div { background: var(--sage); }
+.xfer.failed .bar > div { background: var(--danger); }
+.bar.indet > div { width: 30%; animation: indet 1.2s infinite ease-in-out; }
+@media (max-width: 700px) { .xfer-mascot { width: 44px; height: 44px; } .xfer { gap: 12px; } }
+@keyframes indet { from { margin-left: -30%; } to { margin-left: 100%; } }
+
+.drop-overlay {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; place-items: center;
+  background: var(--backdrop);
+  border: 3px dashed var(--sage);
+  pointer-events: none;
+}
+.drop-overlay div {
+  background: var(--sage); color: var(--on-color); border: var(--line) solid var(--ink);
+  padding: 16px 28px; border-radius: var(--r-cta); box-shadow: var(--shadow-sage);
+  font-weight: 700; font-size: 20px; transform: rotate(var(--tilt-tab));
+}
+

@@ -39,7 +39,7 @@ async function watchSaves() {
       if (!S.connected || !watchOn()) return;
       let st;
       try { st = await invoke("game_status", { name: card.name, connected: true }); } catch (_) { continue; } // → commands::game_status (read-only)
-      const d = syncAllDecision(card, st); // saves-all.js
+      const d = syncAllDecision(card, st); // all.js
       if (d.kind === "conflict") counts.conflict++;
       else if (d.kind === "copy") counts[d.target === "pc" ? "thor" : "pc"]++; // target = the side that gets overwritten
     }

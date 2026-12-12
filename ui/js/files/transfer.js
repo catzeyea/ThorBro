@@ -1,6 +1,6 @@
 // ThorBro UI – sending files to the Thor: file dialogs, drag & drop onto the window, the
 // "Where should it go?" sort dialog, the copy queue and its progress bar.
-// The drop handler also feeds the import dialog (saves-import.js) via S.importTarget.
+// The drop handler also feeds the import dialog (import.js) via S.importTarget.
 "use strict";
 
 // ---------------------------------------------------------------- Copy jobs

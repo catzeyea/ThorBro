@@ -1,0 +1,150 @@
+/* ThorBro UI – Stream: navigation, PC games, mirroring, help. Part of the stylesheet list in index.html (order matters). */
+/* ------------------------------------------------------------------ Stream: navigation */
+.stream-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.subtabs { display: flex; gap: 10px; flex-wrap: wrap; }
+.subtab { border: var(--line) solid transparent; background: transparent; padding: 10px 20px; color: var(--ink); border-radius: var(--r-chip-sm); }
+.subtab:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
+.subtab.active, .subtab.active:hover:not(:disabled) {
+  background: var(--sage); color: var(--on-color); border-color: var(--ink); border-radius: var(--r-tab);
+  font-weight: 600; box-shadow: var(--shadow-sage);
+}
+.help-btn {
+  display: inline-flex; align-items: center; gap: 10px; padding: 6px 18px 6px 8px;
+  border-radius: var(--r-pill); border-color: var(--ink-line);
+}
+.help-q {
+  width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: var(--line) solid var(--ink); font-weight: 700; font-size: 16px;
+}
+.subpage { display: none; flex-direction: column; gap: 24px; }
+.subpage.active { display: flex; }
+#page-stream { gap: 24px; }
+#page-stream h1 { font-size: var(--fs-page); letter-spacing: -0.02em; margin: 0; }
+.page-head { display: flex; flex-direction: column; gap: 6px; }
+.page-head p { max-width: 760px; }
+.mascot { display: block; flex: none; }
+.mascot-note { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 6px; text-align: center; color: var(--mute); font-size: 14px; }
+.mascot-note .mascot { width: 190px; height: 190px; }
+.link-btn {
+  border: none; background: none; padding: 0; font-size: inherit; color: var(--sage);
+  text-decoration: underline; text-underline-offset: 3px; white-space: normal;
+}
+.link-btn:hover:not(:disabled) { transform: none; color: var(--ink); }
+
+/* ------------------------------------------------------------------ Stream PC games */
+.chips { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.chips-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px;
+  border: var(--line) solid var(--ink-rule); border-radius: var(--r-chip-sm); font-size: 14px;
+}
+.chip:nth-child(even) { border-radius: var(--r-btn-2); }
+.chip:hover:not(:disabled) { background: var(--ink-tint); transform: none; }
+.chip-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mute); flex: none; }
+.chip.ok .chip-dot { background: var(--sage); }
+.chip.warn .chip-dot { background: var(--orange); }
+.chip.bad .chip-dot { background: var(--danger); }
+.chip-refresh { padding: 7px 12px; font-size: var(--fs-small); border-color: var(--ink-faint); color: var(--mute); }
+.pc-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; padding: 0 6px 6px 0; }
+.play-card { flex: 3 1 520px; min-width: 0; padding: 28px 30px 30px; gap: 16px; border-radius: var(--r-1); box-shadow: var(--shadow-4); }
+.play-card .card-top h1 { flex: 1; }
+.play-card .reload { width: 40px; height: 40px; padding: 0; font-size: 18px; border-radius: 50%; }
+.play-card > .dim { font-size: var(--fs-body); }
+.pc-aside { flex: 2 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.app-card { padding: 26px 28px; gap: 14px; border-radius: var(--r-2); box-shadow: var(--shadow-2); }
+.app-card h2 { font-size: 22px; margin: 0; }
+.body-copy { font-size: 14px; line-height: 1.5; color: var(--body); }
+.app-card > .pc-links { align-items: center; gap: 14px; }
+.app-card > .pc-links button { padding: 11px 16px; font-size: 14px; border-color: var(--ink-rule); }
+.app-card > .pc-links button.sage { padding: 13px 26px; font-size: 16px; font-weight: 700; border-color: var(--ink); }
+.pair-panel { border-top: var(--line) dashed var(--ink-faint); padding-top: 14px; }
+
+/* ------------------------------------------------------------------ Mirror Thor screens */
+.mirror-layout { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; padding: 0 6px 6px 0; }
+.mirror-tiles { flex: 3 1 600px; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 24px; }
+@media (max-width: 760px) { .mirror-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
+.stream-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 30px 20px; min-height: 230px; white-space: normal;
+  font-weight: 700; font-size: 22px;
+  background: var(--panel); border-color: var(--ink-line); border-radius: var(--r-1);
+  box-shadow: var(--shadow-1); transform: rotate(calc(-1 * var(--tilt-a)));
+}
+.stream-btn:nth-child(2) { border-radius: var(--r-2); box-shadow: var(--shadow-2); transform: rotate(var(--tilt-e)); }
+.stream-btn:nth-child(3) { border-radius: var(--r-3); box-shadow: var(--shadow-3); transform: rotate(calc(-1 * var(--tilt-b))); }
+.stream-btn:hover:not(:disabled) { transform: translate(-2px, -3px) rotate(0deg); box-shadow: var(--shadow-hover); }
+.stream-btn.running { border-color: var(--sage); background: var(--sage-soft); }
+.screens { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.scr { display: block; border: 3px solid var(--sage); border-radius: 6px; background: var(--sage-fill); }
+.scr.top { width: 96px; height: 54px; }
+.scr.bottom { width: 76px; height: 62px; }
+.mirror-input { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; border: var(--line) solid var(--ink-line); border-radius: var(--r-2); padding: 10px 16px; }
+.mirror-input legend { font-weight: 700; padding: 0 6px; }
+.mirror-input label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#mirror-state { flex: 1 1 240px; min-width: 0; }
+#mirror-state .mascot { width: 170px; height: 170px; }
+.stream-error { color: var(--danger); font-size: var(--fs-small); white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+
+/* ------------------------------------------------------------------ Help and details */
+.help-head { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; }
+.help-head .mascot { width: 150px; height: 150px; }
+.help-intro { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.back-btn { align-self: flex-start; padding: 8px 16px; font-size: 14px; border-color: var(--ink-rule); border-radius: var(--r-chip-sm); }
+#page-stream .help-intro h1 { font-size: 34px; }
+.help-list { max-width: 940px; display: flex; flex-direction: column; gap: 18px; padding: 0 6px 6px 0; }
+.help-sec {
+  padding: 20px 26px; background: var(--panel);
+  border: var(--line) solid var(--ink-line); border-radius: var(--r-1); box-shadow: var(--shadow-1);
+}
+.help-sec:nth-child(4n+2) { border-radius: var(--r-2); box-shadow: var(--shadow-2); }
+.help-sec:nth-child(4n+3) { border-radius: var(--r-3); box-shadow: var(--shadow-3); }
+.help-sec:nth-child(4n)   { border-radius: var(--r-4); box-shadow: var(--shadow-4); }
+.help-sec > summary { list-style: none; cursor: pointer; font-weight: 700; font-size: 20px; }
+.help-sec > summary::-webkit-details-marker { display: none; }
+.help-sec > summary::before { content: "+"; display: inline-block; width: 22px; font-weight: 700; color: var(--orange); }
+.help-sec[open] > summary::before { content: "–"; }
+.help-sec > :not(summary) { margin-top: 14px; }
+.help-sec h3 { font-size: 16px; font-weight: 700; margin-top: 22px; margin-bottom: 0; }
+.help-steps, .pc-check { margin: 0; padding-left: 44px; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-body); line-height: 1.55; color: var(--body); }
+.help-text { font-size: var(--fs-body); line-height: 1.55; color: var(--body); }
+.help-sec details > summary { cursor: pointer; color: var(--mute); }
+.help-sec details[open] > summary { margin-bottom: 6px; }
+.help-sec details { margin-top: 6px; }
+@media (max-width: 700px) {
+  .help-sec { padding: 16px 16px; }
+  .help-steps, .pc-check { padding-left: 24px; }
+  .help-head .mascot { width: 96px; height: 96px; }
+}
+
+/* ------------------------------------------------------------------ Stream: shared detail blocks */
+.pc-body { display: flex; flex-direction: column; gap: 8px; }
+.pc-row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.pc-row > .k { color: var(--mute); flex: 0 0 120px; }
+.pc-row > .v { flex: 1 1 200px; min-width: 0; -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
+.pc-badge { display: inline-block; padding: 1px 9px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; background: var(--ink-tint); color: var(--mute); }
+.pc-badge.ok { background: var(--sage-soft); color: var(--sage); }
+.pc-badge.warn { background: var(--orange-soft); color: var(--orange); }
+.pc-badge.bad { background: var(--danger-soft); color: var(--danger); }
+.pc-addr { font-family: var(--font); -webkit-user-select: text; user-select: text; }
+.pc-hint { font-size: var(--fs-small); color: var(--mute); white-space: pre-wrap; }
+.pc-hint.warn { color: var(--orange); }
+.pc-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.pc-links button { font-size: 14px; padding: 8px 16px; border-color: var(--ink-rule); border-radius: var(--r-chip-sm); }
+.pc-links button.primary { border-color: var(--ink); }
+.pc-links button:nth-child(even):not(.primary) { border-radius: var(--r-btn-2); }
+.pc-form { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; }
+.pc-form input[type=password] { width: 100%; -webkit-user-select: text; user-select: text; }
+.pc-apps { display: flex; flex-direction: column; gap: 12px; }
+.pc-app {
+  display: flex; gap: 16px; align-items: center; justify-content: space-between;
+  padding: 12px 14px 12px 22px; border: var(--line) solid var(--ink-rule); border-radius: var(--r-chip-sm);
+}
+.pc-app:nth-child(even) { border-radius: var(--r-btn-2); }
+.pc-app .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-user-select: text; user-select: text; font-weight: 600; font-size: 19px; }
+.pc-app .primary { padding: 11px 24px; font-weight: 700; }
+.pc-pin { font: 600 20px var(--font); letter-spacing: 6px; width: 120px !important; text-align: center; }
+.pc-profile-json {
+  width: 100%; font: 12px var(--font); -webkit-user-select: text; user-select: text;
+  background: var(--bg); color: var(--ink); border: var(--line) solid var(--ink-faint); border-radius: var(--r-btn-3); padding: 8px; resize: vertical;
+}
+

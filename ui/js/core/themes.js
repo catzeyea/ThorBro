@@ -1,10 +1,10 @@
-// ThorBro UI – color themes. Every color in style.css is a token on :root; a theme only sets a few
+// ThorBro UI – color themes. Every color in css/*.css is a token on :root; a theme only sets a few
 // base colors here and the rest (lines, soft fills, shadows, hover tints) is derived from them,
 // so the whole app follows. No animation: the change is instant.
 //
 // - A theme is { bg, panel, ink, accent, hi, danger, on, shadow }: page, cards, text, the main
 //   color (selection, OK), the one main action, errors, text on filled colors, shadow color.
-// - "forest" is the look from style.css and sets nothing. "custom" uses five colors the user picks.
+// - "forest" is the look from css/tokens.css and sets nothing. "custom" uses five colors the user picks.
 // - The choice lives in localStorage ("thorbro.theme", custom colors in "thorbro.theme.custom").
 // - This file runs in <head> (applies the theme before the first paint); the pickers on the Start
 //   page are wired when the page is ready (setupThemePicker).
