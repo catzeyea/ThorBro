@@ -155,6 +155,7 @@ fn main() {
             commands::set_default_scan,
             commands::set_start_in_scan,
             commands::resolve_scan_folder,
+            commands::open_guide,
             commands::ps2_cards,
             commands::run_sync,
             commands::scan_game,
