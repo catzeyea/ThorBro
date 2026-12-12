@@ -261,6 +261,11 @@ const DE = {
   "Look at that device's screen and tap \"Allow\" on the USB debugging prompt (tick \"Always allow\"). Then click here again.": "Schau auf den Bildschirm des Geräts und tippe bei der USB-Debugging-Abfrage auf \"Zulassen\" (\"Immer zulassen\" anhaken). Dann hier nochmal klicken.",
   "Allow USB debugging on the device: tap \"Allow\" in the prompt on its screen": "USB-Debugging am Gerät erlauben: tippe in der Abfrage auf dem Bildschirm auf \"Zulassen\"",
   "Device is offline. Unplug the cable and plug it in again.": "Gerät ist offline. Kabel abziehen und wieder einstecken.",
+  "Set as default scan folder": "Als Standard-Scan-Ordner festlegen",
+  "Open Files here at start": "Dateien beim Start hier öffnen",
+  "Don't open Files here at start": "Dateien beim Start nicht hier öffnen",
+  "Files now opens in the default scan folder at start": "Dateien öffnet beim Start jetzt im Standard-Scan-Ordner",
+  "Files opens in the last folder at start again": "Dateien öffnet beim Start wieder im zuletzt offenen Ordner",
   "Pictures …": "Bilder …",
   "Picture size and when titles show": "Bildgröße und wann Titel angezeigt werden",
   "Pictures": "Bilder",
@@ -369,6 +374,7 @@ const DE = {
 
 /** Texts with numbers or names: [pattern, replacement]. `$1` … refer to the captures. */
 const DE_PATTERNS = [
+  [/^(.+) is now the default scan folder$/, (m) => `${m[1]} ist jetzt der Standard-Scan-Ordner`],
   [/^Game art: (\d+) new, (\d+) of (\d+) games have a cover$/, (m) => `Game-Art: ${m[1]} neu, ${m[2]} von ${m[3]} Spielen haben ein Cover`],
   [/^(\d+) items?\.$/, (m) => `${m[1]} ${m[1] === "1" ? "Eintrag" : "Einträge"}.`],
   [/^(\d+) items? selected$/, (m) => `${m[1]} ausgewählt`], [/^(\d+) selected$/, (m) => `${m[1]} ausgewählt`],
