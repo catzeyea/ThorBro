@@ -498,6 +498,7 @@ function rowMenuItems() {
   }
   items.push("-");
   if (one) items.push({ label: "Rename", kbd: "F2", run: renameFocused });
+  items.push({ label: "Properties", kbd: "Alt+Enter", run: showProperties, disabled: !entries.length }); // properties.js
   items.push({ label: storageOf(S.cwd) ? "Move to Trash" : "Delete", kbd: "Del", run: deleteSelected, danger: true, disabled: !entries.length });
   return items;
 }

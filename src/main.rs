@@ -27,6 +27,7 @@ mod library;
 mod media;
 mod logcat;
 mod movelog;
+mod props;
 mod protection;
 mod pcstream;
 mod saves;
@@ -151,6 +152,8 @@ fn main() {
             commands::wifi_forget,
             commands::check_updates,
             commands::open_release,
+            commands::properties,
+            commands::folder_totals,
             commands::ps2_cards,
             commands::run_sync,
             commands::scan_game,

@@ -186,6 +186,12 @@
         .map(([path, e]) => ({ path, dir: e.dir })).sort((a, b) => a.path.localeCompare(b.path));
       return { hits: hits.slice(0, 500), more: hits.length > 500 };
     },
+    // Properties dialog (props.rs)
+    properties: ({ paths }) => ({
+      items: paths.map((path) => { const e = fs.get(path); return { path, name: path.split("/").pop(), dir: !!(e && e.dir), size: e ? e.size || 0 : 0, mtime: 1733000000, owner: "u0_a1", mode: e && e.dir ? "drwxrws---" : "-rw-rw----", error: null }; }),
+      storage: { root: "/sdcard", free: 50 * 1024 * 1024 * 1024 },
+    }),
+    folder_totals: ({ paths }) => { let bytes = 0, files = 0, folders = 0; for (const [p, e] of fs) if (paths.some((q) => p.startsWith(q + "/"))) { if (e.dir) folders++; else { files++; bytes += e.size || 0; } } return { bytes, files, folders }; },
     // Folder scan (scan.rs): H.scanResult(folder) gives the preview; scan_move moves like move_paths, one undo log.
     scan_folder: ({ folder }) => (H.scanResult ? JSON.parse(JSON.stringify(H.scanResult(folder))) : { folder, library: null, switch_dir: null, items: [] }),
     scan_move: ({ moves }) => {
