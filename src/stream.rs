@@ -132,6 +132,9 @@ pub enum StreamQuality {
     Sharp,
     /// 60 Mbit/s H.265: cleanest picture; needs an H.265 encoder on the Thor.
     Best,
+    /// Low latency for playing: 30 Mbit/s constant-rate H.264 (steady frame pacing instead of
+    /// bitrate spikes on busy scenes), no video buffer, small audio buffer.
+    Gaming,
 }
 
 impl StreamQuality {
@@ -141,7 +144,13 @@ impl StreamQuality {
             StreamQuality::Standard => (16, VideoCodec::H264, AudioQuality::Standard),
             StreamQuality::Sharp => (40, VideoCodec::H264, AudioQuality::High),
             StreamQuality::Best => (60, VideoCodec::H265, AudioQuality::Raw),
+            StreamQuality::Gaming => (30, VideoCodec::H264, AudioQuality::Standard),
         }
+    }
+
+    /// Whether the preset uses the low-latency options (`StreamOptions::low_latency`).
+    pub fn low_latency(self) -> bool {
+        self == StreamQuality::Gaming
     }
 }
 
@@ -156,6 +165,8 @@ pub struct StreamOptions {
     pub bitrate_mbps: u32,
     /// `--video-codec`.
     pub codec: VideoCodec,
+    /// Gaming mode: constant bitrate, no video buffer, short audio buffer, no mipmaps.
+    pub low_latency: bool,
     /// Audio codec settings (only used by the display that takes the audio).
     pub audio: AudioQuality,
     /// `--always-on-top`.
@@ -179,7 +190,7 @@ pub struct StreamOptions {
 impl Default for StreamOptions {
     /// The values the stream used before options existed: original size, 16 Mbit/s.
     fn default() -> Self {
-        StreamOptions { max_size: 0, bitrate_mbps: 16, codec: VideoCodec::H264, audio: AudioQuality::Standard, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
+        StreamOptions { max_size: 0, bitrate_mbps: 16, codec: VideoCodec::H264, audio: AudioQuality::Standard, low_latency: false, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
     }
 }
 
@@ -291,6 +302,17 @@ fn stream_args(id: u32, options: &StreamOptions, title: &str) -> Vec<String> {
     let mut args: Vec<String> = COMMON_ARGS.iter().map(|arg| arg.to_string()).collect();
     args.extend(input_args(options));
     args.push(format!("--video-bit-rate={}M", options.bitrate_mbps));
+    if options.low_latency {
+        // CBR (bitrate-mode=2) keeps the frame pacing even; low-latency=1 asks the encoder for
+        // no look-ahead. An encoder that ignores these keys just runs normally.
+        args.push("--video-codec-options=low-latency=1,bitrate-mode=2".into());
+        args.push("--video-buffer=0".into());
+        args.push("--no-mipmaps".into());
+        args.push("--no-clipboard-autosync".into());
+        if id == TOP_DISPLAY {
+            args.push("--audio-buffer=20".into());
+        }
+    }
     if options.codec != VideoCodec::H264 {
         args.push(format!("--video-codec={}", options.codec.arg()));
     }
@@ -512,6 +534,9 @@ fn mode_text(display: u32, options: &StreamOptions) -> String {
         VideoCodec::Av1 => "AV1",
     };
     let mut text = format!("{codec} · {} Mbit/s", options.bitrate_mbps);
+    if options.low_latency {
+        text.push_str(" · low latency");
+    }
     if display == TOP_DISPLAY {
         text.push_str(" · ");
         text.push_str(options.audio.label());
@@ -668,7 +693,7 @@ impl Streams {
             _ => &[TOP_DISPLAY, BOTTOM_DISPLAY],
         };
         let (bitrate_mbps, codec, audio) = quality.settings();
-        let options = StreamOptions { bitrate_mbps, codec, audio, keyboard, controller, mouse, ..Default::default() };
+        let options = StreamOptions { bitrate_mbps, codec, audio, low_latency: quality.low_latency(), keyboard, controller, mouse, ..Default::default() };
         let errors: Vec<String> = wanted
             .iter()
             .filter_map(|display| self.start_display(*display, &options).err())
@@ -828,6 +853,19 @@ mod tests {
         let (bitrate_mbps, codec, audio) = StreamQuality::Best.settings();
         let bottom = stream_args(4, &StreamOptions { bitrate_mbps, codec, audio, ..Default::default() }, "B");
         assert!(bottom.contains(&"--no-audio".to_string()) && !bottom.iter().any(|a| a.starts_with("--audio-")));
+    }
+
+    #[test]
+    fn gaming_preset_args() {
+        let (bitrate_mbps, codec, audio) = StreamQuality::Gaming.settings();
+        let options = StreamOptions { bitrate_mbps, codec, audio, low_latency: StreamQuality::Gaming.low_latency(), ..Default::default() };
+        let top = stream_args(0, &options, "T");
+        for expected in ["--video-bit-rate=30M", "--video-codec-options=low-latency=1,bitrate-mode=2", "--video-buffer=0", "--audio-buffer=20"] {
+            assert!(top.contains(&expected.to_string()), "missing {expected}");
+        }
+        let bottom = stream_args(4, &options, "B");
+        assert!(!bottom.iter().any(|a| a.starts_with("--audio-")));
+        assert!(!stream_args(0, &StreamOptions::default(), "T").iter().any(|a| a.contains("low-latency")));
     }
 
     #[test]
