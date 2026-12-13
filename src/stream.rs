@@ -68,6 +68,52 @@ const ERROR_LINES: usize = 3;
 /// Error text when scrcpy can't be found.
 const SCRCPY_MISSING: &str = "scrcpy not found – please install scrcpy (see README)";
 
+/// Video codec the Thor encodes the stream with (`--video-codec`). H.265 and AV1 look much
+/// cleaner at the same bitrate, but only work if the Thor has a hardware encoder for them;
+/// if it doesn't, scrcpy fails to start and the error is shown like any other stream failure.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum VideoCodec {
+    #[default]
+    H264,
+    H265,
+    Av1,
+}
+
+impl VideoCodec {
+    fn arg(self) -> &'static str {
+        match self {
+            VideoCodec::H264 => "h264",
+            VideoCodec::H265 => "h265",
+            VideoCodec::Av1 => "av1",
+        }
+    }
+}
+
+/// Quality presets of the quick start tiles: bitrate and codec in one choice.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum StreamQuality {
+    /// 16 Mbit/s H.264, as before.
+    #[default]
+    Standard,
+    /// 40 Mbit/s H.264: much less blockiness, works on every Thor.
+    Sharp,
+    /// 60 Mbit/s H.265: cleanest picture; needs an H.265 encoder on the Thor.
+    Best,
+}
+
+impl StreamQuality {
+    /// (bitrate in Mbit/s, codec) of the preset.
+    pub fn settings(self) -> (u32, VideoCodec) {
+        match self {
+            StreamQuality::Standard => (16, VideoCodec::H264),
+            StreamQuality::Sharp => (40, VideoCodec::H264),
+            StreamQuality::Best => (60, VideoCodec::H265),
+        }
+    }
+}
+
 /// Options the user can pick per display. Stored per display id in `settings.json`
 /// (`settings::Settings::stream`), so the next stream of that display starts the same way.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -77,6 +123,8 @@ pub struct StreamOptions {
     pub max_size: u32,
     /// `--video-bit-rate` in Mbit/s.
     pub bitrate_mbps: u32,
+    /// `--video-codec`.
+    pub codec: VideoCodec,
     /// `--always-on-top`.
     pub always_on_top: bool,
     /// Forward the PC keyboard to the Thor (`--keyboard=uhid`). Never saved: `skip_serializing`
@@ -98,7 +146,7 @@ pub struct StreamOptions {
 impl Default for StreamOptions {
     /// The values the stream used before options existed: original size, 16 Mbit/s.
     fn default() -> Self {
-        StreamOptions { max_size: 0, bitrate_mbps: 16, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
+        StreamOptions { max_size: 0, bitrate_mbps: 16, codec: VideoCodec::H264, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
     }
 }
 
@@ -210,6 +258,9 @@ fn stream_args(id: u32, options: &StreamOptions, title: &str) -> Vec<String> {
     let mut args: Vec<String> = COMMON_ARGS.iter().map(|arg| arg.to_string()).collect();
     args.extend(input_args(options));
     args.push(format!("--video-bit-rate={}M", options.bitrate_mbps));
+    if options.codec != VideoCodec::H264 {
+        args.push(format!("--video-codec={}", options.codec.arg()));
+    }
     args.push(format!("--display-id={id}"));
     args.push(format!("--window-title={title}"));
     if options.max_size > 0 {
@@ -545,7 +596,7 @@ impl Streams {
     /// `which`: `"both"`, `"top"` or `"bottom"` (the old German `"beide"` / `"oben"` / `"unten"`
     /// still work for the CLI). If one screen fails to start, the other keeps running and the
     /// error is returned.
-    pub fn start(&self, which: &str, keyboard: bool, controller: bool, mouse: bool) -> Result<(), String> {
+    pub fn start(&self, which: &str, quality: StreamQuality, keyboard: bool, controller: bool, mouse: bool) -> Result<(), String> {
         let wanted: &[u32] = match which {
             "top" | "oben" => &[TOP_DISPLAY],
             "bottom" | "unten" => &[BOTTOM_DISPLAY],
@@ -553,9 +604,11 @@ impl Streams {
             _ if !crate::adb::is_thor() => &[TOP_DISPLAY],
             _ => &[TOP_DISPLAY, BOTTOM_DISPLAY],
         };
+        let (bitrate_mbps, codec) = quality.settings();
+        let options = StreamOptions { bitrate_mbps, codec, keyboard, controller, mouse, ..Default::default() };
         let errors: Vec<String> = wanted
             .iter()
-            .filter_map(|display| self.start_display(*display, &StreamOptions { keyboard, controller, mouse, ..Default::default() }).err())
+            .filter_map(|display| self.start_display(*display, &options).err())
             .collect();
         if errors.is_empty() {
             Ok(())
@@ -688,6 +741,23 @@ mod tests {
             assert!(args.contains(&expected.to_string()), "missing {expected}");
         }
         assert!(!args.contains(&"--no-audio".to_string()));
+    }
+
+    #[test]
+    fn quality_presets_become_args() {
+        let args_for = |quality: StreamQuality| {
+            let (bitrate_mbps, codec) = quality.settings();
+            stream_args(0, &StreamOptions { bitrate_mbps, codec, ..Default::default() }, "T")
+        };
+        let standard = args_for(StreamQuality::Standard);
+        assert!(standard.contains(&"--video-bit-rate=16M".to_string()));
+        assert!(!standard.iter().any(|a| a.starts_with("--video-codec")));
+        let sharp = args_for(StreamQuality::Sharp);
+        assert!(sharp.contains(&"--video-bit-rate=40M".to_string()));
+        assert!(!sharp.iter().any(|a| a.starts_with("--video-codec")));
+        let best = args_for(StreamQuality::Best);
+        assert!(best.contains(&"--video-bit-rate=60M".to_string()));
+        assert!(best.contains(&"--video-codec=h265".to_string()));
     }
 
     #[test]
