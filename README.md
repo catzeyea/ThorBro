@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/thorbro-icon-transparent-dark.svg">
-    <img src="docs/thorbro-icon-transparent.svg" width="160" alt="ThorBro mascot">
-  </picture>
+  <img src="docs/logo.svg" width="260" alt="ThorBro logo">
 </p>
 
 <h1 align="center">ThorBro</h1>
