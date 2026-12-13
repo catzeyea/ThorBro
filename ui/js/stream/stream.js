@@ -49,9 +49,9 @@ function displayName(id) {
 
 // Quality preset (src/stream.rs StreamQuality), remembered between app starts.
 const qualitySelect = $("#stream-quality");
-qualitySelect.value = localStorage.getItem("streamQuality") || "standard";
+try { qualitySelect.value = localStorage.getItem("thorbro.streamQuality") || "standard"; } catch (_) { /* not remembered */ }
 if (!qualitySelect.value) qualitySelect.value = "standard";
-qualitySelect.onchange = () => localStorage.setItem("streamQuality", qualitySelect.value);
+qualitySelect.onchange = () => { try { localStorage.setItem("thorbro.streamQuality", qualitySelect.value); } catch (_) { /* not remembered */ } };
 
 // The tiles: fixed ids 0 / 4 with default options, no detection needed.
 document.querySelectorAll(".stream-btn").forEach((button) => (button.onclick = async () => {
@@ -85,7 +85,10 @@ function showStreams(status) {
   STREAM.status = status;
   const { running, failures } = status;
 
-  $("#stream-status").textContent = running.length ? `Mirroring: ${running.map(displayName).join(", ")}` : "Nothing running right now.";
+  const modes = Object.fromEntries((status.modes || []).map((m) => [m.display, m.text]));
+  $("#stream-status").textContent = running.length
+    ? `Mirroring: ${running.map((id) => (modes[id] ? `${displayName(id)} (${modes[id]})` : displayName(id))).join(", ")}`
+    : "Nothing running right now.";
   $("#stream-stop").classList.toggle("hidden", !running.length);
   $("#mirror-state-img").src = `assets/mascot/thorbro-${running.length ? "busy" : "wait"}.svg`;
 
