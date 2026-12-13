@@ -402,6 +402,15 @@
           <button class="stream-btn" data-which="bottom"><span class="screens" aria-hidden="true"><span class="scr bottom"></span></span>Bottom only</button>
         </div>
         <fieldset class="mirror-input">
+          <legend>Picture quality</legend>
+          <select id="stream-quality" title="Higher quality uses more USB bandwidth and needs a stronger encoder on the Thor">
+            <option value="standard">Standard (16 Mbit/s)</option>
+            <option value="sharp">Sharp (40 Mbit/s)</option>
+            <option value="best">Best (60 Mbit/s, H.265)</option>
+          </select>
+          <span class="dim">Blocky picture? Pick Sharp. If Best doesn't start, the Thor has no H.265 encoder – use Sharp.</span>
+        </fieldset>
+        <fieldset class="mirror-input">
           <legend>Forward to the Thor</legend>
           <label><input type="checkbox" id="stream-keyboard"> Keyboard</label>
           <label><input type="checkbox" id="stream-controller"> Controller</label>

@@ -47,12 +47,19 @@ function displayName(id) {
 
 // ---------------------------------------------------------------- Start / stop
 
+// Quality preset (src/stream.rs StreamQuality), remembered between app starts.
+const qualitySelect = $("#stream-quality");
+qualitySelect.value = localStorage.getItem("streamQuality") || "standard";
+if (!qualitySelect.value) qualitySelect.value = "standard";
+qualitySelect.onchange = () => localStorage.setItem("streamQuality", qualitySelect.value);
+
 // The tiles: fixed ids 0 / 4 with default options, no detection needed.
 document.querySelectorAll(".stream-btn").forEach((button) => (button.onclick = async () => {
   if (!S.connected) return toast("Thor is not connected", true);
   // → commands::stream_start → stream::Streams::start
   const status = await call("stream_start", {
     which: button.dataset.which,
+    quality: qualitySelect.value,
     keyboard: $("#stream-keyboard").checked, // not saved: all start unchecked at every app start
     controller: $("#stream-controller").checked,
     mouse: $("#stream-mouse").checked,
