@@ -54,7 +54,7 @@
     ],
     running: [], failures: [], seq: 0, failStart: {},
   };
-  const streamStatus = () => ({ running: [...H.stream.running].sort((a, b) => a - b), failures: H.stream.failures.slice() });
+  const streamStatus = () => ({ running: [...H.stream.running].sort((a, b) => a - b), modes: [...H.stream.running].map((id) => ({ display: id, text: "H.264 · 16 Mbit/s" })), failures: H.stream.failures.slice() });
   const streamStartOne = (id) => {
     H.stream.failures = H.stream.failures.filter((f) => f.display !== id);
     if (H.stream.failStart[id]) H.stream.failures.push({ display: id, seq: ++H.stream.seq, message: H.stream.failStart[id] });

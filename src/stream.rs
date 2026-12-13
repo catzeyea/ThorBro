@@ -90,6 +90,37 @@ impl VideoCodec {
     }
 }
 
+/// Audio quality (top screen only, the bottom stream is muted). scrcpy's default is Opus at
+/// 128 kbit/s.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum AudioQuality {
+    /// scrcpy default (Opus, 128 kbit/s).
+    #[default]
+    Standard,
+    /// Opus at 192 kbit/s.
+    High,
+    /// Uncompressed PCM (`--audio-codec=raw`, about 1.5 Mbit/s over USB): no codec loss at all.
+    Raw,
+}
+
+impl AudioQuality {
+    fn args(self) -> Vec<String> {
+        match self {
+            AudioQuality::Standard => vec![],
+            AudioQuality::High => vec!["--audio-bit-rate=192K".into()],
+            AudioQuality::Raw => vec!["--audio-codec=raw".into()],
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            AudioQuality::Standard => "audio Opus 128k",
+            AudioQuality::High => "audio Opus 192k",
+            AudioQuality::Raw => "audio uncompressed",
+        }
+    }
+}
+
 /// Quality presets of the quick start tiles: bitrate and codec in one choice.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[serde(rename_all = "lowercase")]
@@ -104,12 +135,12 @@ pub enum StreamQuality {
 }
 
 impl StreamQuality {
-    /// (bitrate in Mbit/s, codec) of the preset.
-    pub fn settings(self) -> (u32, VideoCodec) {
+    /// (bitrate in Mbit/s, codec, audio) of the preset.
+    pub fn settings(self) -> (u32, VideoCodec, AudioQuality) {
         match self {
-            StreamQuality::Standard => (16, VideoCodec::H264),
-            StreamQuality::Sharp => (40, VideoCodec::H264),
-            StreamQuality::Best => (60, VideoCodec::H265),
+            StreamQuality::Standard => (16, VideoCodec::H264, AudioQuality::Standard),
+            StreamQuality::Sharp => (40, VideoCodec::H264, AudioQuality::High),
+            StreamQuality::Best => (60, VideoCodec::H265, AudioQuality::Raw),
         }
     }
 }
@@ -125,6 +156,8 @@ pub struct StreamOptions {
     pub bitrate_mbps: u32,
     /// `--video-codec`.
     pub codec: VideoCodec,
+    /// Audio codec settings (only used by the display that takes the audio).
+    pub audio: AudioQuality,
     /// `--always-on-top`.
     pub always_on_top: bool,
     /// Forward the PC keyboard to the Thor (`--keyboard=uhid`). Never saved: `skip_serializing`
@@ -146,7 +179,7 @@ pub struct StreamOptions {
 impl Default for StreamOptions {
     /// The values the stream used before options existed: original size, 16 Mbit/s.
     fn default() -> Self {
-        StreamOptions { max_size: 0, bitrate_mbps: 16, codec: VideoCodec::H264, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
+        StreamOptions { max_size: 0, bitrate_mbps: 16, codec: VideoCodec::H264, audio: AudioQuality::Standard, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
     }
 }
 
@@ -273,6 +306,8 @@ fn stream_args(id: u32, options: &StreamOptions, title: &str) -> Vec<String> {
     // takes it, otherwise you'd hear everything twice.
     if id != TOP_DISPLAY {
         args.push("--no-audio".into());
+    } else {
+        args.extend(options.audio.args());
     }
     args
 }
@@ -457,8 +492,31 @@ pub struct StreamFailure {
 pub struct StreamStatus {
     /// Display ids that are being mirrored right now, sorted.
     pub running: Vec<u32>,
+    /// What each running stream was started with, e.g. "H.265 · 60 Mbit/s · audio uncompressed".
+    pub modes: Vec<StreamMode>,
     /// Streams that failed, sorted by display id.
     pub failures: Vec<StreamFailure>,
+}
+
+/// The quality a running stream uses, so the UI can show what really reached scrcpy.
+#[derive(Serialize, Clone, PartialEq, Eq, Debug)]
+pub struct StreamMode {
+    pub display: u32,
+    pub text: String,
+}
+
+fn mode_text(display: u32, options: &StreamOptions) -> String {
+    let codec = match options.codec {
+        VideoCodec::H264 => "H.264",
+        VideoCodec::H265 => "H.265",
+        VideoCodec::Av1 => "AV1",
+    };
+    let mut text = format!("{codec} · {} Mbit/s", options.bitrate_mbps);
+    if display == TOP_DISPLAY {
+        text.push_str(" · ");
+        text.push_str(options.audio.label());
+    }
+    text
 }
 
 /// Everything `Streams` protects with its one lock.
@@ -522,6 +580,8 @@ impl StreamsInner {
     /// Starts scrcpy for `display` and adds it to `running`.
     fn spawn(&mut self, display: u32, options: &StreamOptions) -> Result<(), String> {
         let args = stream_args(display, options, &window_title(display, &self.detected));
+        // Visible in the terminal / log: the exact options scrcpy gets.
+        eprintln!("scrcpy {}", args.join(" "));
         // `and_then` chains a second fallible step: only spawn if the command could be built.
         let mut child = scrcpy_command(&args)
             .and_then(|mut command| command.spawn().map_err(|e| format!("couldn't start scrcpy for display {display}: {e}")))?;
@@ -533,7 +593,10 @@ impl StreamsInner {
     fn status(&self) -> StreamStatus {
         let mut running: Vec<u32> = self.running.iter().map(|stream| stream.display).collect();
         running.sort_unstable();
-        StreamStatus { running, failures: self.failures.values().cloned().collect() }
+        let mut modes: Vec<StreamMode> =
+            self.running.iter().map(|s| StreamMode { display: s.display, text: mode_text(s.display, &s.options) }).collect();
+        modes.sort_by_key(|m| m.display);
+        StreamStatus { running, modes, failures: self.failures.values().cloned().collect() }
     }
 }
 
@@ -604,8 +667,8 @@ impl Streams {
             _ if !crate::adb::is_thor() => &[TOP_DISPLAY],
             _ => &[TOP_DISPLAY, BOTTOM_DISPLAY],
         };
-        let (bitrate_mbps, codec) = quality.settings();
-        let options = StreamOptions { bitrate_mbps, codec, keyboard, controller, mouse, ..Default::default() };
+        let (bitrate_mbps, codec, audio) = quality.settings();
+        let options = StreamOptions { bitrate_mbps, codec, audio, keyboard, controller, mouse, ..Default::default() };
         let errors: Vec<String> = wanted
             .iter()
             .filter_map(|display| self.start_display(*display, &options).err())
@@ -746,8 +809,8 @@ mod tests {
     #[test]
     fn quality_presets_become_args() {
         let args_for = |quality: StreamQuality| {
-            let (bitrate_mbps, codec) = quality.settings();
-            stream_args(0, &StreamOptions { bitrate_mbps, codec, ..Default::default() }, "T")
+            let (bitrate_mbps, codec, audio) = quality.settings();
+            stream_args(0, &StreamOptions { bitrate_mbps, codec, audio, ..Default::default() }, "T")
         };
         let standard = args_for(StreamQuality::Standard);
         assert!(standard.contains(&"--video-bit-rate=16M".to_string()));
@@ -758,6 +821,13 @@ mod tests {
         let best = args_for(StreamQuality::Best);
         assert!(best.contains(&"--video-bit-rate=60M".to_string()));
         assert!(best.contains(&"--video-codec=h265".to_string()));
+        assert!(best.contains(&"--audio-codec=raw".to_string()));
+        assert!(sharp.contains(&"--audio-bit-rate=192K".to_string()));
+        assert!(!standard.iter().any(|a| a.starts_with("--audio")));
+        // The bottom stream is muted, so it gets no audio settings.
+        let (bitrate_mbps, codec, audio) = StreamQuality::Best.settings();
+        let bottom = stream_args(4, &StreamOptions { bitrate_mbps, codec, audio, ..Default::default() }, "B");
+        assert!(bottom.contains(&"--no-audio".to_string()) && !bottom.iter().any(|a| a.starts_with("--audio-")));
     }
 
     #[test]
