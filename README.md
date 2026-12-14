@@ -18,6 +18,10 @@
 
 ---
 
+<p align="center">
+  <img src="docs/catzeyea-thorbro-diagram.png" width="960" alt="ThorBro logo">
+</p>
+
 ## What it is
 
 ThorBro runs on Windows, Linux and macOS. It talks to the Thor over a USB cable through adb.
