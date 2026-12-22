@@ -4538,6 +4538,7 @@ dependencies = [
  "flate2",
  "if-addrs 0.15.0",
  "keyring",
+ "libloading",
  "md-5",
  "mdns-sd",
  "regex",

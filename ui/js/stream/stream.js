@@ -109,3 +109,48 @@ function showStreams(status) {
   }
   STREAM.shownFailureSeq = Math.max(STREAM.shownFailureSeq, ...failures.map((f) => f.seq));
 }
+
+// ---------------------------------------------------------------- Controller buttons
+
+// → commands::stream_pad_get / stream_pad_set (src/padmap.rs). "output ← source": what the Thor
+// sees as the output button is what you press on the controller. Applies to the next stream start.
+const PAD_LABELS = { a: "A", b: "B", x: "X", y: "Y", leftshoulder: "L1", rightshoulder: "R1", lefttrigger: "L2", righttrigger: "R2",
+  back: "Select", start: "Start", guide: "Home", leftstick: "L3", rightstick: "R3", dpup: "D-pad up", dpdown: "D-pad down", dpleft: "D-pad left", dpright: "D-pad right" };
+const PAD = { map: { layout: "default", custom: {} }, buttons: [] };
+
+async function padLoad() {
+  const info = await invoke("stream_pad_get").catch(() => null);
+  if (!info) return;
+  PAD.map = { layout: info.map.layout || "default", custom: info.map.custom || {} };
+  PAD.buttons = info.buttons;
+  $("#stream-pad-layout").value = PAD.map.layout;
+  $("#stream-pad-info").textContent = info.controllers.length
+    ? `Connected: ${info.controllers.join(", ")}. Applies to screens you start next.`
+    : "No controller found right now. Applies to screens you start next.";
+  padRender();
+}
+
+function padRender() {
+  const box = $("#stream-pad-custom");
+  box.classList.toggle("hidden", PAD.map.layout !== "custom");
+  box.replaceChildren(...PAD.buttons.map((out) => {
+    const label = document.createElement("label");
+    const select = document.createElement("select");
+    for (const src of PAD.buttons) select.add(new Option(PAD_LABELS[src] || src, src));
+    select.value = PAD.map.custom[out] || out;
+    select.onchange = () => { PAD.map.custom[out] = select.value; padSave(); };
+    label.append(`Thor ${PAD_LABELS[out] || out} ← `, select);
+    return label;
+  }));
+}
+
+async function padSave() {
+  await invoke("stream_pad_set", { map: PAD.map }).catch((e) => toast(String(e), true));
+}
+
+$("#stream-pad-layout").onchange = () => {
+  PAD.map.layout = $("#stream-pad-layout").value;
+  padRender();
+  padSave();
+};
+padLoad();

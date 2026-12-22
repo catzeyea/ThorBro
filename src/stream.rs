@@ -608,7 +608,15 @@ impl StreamsInner {
         // Visible in the terminal / log: the exact options scrcpy gets.
         eprintln!("scrcpy {}", args.join(" "));
         // `and_then` chains a second fallible step: only spawn if the command could be built.
+        let pad_config = if options.controller { crate::padmap::sdl_config(&crate::settings::load().pad_map) } else { None };
         let mut child = scrcpy_command(&args)
+            .map(|mut command| {
+                // scrcpy reads controllers through SDL; this variable carries the user's button remapping.
+                if let Some(config) = &pad_config {
+                    command.env("SDL_GAMECONTROLLERCONFIG", config);
+                }
+                command
+            })
             .and_then(|mut command| command.spawn().map_err(|e| format!("couldn't start scrcpy for display {display}: {e}")))?;
         let (log, _done) = capture_output(&mut child, STREAM_LOG_LINES);
         self.running.push(RunningStream { display, child, log, options: *options, started: Instant::now() });

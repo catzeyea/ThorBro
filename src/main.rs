@@ -30,6 +30,7 @@ mod logcat;
 mod movelog;
 mod props;
 mod protection;
+mod padmap;
 mod pcstream;
 mod saves;
 mod scan;
@@ -192,6 +193,8 @@ fn main() {
             commands::stream_start,
             commands::stream_stop_display,
             commands::stream_stop,
+            commands::stream_pad_get,
+            commands::stream_pad_set,
             commands::stream_status,
             commands::pc_stream_detect,
             commands::pc_stream_open_link,
