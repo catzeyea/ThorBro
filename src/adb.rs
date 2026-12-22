@@ -474,18 +474,25 @@ fn adb_missing_message() -> &'static str {
 /// Storage locations on the Thor as `(display name, path)`:
 /// internal storage plus every SD card / USB stick under `/storage`.
 ///
-/// An entry of `/storage` only counts as SD card if its name looks like a volume ID
-/// (`XXXX-XXXX` or a UUID, which is how Android names mounted removable volumes) and it can
-/// actually be listed. Anything else (`emulated`, `self`, leftover or inaccessible mount points)
+/// An entry of `/storage` only counts as SD card if it is not `emulated`/`self` and it is
+/// either listable or an active mount point (volume IDs `XXXX-XXXX` / UUIDs are the norm). Anything else (`emulated`, `self`, leftover or inaccessible mount points)
 /// is skipped silently.
 pub fn storages() -> Vec<(String, String)> {
     let mut found = vec![("Internal storage".to_string(), "/sdcard".to_string())];
-    // Prints the names of all readable entries; unreadable ones produce no output at all.
-    let output = sh("for d in /storage/*; do ls \"$d\" >/dev/null 2>&1 && echo \"${d##*/}\"; done").stdout;
-    for name in output.lines().map(str::trim).filter(|name| is_volume_id(name)) {
+    // Prints the names of all entries that are readable OR listed as a mount point in /proc/mounts
+    // (some Android versions refuse `ls` for the shell user on a card that is mounted fine).
+    // Leftover mount points are neither, so they produce no output.
+    let output = sh("for d in /storage/*; do n=${d##*/}; if ls \"$d\" >/dev/null 2>&1 || grep -q \" /storage/$n \" /proc/mounts 2>/dev/null; then echo \"$n\"; fi; done").stdout;
+    for name in output.lines().map(str::trim).filter(|name| is_sd_name(name)) {
         found.push((format!("SD card ({name})"), format!("/storage/{name}")));
     }
     found
+}
+
+/// True for `/storage` entries that can be a removable volume: a volume ID, or a custom name
+/// (some devices use e.g. `sdcard1`) as long as it is not Android's own `emulated` / `self`.
+pub(crate) fn is_sd_name(name: &str) -> bool {
+    is_volume_id(name) || (!name.is_empty() && !matches!(name, "emulated" | "self" | "sdcard0") && !name.contains(['/', ' ']))
 }
 
 /// True for names Android gives to removable volumes: FAT/exFAT serials like `1A2B-3C4D`, or
@@ -582,6 +589,8 @@ mod tests {
     fn only_volume_ids_count_as_sd_cards() {
         assert!(is_volume_id("1A2B-3C4D"));
         assert!(is_volume_id("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"));
+        assert!(is_sd_name("sdcard1"));
+        assert!(!is_sd_name("emulated") && !is_sd_name("self") && !is_sd_name(""));
         assert!(!is_volume_id("emulated"));
         assert!(!is_volume_id("self"));
         assert!(!is_volume_id("sdcard1"));
