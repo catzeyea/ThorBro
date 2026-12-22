@@ -93,16 +93,26 @@ pub fn sdl_config(map: &PadMap) -> Option<String> {
     if effective.is_empty() {
         return None;
     }
-    let lines: Vec<String> = sdl::connected().into_iter().map(|pad| remap_mapping(&pad.mapping, &effective)).collect();
+    let (backend, pads) = sdl::connected();
+    let lines: Vec<String> = pads.iter().map(|pad| remap_mapping(&pad.mapping, &effective)).collect();
+    // Visible in the terminal / log, like the scrcpy arguments: what scrcpy's SDL is given.
+    eprintln!("controller remap via {}: {} pad(s) {}", backend.unwrap_or("no SDL"), lines.len(), lines.join(" | "));
     if lines.is_empty() { None } else { Some(lines.join("\n")) }
 }
 
-/// Names of the connected controllers, for the Stream tab. Empty if SDL can't be loaded.
-pub fn controller_names() -> Vec<String> {
-    sdl::connected().into_iter().map(|pad| pad.name).collect()
+/// Names of the connected controllers and the SDL that found them, for the Stream tab.
+/// No SDL found = `None` and no names.
+pub fn controllers() -> (Option<&'static str>, Vec<String>) {
+    let (backend, pads) = sdl::connected();
+    (backend, pads.into_iter().map(|pad| pad.name).collect())
 }
 
-/// Minimal access to SDL2's game controller API, loaded when needed (`libloading`).
+/// Minimal access to SDL's game controller API, loaded when needed (`libloading`).
+///
+/// scrcpy 3.2+ is built on SDL3 (its Windows build ships `SDL3.dll`), older ones on SDL2. The
+/// mapping must come from the same SDL generation as scrcpy's, because the GUIDs of the same
+/// pad can differ between them (a line with an unknown GUID is silently ignored). So SDL3 is
+/// tried first, then SDL2.
 mod sdl {
     use libloading::{Library, Symbol};
     use std::ffi::{c_char, c_int, c_void, CStr};
@@ -116,30 +126,72 @@ mod sdl {
 
     /// SDL isn't meant to be initialised from two threads at once.
     static LOCK: Mutex<()> = Mutex::new(());
-    const INIT_GAMECONTROLLER: u32 = 0x0000_2000;
+    const INIT_GAMECONTROLLER: u32 = 0x0000_2000; // SDL_INIT_GAMECONTROLLER (2) = SDL_INIT_GAMEPAD (3)
 
-    /// Where SDL2 may be: next to scrcpy first (the Windows build ships its own), then the system.
-    fn candidates() -> Vec<PathBuf> {
+    /// Library file names to try: next to scrcpy first (the Windows build ships its own), then the system.
+    fn candidates(names: &[&str]) -> Vec<PathBuf> {
         let mut list = Vec::new();
         if let Some(dir) = crate::stream::scrcpy_path().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
-            list.push(dir.join("SDL2.dll"));
+            for name in names.iter().filter(|n| n.ends_with(".dll")) {
+                list.push(dir.join(name));
+            }
         }
-        for name in ["SDL2.dll", "libSDL2-2.0.so.0", "libSDL2.so", "libSDL2-2.0.0.dylib", "libSDL2.dylib"] {
-            list.push(PathBuf::from(name));
-        }
+        list.extend(names.iter().map(PathBuf::from));
         list
     }
 
-    pub fn connected() -> Vec<Pad> {
-        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let lib = match candidates().iter().find_map(|path| unsafe { Library::new(path).ok() }) {
-            Some(lib) => lib,
-            None => return Vec::new(),
-        };
-        unsafe { read_pads(&lib).unwrap_or_default() }
+    fn load(names: &[&str]) -> Option<Library> {
+        candidates(names).iter().find_map(|path| unsafe { Library::new(path).ok() })
     }
 
-    unsafe fn read_pads(lib: &Library) -> Option<Vec<Pad>> {
+    /// The connected game controllers and which SDL answered ("SDL3", "SDL2"; `None` = no SDL found).
+    pub fn connected() -> (Option<&'static str>, Vec<Pad>) {
+        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(lib) = load(&["SDL3.dll", "libSDL3.so.0", "libSDL3.so", "libSDL3.0.dylib", "libSDL3.dylib"]) {
+            if let Some(pads) = unsafe { read_sdl3(&lib) } {
+                return (Some("SDL3"), pads);
+            }
+        }
+        if let Some(lib) = load(&["SDL2.dll", "libSDL2-2.0.so.0", "libSDL2.so", "libSDL2-2.0.0.dylib", "libSDL2.dylib"]) {
+            if let Some(pads) = unsafe { read_sdl2(&lib) } {
+                return (Some("SDL2"), pads);
+            }
+        }
+        (None, Vec::new())
+    }
+
+    unsafe fn text(ptr: *const c_char) -> Option<String> {
+        if ptr.is_null() { None } else { Some(CStr::from_ptr(ptr).to_string_lossy().into_owned()) }
+    }
+
+    unsafe fn read_sdl3(lib: &Library) -> Option<Vec<Pad>> {
+        let init: Symbol<unsafe extern "C" fn(u32) -> bool> = lib.get(b"SDL_Init\0").ok()?;
+        let quit: Symbol<unsafe extern "C" fn()> = lib.get(b"SDL_Quit\0").ok()?;
+        let gamepads: Symbol<unsafe extern "C" fn(*mut c_int) -> *mut u32> = lib.get(b"SDL_GetGamepads\0").ok()?;
+        let mapping_for: Symbol<unsafe extern "C" fn(u32) -> *mut c_char> = lib.get(b"SDL_GetGamepadMappingForID\0").ok()?;
+        let name_for: Symbol<unsafe extern "C" fn(u32) -> *const c_char> = lib.get(b"SDL_GetGamepadNameForID\0").ok()?;
+        let free: Symbol<unsafe extern "C" fn(*mut c_void)> = lib.get(b"SDL_free\0").ok()?;
+        if !init(INIT_GAMECONTROLLER) {
+            return None;
+        }
+        let mut pads = Vec::new();
+        let mut count: c_int = 0;
+        let ids = gamepads(&mut count);
+        if !ids.is_null() {
+            for i in 0..count.max(0) as usize {
+                let id = *ids.add(i);
+                let raw = mapping_for(id);
+                let Some(mapping) = text(raw) else { continue };
+                free(raw as *mut c_void);
+                pads.push(Pad { name: text(name_for(id)).unwrap_or_else(|| "Controller".into()), mapping });
+            }
+            free(ids as *mut c_void);
+        }
+        quit();
+        Some(pads)
+    }
+
+    unsafe fn read_sdl2(lib: &Library) -> Option<Vec<Pad>> {
         let init: Symbol<unsafe extern "C" fn(u32) -> c_int> = lib.get(b"SDL_Init\0").ok()?;
         let quit: Symbol<unsafe extern "C" fn()> = lib.get(b"SDL_Quit\0").ok()?;
         let count: Symbol<unsafe extern "C" fn() -> c_int> = lib.get(b"SDL_NumJoysticks\0").ok()?;
@@ -156,14 +208,9 @@ mod sdl {
                 continue;
             }
             let raw = mapping_for(i);
-            if raw.is_null() {
-                continue;
-            }
-            let mapping = CStr::from_ptr(raw).to_string_lossy().into_owned();
+            let Some(mapping) = text(raw) else { continue };
             free(raw as *mut c_void);
-            let name_ptr = name_for(i);
-            let name = if name_ptr.is_null() { "Controller".to_string() } else { CStr::from_ptr(name_ptr).to_string_lossy().into_owned() };
-            pads.push(Pad { name, mapping });
+            pads.push(Pad { name: text(name_for(i)).unwrap_or_else(|| "Controller".into()), mapping });
         }
         quit();
         Some(pads)
