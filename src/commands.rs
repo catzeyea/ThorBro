@@ -1417,10 +1417,18 @@ pub async fn pc_stream_detect() -> CmdResult<pcstream::PcStatus> {
     run_blocking(|| Ok(pcstream::detect())).await
 }
 
-/// Newer releases of this app and of the Thor app (`connected`: also ask the Thor). Only a hint.
+/// Newer versions of this app and of the Thor app (`connected`: also ask the Thor), from the
+/// release or the nightly channel. A hint; `install_update` does the nightly install.
 #[tauri::command]
-pub async fn check_updates(connected: bool) -> CmdResult<crate::update::Updates> {
-    run_blocking(move || Ok(crate::update::check(connected))).await
+pub async fn check_updates(connected: bool, channel: Option<crate::update::Channel>) -> CmdResult<crate::update::Updates> {
+    run_blocking(move || Ok(crate::update::check(connected, channel.unwrap_or_default()))).await
+}
+
+/// Downloads a nightly file of ThorBro (PC installer) or of the Thor app (APK, installed with
+/// adb) and installs it. The UI only calls this when nothing is being copied or synced.
+#[tauri::command]
+pub async fn install_update(url: String, thor: bool) -> CmdResult<String> {
+    run_blocking(move || crate::update::install(&url, thor)).await
 }
 
 /// Opens a release page of ThorBro or the Thor app in the browser (nothing else).

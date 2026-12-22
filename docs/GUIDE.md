@@ -40,6 +40,10 @@ No ES-DE on the Thor yet? **Create game folders …** makes a `ROMs` folder with
 
 Drag entries into the **File pool** (Files sidebar), then **Copy to PC…**. Dragging a file straight out of the window is not supported; the pool works the same on every system.
 
+### Updates without a release
+
+Settings > About > **Update channel**: *Release* (default) only points to published releases. *Nightly* follows every new build of `main`: the Start page then shows **Update now**, which downloads the new ThorBro (or the Thor app, installed over adb) and installs it. It waits while a copy or sync is running. The Thor app keeps its data on update.
+
 ## Troubleshooting
 
 | Symptom | What to do |

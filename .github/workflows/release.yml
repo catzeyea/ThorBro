@@ -1,12 +1,17 @@
 # Builds ThorBro for Windows, Linux and macOS and attaches everything to a GitHub release.
 # Trigger: push a tag, e.g.  git tag v0.2.0 && git push origin v0.2.0
 # The release is created as a draft – review it on GitHub, then publish.
+#
+# Every push to main also builds everything and replaces the rolling pre-release "nightly"
+# (tag `nightly`, body `commit: <sha>`). That is the optional "Nightly" update channel in ThorBro
+# (Settings > About): no release has to be cut to get a new build.
 
 name: Release
 
 on:
   push:
     tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
@@ -16,9 +21,16 @@ on:
 permissions:
   contents: write
 
+# Pushes to main build the rolling "nightly"; the newest push wins.
+concurrency:
+  group: release-${{ github.ref_type == 'branch' && 'nightly' || github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
 env:
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  TAG: ${{ github.event.inputs.tag || (github.ref_type == 'tag' && github.ref_name) || 'nightly' }}
   GH_TOKEN: ${{ github.token }}
+  # Built into the app (src/update.rs) so the nightly channel knows which commit it is.
+  THORBRO_COMMIT: ${{ github.sha }}
 
 jobs:
   create-release:
@@ -26,10 +38,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG == 'nightly' && github.sha || env.TAG }}
+      # Nightly: move the tag to this commit and start a fresh pre-release (so no stale files stay).
+      - name: Create nightly pre-release
+        if: env.TAG == 'nightly'
+        run: |
+          gh release delete nightly --cleanup-tag --yes 2>/dev/null || true
+          git tag -f nightly "$GITHUB_SHA"
+          git push -f origin refs/tags/nightly
+          gh release create nightly --prerelease --title "ThorBro nightly" \
+            --notes "Rolling build of main, replaced on every push. Not a stable release.
+          commit: $GITHUB_SHA"
       # The asset names come from the version in these files, not from the tag:
       # stop early if they don't match (v0.3.3 was built as 0.3.2 once).
       - name: Check version matches tag
+        if: env.TAG != 'nightly'
         run: |
           want="${TAG#v}"
           cargo_toml=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
@@ -43,6 +66,7 @@ jobs:
             fi
           done
       - name: Create draft release
+        if: env.TAG != 'nightly'
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --draft --title "ThorBro $TAG" --generate-notes
@@ -53,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG == 'nightly' && github.sha || env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v5
@@ -92,7 +116,7 @@ jobs:
       - name: Pack portable ZIP
         shell: pwsh
         run: |
-          $v = "$env:TAG".TrimStart("v")
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           $dir = "ThorBro-$v-windows-portable"
           New-Item -ItemType Directory $dir | Out-Null
           Copy-Item target\release\thorbro.exe "$dir\ThorBro.exe"
@@ -113,7 +137,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG == 'nightly' && github.sha || env.TAG }}
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -141,7 +165,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ env.TAG == 'nightly' && github.sha || env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v5

@@ -132,7 +132,7 @@ fn agent() -> ureq::Agent {
 }
 
 /// Downloads `url` to `dest`.
-fn download_file(url: &str, dest: &Path) -> Result<(), String> {
+pub(crate) fn download_file(url: &str, dest: &Path) -> Result<(), String> {
     let mut response = agent()
         .get(url)
         .header("User-Agent", concat!("ThorBro/", env!("CARGO_PKG_VERSION")))
