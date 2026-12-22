@@ -155,6 +155,7 @@ fn main() {
             commands::wifi_forget,
             commands::check_updates,
             commands::open_release,
+            commands::install_update,
             commands::properties,
             commands::folder_totals,
             commands::emulator_overview,

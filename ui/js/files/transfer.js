@@ -215,6 +215,7 @@ function hideTransfer() {
 
 // Emitted by files.rs (emit_progress) while copying / extracting / fetching.
 T.event.listen("transfer", async ({ payload: progress }) => {
+  S.busyTransfer = !!progress.busy; // the nightly "Update now" button waits for this (update.js)
   showTransfer(progress);
   if (!progress.busy) await onTransferFinished(progress);
 });
