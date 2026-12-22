@@ -316,7 +316,7 @@
       H.stream.failures = H.stream.failures.filter((f) => f.display !== display);
       return streamStatus();
     },
-    stream_pad_get: () => ({ map: H.pad || { layout: "default", custom: {} }, controllers: ["Test pad"], buttons: ["a", "b", "x", "y", "leftshoulder", "rightshoulder", "lefttrigger", "righttrigger", "back", "start", "guide", "leftstick", "rightstick", "dpup", "dpdown", "dpleft", "dpright"] }),
+    stream_pad_get: () => ({ map: H.pad || { layout: "default", custom: {} }, controllers: ["Test pad"], sdl: "SDL3", buttons: ["a", "b", "x", "y", "leftshoulder", "rightshoulder", "lefttrigger", "righttrigger", "back", "start", "guide", "leftstick", "rightstick", "dpup", "dpdown", "dpleft", "dpright"] }),
     stream_pad_set: ({ map }) => { H.pad = map; },
     stream_stop: () => { H.stream.running = []; H.stream.failures = []; },
     stream_status: () => streamStatus(),

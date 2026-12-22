@@ -116,32 +116,108 @@ function showStreams(status) {
 // sees as the output button is what you press on the controller. Applies to the next stream start.
 const PAD_LABELS = { a: "A", b: "B", x: "X", y: "Y", leftshoulder: "L1", rightshoulder: "R1", lefttrigger: "L2", righttrigger: "R2",
   back: "Select", start: "Start", guide: "Home", leftstick: "L3", rightstick: "R3", dpup: "D-pad up", dpdown: "D-pad down", dpleft: "D-pad left", dpright: "D-pad right" };
-const PAD = { map: { layout: "default", custom: {} }, buttons: [] };
+const PAD = { map: { layout: "default", custom: {} }, buttons: [], controllers: [], selected: null };
 
 async function padLoad() {
   const info = await invoke("stream_pad_get").catch(() => null);
   if (!info) return;
   PAD.map = { layout: info.map.layout || "default", custom: info.map.custom || {} };
   PAD.buttons = info.buttons;
+  PAD.controllers = info.controllers;
   $("#stream-pad-layout").value = PAD.map.layout;
   $("#stream-pad-info").textContent = info.controllers.length
-    ? `Connected: ${info.controllers.join(", ")}. Applies to screens you start next.`
-    : "No controller found right now. Applies to screens you start next.";
+    ? `Detected: ${info.controllers.join(", ")}. Applies to screens you start next. The Thor sees every controller as an Xbox 360 pad (scrcpy fixes that), so "Nintendo layout" is how to get Switch-style A/B and X/Y.`
+    : info.sdl
+      ? "No controller found right now. Applies to screens you start next."
+      : "SDL isn't installed, so buttons can't be remapped (it comes with scrcpy). Applies to screens you start next.";
   padRender();
 }
+
+// Positions of the buttons on the picture (SVG units). Each one is the OUTPUT the Thor sees.
+const PAD_SHAPES = [
+  ["lefttrigger", "rect", { x: 60, y: 8, width: 80, height: 22, rx: 6 }, [100, 24]],
+  ["righttrigger", "rect", { x: 260, y: 8, width: 80, height: 22, rx: 6 }, [300, 24]],
+  ["leftshoulder", "rect", { x: 50, y: 36, width: 100, height: 18, rx: 6 }, [100, 50]],
+  ["rightshoulder", "rect", { x: 250, y: 36, width: 100, height: 18, rx: 6 }, [300, 50]],
+  ["leftstick", "circle", { cx: 105, cy: 110, r: 22 }, [105, 115]],
+  ["rightstick", "circle", { cx: 250, cy: 170, r: 22 }, [250, 175]],
+  ["dpup", "rect", { x: 138, y: 138, width: 24, height: 22, rx: 4 }, [150, 154]],
+  ["dpdown", "rect", { x: 138, y: 182, width: 24, height: 22, rx: 4 }, [150, 198]],
+  ["dpleft", "rect", { x: 114, y: 160, width: 24, height: 22, rx: 4 }, [126, 176]],
+  ["dpright", "rect", { x: 162, y: 160, width: 24, height: 22, rx: 4 }, [174, 176]],
+  ["y", "circle", { cx: 300, cy: 85, r: 17 }, [300, 90]],
+  ["a", "circle", { cx: 300, cy: 135, r: 17 }, [300, 140]],
+  ["x", "circle", { cx: 275, cy: 110, r: 17 }, [275, 115]],
+  ["b", "circle", { cx: 325, cy: 110, r: 17 }, [325, 115]],
+  ["back", "circle", { cx: 172, cy: 105, r: 10 }, [172, 109]],
+  ["guide", "circle", { cx: 200, cy: 85, r: 12 }, [200, 89]],
+  ["start", "circle", { cx: 228, cy: 105, r: 10 }, [228, 109]],
+];
+const PAD_SHORT = { dpup: "↑", dpdown: "↓", dpleft: "←", dpright: "→", back: "Sel", start: "St", guide: "Hm" };
+const SVG_NS = "http://www.w3.org/2000/svg";
+const svgEl = (name, attrs) => { const el = document.createElementNS(SVG_NS, name); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
+
+/** The source button currently assigned to an output (itself unless changed). */
+const padSource = (out) => PAD.map.custom[out] || out;
 
 function padRender() {
   const box = $("#stream-pad-custom");
   box.classList.toggle("hidden", PAD.map.layout !== "custom");
-  box.replaceChildren(...PAD.buttons.map((out) => {
-    const label = document.createElement("label");
+  if (PAD.map.layout !== "custom") return;
+  const svg = svgEl("svg", { viewBox: "0 0 400 230", width: "400", role: "img", "aria-label": "Controller" });
+  svg.append(svgEl("rect", { x: 30, y: 58, width: 340, height: 160, rx: 70, class: "pad-body" }));
+  for (const [out, kind, attrs, [tx, ty]] of PAD_SHAPES) {
+    const changed = padSource(out) !== out;
+    const g = svgEl("g", { class: `pad-btn${changed ? " changed" : ""}${PAD.selected === out ? " selected" : ""}`, "data-out": out });
+    g.append(svgEl(kind, attrs));
+    const label = svgEl("text", { x: tx, y: ty, "text-anchor": "middle" });
+    label.textContent = PAD_SHORT[out] || PAD_LABELS[out] || out;
+    const title = svgEl("title", {}); title.textContent = PAD_LABELS[out] || out; g.append(title);
+    g.append(label);
+    g.onclick = () => { PAD.selected = out; padRender(); };
+    svg.append(g);
+  }
+  const picker = document.createElement("div");
+  picker.className = "pad-picker";
+  if (PAD.selected) {
+    const out = PAD.selected;
     const select = document.createElement("select");
     for (const src of PAD.buttons) select.add(new Option(PAD_LABELS[src] || src, src));
-    select.value = PAD.map.custom[out] || out;
-    select.onchange = () => { PAD.map.custom[out] = select.value; padSave(); };
-    label.append(`Thor ${PAD_LABELS[out] || out} ← `, select);
-    return label;
-  }));
+    select.value = padSource(out);
+    select.onchange = () => padAssign(out, select.value);
+    const reset = document.createElement("button");
+    reset.textContent = "Reset all";
+    reset.onclick = () => { PAD.map.custom = {}; padSave(); padRender(); };
+    picker.append(`Thor ${PAD_LABELS[out] || out} is triggered by `, select, ` – or press that button on the controller. `, reset);
+    padListen(out, select);
+  } else {
+    picker.textContent = (PAD.controllers.length ? `${PAD.controllers[0]}: ` : "") + "click a button on the picture to change what it does on the Thor.";
+    padStopListen();
+  }
+  box.replaceChildren(svg, picker);
+}
+
+function padAssign(out, src) {
+  if (src === out) delete PAD.map.custom[out]; else PAD.map.custom[out] = src;
+  padSave();
+  padRender();
+}
+
+// "Press the button": the browser's Gamepad API (standard layout) reports which pad button was
+// pressed; indexes follow the standard mapping, the same names as SDL's. Best effort, the
+// dropdown always works.
+const PAD_STANDARD = ["a", "b", "x", "y", "leftshoulder", "rightshoulder", "lefttrigger", "righttrigger", "back", "start", "leftstick", "rightstick", "dpup", "dpdown", "dpleft", "dpright", "guide"];
+let padTimer = null;
+function padStopListen() { if (padTimer) clearInterval(padTimer); padTimer = null; }
+function padListen(out) {
+  padStopListen();
+  if (!navigator.getGamepads) return;
+  padTimer = setInterval(() => {
+    for (const pad of navigator.getGamepads()) {
+      const index = pad ? pad.buttons.findIndex((b) => b.pressed) : -1;
+      if (index >= 0 && PAD_STANDARD[index]) { padStopListen(); padAssign(out, PAD_STANDARD[index]); return; }
+    }
+  }, 100);
 }
 
 async function padSave() {
@@ -150,6 +226,7 @@ async function padSave() {
 
 $("#stream-pad-layout").onchange = () => {
   PAD.map.layout = $("#stream-pad-layout").value;
+  PAD.selected = null;
   padRender();
   padSave();
 };
