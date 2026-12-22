@@ -417,6 +417,16 @@
           <label><input type="checkbox" id="stream-controller"> Controller</label>
           <label title="A real mouse pointer on the Thor; if that doesn't work, clicks and drags act as touch"><input type="checkbox" id="stream-mouse"> Mouse</label>
         </fieldset>
+        <fieldset class="mirror-input" id="stream-pad">
+          <legend>Controller buttons</legend>
+          <select id="stream-pad-layout" title="Applies to screens you start next">
+            <option value="default">As the controller is</option>
+            <option value="nintendo">Nintendo layout (A/B and X/Y swapped)</option>
+            <option value="custom">Custom…</option>
+          </select>
+          <div id="stream-pad-custom" class="hidden"></div>
+          <span class="dim" id="stream-pad-info"></span>
+        </fieldset>
         <div class="mascot-note" id="mirror-state">
           <img class="mascot" id="mirror-state-img" src="assets/mascot/thorbro-wait.svg" alt="" width="170" height="170">
           <span id="stream-status">Nothing running right now.</span>

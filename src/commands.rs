@@ -1373,6 +1373,23 @@ pub fn stream_start(state: State<'_, AppState>, which: String, quality: Option<s
     Ok(state.streams.status())
 }
 
+/// The saved controller remapping and the names of the connected controllers (Stream tab).
+#[tauri::command]
+pub async fn stream_pad_get() -> CmdResult<serde_json::Value> {
+    let controllers = run_blocking(|| Ok(crate::padmap::controller_names())).await?;
+    Ok(serde_json::json!({ "map": settings::load().pad_map, "controllers": controllers, "buttons": crate::padmap::BUTTONS }))
+}
+
+/// Saves the controller remapping; it applies to streams started afterwards.
+#[tauri::command]
+pub fn stream_pad_set(map: crate::padmap::PadMap) -> CmdResult<()> {
+    map.validate()?;
+    let mut saved = settings::load();
+    saved.pad_map = map;
+    settings::save(&saved)?;
+    Ok(())
+}
+
 /// Closes the window of one display.
 #[tauri::command]
 pub fn stream_stop_display(state: State<'_, AppState>, display: u32) -> stream::StreamStatus {

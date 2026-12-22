@@ -26,6 +26,8 @@ pub struct Settings {
     /// Display id -> options last used to mirror that display. JSON object keys are strings,
     /// so this is stored as e.g. `"stream": { "0": { "max_size": 0, ... } }`.
     pub stream: BTreeMap<u32, StreamOptions>,
+    /// Button remapping of the controller forwarded while mirroring (Stream tab, `padmap.rs`).
+    pub pad_map: crate::padmap::PadMap,
     /// Pinned Thor folders in the order they were pinned (oldest first), at most `MAX_PINS`.
     pub pins: Vec<Pin>,
     /// Address of the Thor for wireless debugging (`192.168.1.5:5555`), reconnected

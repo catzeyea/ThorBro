@@ -35,6 +35,8 @@ encoding_rs = "0.8"
 unicode-normalization = "0.1"
 # Send over Wi-Fi (src/lansend.rs): finds the Thor app via mDNS (_thorbro._tcp)
 mdns-sd = "0.13"
+# Controller remapping while mirroring (src/padmap.rs): loads SDL2 at run time to read pad mappings.
+libloading = "0.7"
 
 [profile.release]
 opt-level = 3
