@@ -31,8 +31,11 @@ pub const TOP_DISPLAY: u32 = 0;
 /// and `thorbro stream bottom`, which don't run the detection first.
 pub const BOTTOM_DISPLAY: u32 = 4;
 
-/// scrcpy options for every stream: 60 fps. Input forwarding is added per stream (`input_args`).
-const COMMON_ARGS: &[&str] = &["--max-fps=60"];
+/// Frame rate cap of every preset except Smooth.
+const DEFAULT_FPS: u32 = 60;
+
+/// Frame rate cap of the Smooth preset: for a 120 Hz screen, so every frame arrives.
+const SMOOTH_FPS: u32 = 120;
 
 /// Allowed video bitrates in Mbit/s (scrcpy itself accepts more, this guards against typos).
 const BITRATE_RANGE_MBPS: RangeInclusive<u32> = 1..=200;
@@ -135,6 +138,10 @@ pub enum StreamQuality {
     /// Low latency for playing: 30 Mbit/s constant-rate H.264 (steady frame pacing instead of
     /// bitrate spikes on busy scenes), no video buffer, small audio buffer.
     Gaming,
+    /// 120 fps for the Thor's 120 Hz screen: 40 Mbit/s H.264 with the low-latency options.
+    /// Needs a fast USB 3 cable and an encoder that can do 120 fps; if the picture stutters
+    /// or scrcpy fails, use Gaming.
+    Smooth,
 }
 
 impl StreamQuality {
@@ -145,12 +152,22 @@ impl StreamQuality {
             StreamQuality::Sharp => (40, VideoCodec::H264, AudioQuality::High),
             StreamQuality::Best => (60, VideoCodec::H265, AudioQuality::Raw),
             StreamQuality::Gaming => (30, VideoCodec::H264, AudioQuality::Standard),
+            StreamQuality::Smooth => (40, VideoCodec::H264, AudioQuality::Standard),
+        }
+    }
+
+    /// Frame rate cap (`--max-fps`) of the preset.
+    pub fn max_fps(self) -> u32 {
+        if self == StreamQuality::Smooth {
+            SMOOTH_FPS
+        } else {
+            DEFAULT_FPS
         }
     }
 
     /// Whether the preset uses the low-latency options (`StreamOptions::low_latency`).
     pub fn low_latency(self) -> bool {
-        self == StreamQuality::Gaming
+        matches!(self, StreamQuality::Gaming | StreamQuality::Smooth)
     }
 }
 
@@ -163,6 +180,8 @@ pub struct StreamOptions {
     pub max_size: u32,
     /// `--video-bit-rate` in Mbit/s.
     pub bitrate_mbps: u32,
+    /// `--max-fps`.
+    pub max_fps: u32,
     /// `--video-codec`.
     pub codec: VideoCodec,
     /// Gaming mode: constant bitrate, no video buffer, short audio buffer, no mipmaps.
@@ -190,7 +209,7 @@ pub struct StreamOptions {
 impl Default for StreamOptions {
     /// The values the stream used before options existed: original size, 16 Mbit/s.
     fn default() -> Self {
-        StreamOptions { max_size: 0, bitrate_mbps: 16, codec: VideoCodec::H264, audio: AudioQuality::Standard, low_latency: false, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
+        StreamOptions { max_size: 0, bitrate_mbps: 16, max_fps: DEFAULT_FPS, codec: VideoCodec::H264, audio: AudioQuality::Standard, low_latency: false, always_on_top: false, keyboard: false, controller: false, mouse: false, mouse_as_touch: false }
     }
 }
 
@@ -299,7 +318,7 @@ fn input_args(options: &StreamOptions) -> Vec<String> {
 
 /// The scrcpy arguments for one stream (no shell involved: each element is one argument).
 fn stream_args(id: u32, options: &StreamOptions, title: &str) -> Vec<String> {
-    let mut args: Vec<String> = COMMON_ARGS.iter().map(|arg| arg.to_string()).collect();
+    let mut args: Vec<String> = vec![format!("--max-fps={}", options.max_fps)];
     args.extend(input_args(options));
     args.push(format!("--video-bit-rate={}M", options.bitrate_mbps));
     if options.low_latency {
@@ -534,6 +553,9 @@ fn mode_text(display: u32, options: &StreamOptions) -> String {
         VideoCodec::Av1 => "AV1",
     };
     let mut text = format!("{codec} · {} Mbit/s", options.bitrate_mbps);
+    if options.max_fps != DEFAULT_FPS {
+        text.push_str(&format!(" · {} fps", options.max_fps));
+    }
     if options.low_latency {
         text.push_str(" · low latency");
     }
@@ -701,7 +723,7 @@ impl Streams {
             _ => &[TOP_DISPLAY, BOTTOM_DISPLAY],
         };
         let (bitrate_mbps, codec, audio) = quality.settings();
-        let options = StreamOptions { bitrate_mbps, codec, audio, low_latency: quality.low_latency(), keyboard, controller, mouse, ..Default::default() };
+        let options = StreamOptions { bitrate_mbps, codec, audio, low_latency: quality.low_latency(), max_fps: quality.max_fps(), keyboard, controller, mouse, ..Default::default() };
         let errors: Vec<String> = wanted
             .iter()
             .filter_map(|display| self.start_display(*display, &options).err())
@@ -817,6 +839,18 @@ mod tests {
         let ids = [0, 4, 9];
         let titles: Vec<String> = ids.iter().map(|id| window_title(*id, &ids)).collect();
         assert_eq!(titles, ["Thor – top (display 0)", "Thor – bottom (display 4)", "Thor – display 9"]);
+    }
+
+    #[test]
+    fn smooth_preset_runs_at_120_fps() {
+        let (bitrate_mbps, codec, audio) = StreamQuality::Smooth.settings();
+        let options = StreamOptions { bitrate_mbps, codec, audio, low_latency: StreamQuality::Smooth.low_latency(), max_fps: StreamQuality::Smooth.max_fps(), ..Default::default() };
+        let args = stream_args(0, &options, "T");
+        for expected in ["--max-fps=120", "--video-bit-rate=40M", "--video-buffer=0"] {
+            assert!(args.contains(&expected.to_string()), "missing {expected}");
+        }
+        assert!(mode_text(0, &options).contains("120 fps"));
+        assert!(!mode_text(0, &StreamOptions::default()).contains("fps"));
     }
 
     #[test]
