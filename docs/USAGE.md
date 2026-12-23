@@ -117,6 +117,10 @@ The first **Continue on PC** asks where the save lives on the PC.
 Open **Stream → Mirror Thor screens**. Click *Both screens*, *Top only* or *Bottom only*.
 **Picture quality** (remembered): *Standard* (16 Mbit/s H.264), *Sharp* (40 Mbit/s H.264), *Best* (60 Mbit/s H.265; fails if the Thor has no H.265 encoder) and *Gaming* (30 Mbit/s H.264 with low-latency options). Sharp and Best also raise the audio quality; Best sends uncompressed audio. The status line shows the mode in use. Not tested on a real Thor yet.
 Each screen opens in its own window. Audio comes with the top screen only. *Stop mirroring* closes them.
+
+**Picture quality** (next to the tiles): *Standard* 16 Mbit/s, *Sharp* 40 Mbit/s, *Gaming* 30 Mbit/s CBR with minimal buffers, *Smooth* 120 fps at 40 Mbit/s (for the 120 Hz screen; needs a USB 3 cable and an encoder that can do it, otherwise use Gaming), *Best* 60 Mbit/s H.265. The running mode is shown per screen.
+
+**Cleanest possible picture over USB-C:** mirroring always goes through the Thor's video encoder, so it is lossy. A lossless image needs the Thor's USB-C video output (DisplayPort) into an HDMI capture card on the PC, shown in OBS or mpv. ThorBro doesn't drive that path; mirroring remains the one-cable option.
 You keep playing on the Thor.
 
 The top screen is display id 0, the bottom screen id 4. If a screen fails, the error shows under the status and the other screen keeps running.
