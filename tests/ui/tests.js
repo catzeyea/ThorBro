@@ -699,6 +699,9 @@
     const updateCalls = callsOf("check_updates").length;
     await checkUpdates();
     check("update hint: checked only once per launch", callsOf("check_updates").length === updateCalls);
+    $("#btn-check-updates").click();
+    await until(() => $("#update-status").textContent.startsWith("New:"));
+    check("settings: Check for updates asks again and reports what is new", callsOf("check_updates").length === updateCalls + 1 && $("#update-status").textContent.includes("ThorBro 0.3.4"), $("#update-status").textContent);
     H.updates = null;
     Object.assign(UPDATES, { pc: null, thorApp: null });
     renderUpdateHint();
