@@ -81,3 +81,28 @@ async function installUpdate(update, thor, button) {
     checkUpdates();
   };
 })();
+
+/** Settings > About "Check for updates": asks again now (ignores the once-per-launch rule) and says what it found. */
+async function checkUpdatesNow() {
+  const button = $("#btn-check-updates"), status = $("#update-status");
+  button.disabled = true;
+  status.textContent = "Checking …";
+  UPDATES.pc = UPDATES.thorApp = null;
+  let found;
+  try {
+    found = await invoke("check_updates", { connected: !!S.connected, channel: updateChannel() });
+  } catch {
+    status.textContent = "Could not check. Are you online?";
+    button.disabled = false;
+    return;
+  }
+  UPDATES.checkedPc = true;
+  if (S.connected) UPDATES.checkedThor = true;
+  UPDATES.pc = found.pc || null;
+  UPDATES.thorApp = found.thor_app || null;
+  renderUpdateHint();
+  const news = [UPDATES.pc && `ThorBro ${UPDATES.pc.latest}`, UPDATES.thorApp && `Thor app ${UPDATES.thorApp.latest}`].filter(Boolean);
+  status.textContent = news.length ? `New: ${news.join(", ")}. See the hint on Start.` : `Up to date${S.connected ? "" : " (Thor app is only checked while the Thor is connected)"}.`;
+  button.disabled = false;
+}
+(() => { const b = $("#btn-check-updates"); if (b) b.onclick = checkUpdatesNow; })();
