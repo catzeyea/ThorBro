@@ -1,0 +1,42 @@
+# Plain Tauri build on macOS (artifact attached, nothing is released).
+# Kept apart from ci.yml: GitHub sometimes has no hosted macOS runner free and cancels the job
+# ("The job was not acquired by Runner of type hosted"). A cancelled job can't be turned
+# into a pass with continue-on-error, so it would colour the whole CI run red.
+# Here that only affects this workflow; a macOS build that really runs and fails stays visible.
+
+name: CI (macOS)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build
+        run: npx --yes @tauri-apps/cli@2 build --bundles dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thorbro-macOS
+          path: target/release/bundle/dmg/*.dmg
+          retention-days: 7

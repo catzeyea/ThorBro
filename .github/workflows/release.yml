@@ -1,4 +1,5 @@
-# Builds ThorBro for Windows, Linux and macOS and attaches everything to a GitHub release.
+# Builds ThorBro for Windows and Linux and attaches everything to a GitHub release.
+# macOS is built afterwards by release-macos.yml, so a missing hosted macOS runner never blocks this.
 # Trigger: push a tag, e.g.  git tag v0.2.0 && git push origin v0.2.0
 # The release is created as a draft – review it on GitHub, then publish.
 #
@@ -156,22 +157,3 @@ jobs:
             target/release/bundle/appimage/*.AppImage \
             target/release/bundle/deb/*.deb \
             target/release/bundle/rpm/*.rpm --clobber
-
-  macos:
-    needs: create-release
-    runs-on: macos-latest
-    # macOS is untested – a failure here does not block the other downloads
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.TAG == 'nightly' && github.sha || env.TAG }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-      - name: Build
-        run: npx --yes @tauri-apps/cli@2 build --bundles dmg
-      - name: Upload
-        run: gh release upload "$TAG" target/release/bundle/dmg/*.dmg --clobber
