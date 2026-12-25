@@ -1,0 +1,63 @@
+# Builds the macOS .dmg and attaches it to the release that release.yml just created
+# (nightly for pushes to main, the draft release for v* tags).
+# Separate workflow so that a missing hosted macOS runner ("The job was not acquired by Runner
+# of type hosted") can't turn the Windows/Linux release red or hold it back.
+# If macOS has no runner, the release simply has no .dmg until this workflow is re-run.
+
+name: Release (macOS)
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release to attach the .dmg to (e.g. v0.4.0 or nightly)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  THORBRO_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  macos:
+    # Only after a successful Release run for a push to main or a v* tag
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: macos-latest
+    steps:
+      - name: Work out the release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.workflow_run.head_branch }}" = main ]; then
+            echo "tag=nightly" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ github.event.workflow_run.head_branch }}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.tag.outputs.tag == 'nightly' && env.THORBRO_COMMIT || steps.tag.outputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build
+        run: npx --yes @tauri-apps/cli@2 build --bundles dmg
+      - name: Upload
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          # Nightly is replaced on every push: don't attach an old build to a newer release
+          if [ "$TAG" = nightly ] && ! gh release view nightly --json body -q .body | grep -q "$THORBRO_COMMIT"; then
+            echo "nightly moved on to a newer commit, skipping upload"; exit 0
+          fi
+          gh release upload "$TAG" target/release/bundle/dmg/*.dmg --clobber

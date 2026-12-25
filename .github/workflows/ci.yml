@@ -1,5 +1,6 @@
 # Runs on every PR and on pushes to main: tests + clippy + UI tests on Linux, and a plain
-# Tauri build on Linux, Windows and macOS (artifacts attached, nothing is released).
+# Tauri build on Linux and Windows (artifacts attached, nothing is released).
+# The macOS build lives in ci-macos.yml so a missing hosted macOS runner can't turn this red.
 # Release builds with the bundled adb/scrcpy stay in release.yml.
 
 name: CI
@@ -67,13 +68,7 @@ jobs:
             os: windows-latest
             bundles: nsis
             artifact: target/release/bundle/nsis/*.exe
-          - name: macOS
-            os: macos-latest
-            bundles: dmg
-            artifact: target/release/bundle/dmg/*.dmg
     runs-on: ${{ matrix.os }}
-    # macOS has never been verified by a run; a failure there is shown but doesn't turn CI red
-    continue-on-error: ${{ matrix.name == 'macOS' }}
     steps:
       - uses: actions/checkout@v5
       - name: Install dependencies (Linux)
