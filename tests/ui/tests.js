@@ -1932,6 +1932,29 @@
         callsOf("plan_sync")[0].args.target === "pc", JSON.stringify(callsOf("set_save_folder")));
       await until(() => $("#modal").classList.contains("hidden"));
 
+      // Restore backup: list, confirmation with the running emulator, then the command.
+      H.calls.length = 0;
+      H.backups = { "Breath Of The Wild": { running_pkg: "dev.igawa6.edenduo", blocked: null, backups: [
+        { id: "20261220-140300-thor", side: "thor", time: "2026-12-20 14:03:00", summary: "27 files", extdata: false, before_import: false },
+        { id: "20261219-090000-pc", side: "pc", time: "2026-12-19 09:00:00", summary: "27 files", extdata: false, before_import: false },
+      ] } };
+      const restoreCard = cards["Breath Of The Wild"];
+      const restoreItem = restoreCard.menuItems().find(([label]) => label === "Restore backup …");
+      restoreItem[1]();
+      await until(() => document.querySelectorAll("#modal-box .pick-item").length === 2);
+      check("restore: the menu lists the backups with time and side",
+        $("#modal-box .pick-item .t").textContent === "2026-12-20 14:03:00 · Thor", $("#modal-box").textContent);
+      $("#modal-box .pick-item").click();
+      await until(() => $("#modal-box").textContent.includes("is running on the Thor"));
+      check("restore: nothing is written before the confirmation", callsOf("restore_backup").length === 0);
+      [...document.querySelectorAll("#modal-box .modal-foot button")].find((b) => b.textContent === "Restore").click();
+      await until(() => callsOf("restore_backup").length === 1);
+      check("restore: the chosen backup is restored and the running emulator closed",
+        JSON.stringify(callsOf("restore_backup")[0].args) === JSON.stringify({ name: "Breath Of The Wild", id: "20261220-140300-thor", stopPkg: "dev.igawa6.edenduo" }),
+        JSON.stringify(callsOf("restore_backup")));
+      await until(() => !S.modalOpen);
+      document.querySelectorAll(".toast").forEach((t) => t.remove());
+
       // Sync all (saves-all.js): one list, the newer side preselected, skip per game, one confirmation.
       H.calls.length = 0;
       openSyncAll();

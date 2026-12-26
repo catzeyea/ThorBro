@@ -192,6 +192,10 @@ const DE = {
   "Continue on PC": "Auf dem PC weiterspielen", "Continue on Thor": "Auf dem Thor weiterspielen", "In sync.": "Abgeglichen.",
   "Only on PC": "Nur auf dem PC", "Only on Thor": "Nur auf dem Thor", "PC save is newer.": "PC-Spielstand ist neuer.", "Thor not connected": "Thor nicht verbunden",
   "Checking the saves …": "Prüfe die Spielstände …", "Couldn't read the saves": "Spielstände konnten nicht gelesen werden", "Open backups": "Backups öffnen", "Import save …": "Spielstand importieren …",
+  "Restore backup …": "Backup wiederherstellen …", "Restoring the backup …": "Backup wird wiederhergestellt …",
+  "With extra data": "Mit Zusatzdaten", "Made before an import": "Vor einem Import erstellt",
+  "Close the game on the PC first.": "Schließe zuerst das Spiel auf dem PC.",
+  "A memory card holds the saves of all games on it. The whole card is replaced.": "Eine Memory Card enthält die Spielstände aller Spiele darauf. Die ganze Karte wird ersetzt.",
   "Releases": "Releases", "Release page": "Release-Seite", "Mood": "Stimmung", "Log file": "Logdatei",
   // ---- Wi-Fi dialog, send over Wi-Fi, screenshots, compare, device picker
   "Use the Thor over Wi-Fi": "Den Thor über WLAN nutzen",
@@ -522,6 +526,13 @@ const DE_PATTERNS = [
   [/^Right now ThorBro only uses USB\.$/, () => "Im Moment nutzt ThorBro nur USB."],
   [/^last synced (.+)$/, (m) => `zuletzt abgeglichen ${m[1].replace("today", "heute").replace("yesterday", "gestern")}`],
   [/^never synced$/, () => "nie abgeglichen"],
+  // ---- restore backup
+  [/^Restore backup: (.+)$/, (m) => `Backup wiederherstellen: ${m[1]}`],
+  [/^Restore this backup on the (PC|Thor)\?$/, (m) => `Dieses Backup auf dem ${m[1]} wiederherstellen?`],
+  [/^The current save on the (PC|Thor) is backed up first, then the backup replaces it\.$/, (m) => `Der aktuelle Stand auf dem ${m[1]} wird zuerst gesichert, dann ersetzt ihn das Backup.`],
+  [/^⚠ (.+) is running on the Thor and will be closed\. Save in-game first!$/, (m) => `⚠ ${m[1]} läuft auf dem Thor und wird geschlossen. Speichere vorher im Spiel!`],
+  [/^Backup restored on the (PC|Thor)$/, (m) => `Backup auf dem ${m[1]} wiederhergestellt`],
+  [/^(\d+) files, (.+), last changed (.+)$/, (m) => `${m[1]} ${m[1] === "1" ? "Datei" : "Dateien"}, ${m[2]}, zuletzt geändert ${m[3]}`],
 ];
 
 const DE_VALUES = new Set(Object.values(DE));

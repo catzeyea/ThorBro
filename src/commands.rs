@@ -1256,6 +1256,18 @@ pub fn open_backups(name: String) -> CmdResult<bool> {
     util::open_in_os(&dir).map(|_| true)
 }
 
+/// The backups of a game, for "Restore backup …".
+#[tauri::command]
+pub async fn list_backups(name: String, connected: bool) -> CmdResult<saves::Backups> {
+    run_blocking(move || Ok(saves::list_backups(&name, &saves::get_game(&name)?, connected))).await
+}
+
+/// Writes the backup `id` back to its side. Returns the backup of the replaced state, if any.
+#[tauri::command]
+pub async fn restore_backup(name: String, id: String, stop_pkg: Option<String>) -> CmdResult<Option<String>> {
+    run_blocking(move || saves::restore_backup(&name, &saves::get_game(&name)?, &id, stop_pkg.as_deref())).await
+}
+
 /// Searches the Thor for save packages to import.
 #[tauri::command]
 pub async fn scan_thor_sources(name: String) -> CmdResult<Vec<saves::Cand>> {

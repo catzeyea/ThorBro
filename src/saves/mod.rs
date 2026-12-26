@@ -10,6 +10,7 @@
 //! - `ai`             – letting the `claude` CLI pick the right folders from the scan results
 //! - `transfer`       – copying folders between PC and Thor, backups, closing emulators
 //! - `sync`           – status, plan and the actual "continue on PC / Thor" sync
+//! - `restore`        – listing the backups of a game and writing one back
 //! - `import`         – importing a downloaded save (overall flow)
 //! - `import_package` – unpacking and cleaning an import package
 //! - `import_root`    – finding the folder inside the package that matches the game's save
@@ -26,6 +27,7 @@ mod import;
 mod ps2card;
 mod import_package;
 mod import_root;
+mod restore;
 mod scan;
 pub mod setup;
 mod snapshot;
@@ -36,6 +38,7 @@ pub mod wifi;
 pub use ai::{ai_pick, AiPick};
 pub use config::{backups_root, get_game, load_games, mark_synced, migrate_games, save_games, slug, state_dir, tag_games, GameCfg, Games};
 pub use import::{check_root, import_save, prepare_import, scan_thor_sources, Prepared, RootCheck};
+pub use restore::{list_backups, restore_backup, Backups};
 pub use scan::{scan_pc, scan_thor, Cand};
 pub(crate) use scan::thor_stats;
 pub use snapshot::{info, snapshot, SnapInfo};
