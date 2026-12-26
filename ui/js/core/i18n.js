@@ -173,7 +173,7 @@ const DE = {
   "A folder can't be put into itself": "Ein Ordner lässt sich nicht in sich selbst legen", "Nothing to undo": "Nichts rückgängig zu machen", "The folder is still loading": "Der Ordner wird noch geladen",
   "That's not an archive (zip, 7z, rar, tar …)": "Das ist kein Archiv (zip, 7z, rar, tar …)", "Careful": "Vorsicht",
   "This folder is already used as games folder": "Dieser Ordner ist schon ein Spieleordner", "Games folder removed": "Spieleordner entfernt",
-  "Stop using this games folder?": "Diesen Spieleordner nicht mehr verwenden?", "Add this as a games folder?": "Das als Spieleordner hinzufügen?",
+  "Stop using this games folder?": "Diesen Spieleordner nicht mehr verwenden?", "Choose another folder …": "Anderen Ordner wählen …", "Choose the games folder": "Spieleordner wählen", "Or type a Thor path": "Oder Thor-Pfad eingeben", "Add this as a games folder?": "Das als Spieleordner hinzufügen?",
   "Enter username and password": "Gib Benutzername und Passwort ein", "Login works and is saved in the keychain": "Login funktioniert und ist im Schlüsselbund gespeichert",
   "Sunshine restarted": "Sunshine neu gestartet", "The PIN has 4 digits; Moonlight shows it on the Thor": "Die PIN hat 4 Stellen; Moonlight zeigt sie auf dem Thor",
   "Tap the PC in Moonlight first": "Tippe zuerst in Moonlight auf den PC", "Paired. Moonlight on the Thor can now stream from this PC.": "Gekoppelt. Moonlight auf dem Thor kann jetzt von diesem PC streamen.",
