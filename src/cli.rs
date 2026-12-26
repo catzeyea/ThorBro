@@ -131,11 +131,18 @@ fn cli_list() -> i32 {
     0
 }
 
-/// `thorbro status <game>`: compares both sides.
+/// `thorbro status <game>`: compares both sides. Without a Thor only the PC side is shown and the
+/// exit code is 1, since nothing can be said about which side is newer.
 fn cli_status(query: &str) -> i32 {
     let Some(name) = pick_game(query) else { return 1 };
+    let device = adb::device_status();
     // `unwrap()` is fine here: `pick_game` only returns names that exist in the config.
-    let status = saves::status(&saves::get_game(&name).unwrap(), adb::device_status().connected);
+    let status = saves::status(&saves::get_game(&name).unwrap(), device.connected);
+    if !device.connected {
+        println!("{name}\n  PC:   {}", status.pc.summary);
+        eprintln!("✗ {}", device.message);
+        return 1;
+    }
     println!("{name}\n  PC:   {}\n  Thor: {}", status.pc.summary, status.thor.summary);
     if status.same {
         println!("✓ In sync.");
@@ -143,6 +150,8 @@ fn cli_status(query: &str) -> i32 {
         println!("→ PC is newer.");
     } else if status.thor.newest > status.pc.newest {
         println!("→ Thor is newer.");
+    } else if status.pc.files > 0 && status.thor.files > 0 {
+        println!("⚠ Different, but same age.");
     }
     0
 }
