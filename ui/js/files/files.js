@@ -175,15 +175,15 @@ async function setGamesFolder(openFolderOnly = false) {
     return false;
   }
   const choice = await dialog({
-    title: "Use this as games folder?",
+    title: "Add this as a games folder?",
     html: true,
-    body: `<p><b>${esc(path)}</b></p><p class="dim">It should contain one folder per system (e.g. snes, psx, Wii).
+    body: `<p><b>${esc(path)}</b></p><p class="dim">It should contain one folder per system (e.g. snes, psx, Wii). Your other games folders stay; you can have several (e.g. ROMs and native games).
       Not the right one? Cancel, open or select the right folder in the list and press “Set games folder” again.</p>`,
     buttons: [["Cancel", null, ""], ["Use this folder", "ok", "primary"]],
   });
   if (choice !== "ok") return false;
   await call("add_library", { path }); // → commands::add_library (stored in settings.json)
-  toast(`Games folder set: ${path}`);
+  toast(`Games folder added: ${path}`);
   await loadPlaces(false);
   return true;
 }
