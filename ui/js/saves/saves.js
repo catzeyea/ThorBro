@@ -155,6 +155,7 @@ class GameCard {
     } else {
       items.push(["Search folders again", () => addWizard(this.name)]);
     }
+    items.push(["Restore backup …", () => restoreBackup(this)]);
     // → commands::open_backups (false = no backup folder yet)
     items.push(["Open backups", async () => { if (!(await call("open_backups", { name: this.name }))) toast("No backups for this game yet"); }]);
     items.push(["Remove from list", () => this.confirmRemove()]);
@@ -287,6 +288,63 @@ async function showCardGames(card) {
     return `<b>${label}</b> <span class="dim">(${c.saves.length})</span><ul class="card-diff">${rows.join("")}</ul>`;
   };
   dialog({ title: `${card.title}: games on the card`, html: true, body: `${side("PC", cards.pc)}<br>${side("Thor", cards.thor)}` });
+}
+
+// ---------------------------------------------------------------- Restore
+
+/** "Restore backup …": pick a backup, confirm, write it back to the side it came from. */
+async function restoreBackup(card) {
+  // → commands::list_backups → saves::list_backups
+  const list = () => call("list_backups", { name: card.name, connected: !!S.connected });
+  let info = await list().catch(() => null);
+  if (!info) return;
+  if (!info.backups.length) return toast("No backups for this game yet");
+  const backup = await pickBackup(card, info.backups);
+  if (!backup) return;
+  const thor = backup.side === "thor";
+  const side = thor ? "Thor" : "PC";
+  if (thor && !S.connected) return toast("Thor is not connected", true);
+  info = await list().catch(() => null); // the emulator may have been started meanwhile
+  if (!info) return;
+  if (thor && info.blocked) return dialog({ title: "Can't write to this emulator yet", body: info.blocked });
+  const stopPkg = thor ? info.running_pkg : null;
+  let body = `<p>${esc(backup.time)} · ${side}</p><p>The current save on the ${side} is backed up first, then the backup replaces it.</p>`;
+  if (!thor) body += "<p>Close the game on the PC first.</p>";
+  if (stopPkg) body += `<p>⚠ ${esc(stopPkg)} is running on the Thor and will be closed. Save in-game first!</p>`;
+  if ([card.cfg.pc, card.cfg.thor].some((path) => path && path.toLowerCase().endsWith(".ps2"))) body += "<p>A memory card holds the saves of all games on it. The whole card is replaced.</p>";
+  const choice = await dialog({
+    title: `Restore this backup on the ${side}?`, html: true, body,
+    buttons: [["Cancel", null, ""], ["Restore", "restore", "danger solid"]],
+  });
+  if (choice !== "restore") return;
+  card.busy(true);
+  card.set("Restoring the backup …", "dim");
+  try {
+    // → commands::restore_backup → saves::restore_backup (backup, write, verify)
+    await call("restore_backup", { name: card.name, id: backup.id, stopPkg }, true);
+    toast(`Backup restored on the ${side}`);
+  } catch (e) {
+    dialog({ title: "Something went wrong", body: String(e) });
+  }
+  card.busy(false);
+  card.refresh();
+}
+
+/** The list of backups, newest first. Resolves with the clicked one, or null. */
+function pickBackup(card, backups) {
+  return modal((box, close) => {
+    box.append(el(`<div class="modal-head"><h2>${esc(`Restore backup: ${card.title}`)}</h2></div>`));
+    const body = el(`<div class="modal-body"><div class="pick-list"></div></div>`);
+    for (const backup of backups) {
+      const item = el(`<div class="pick-item" tabindex="0"><div class="t">${esc(backup.time)} · ${backup.side === "thor" ? "Thor" : "PC"}</div>
+        <div class="s"><div>${esc(backup.summary)}</div>${backup.extdata ? "<div>With extra data</div>" : ""}${backup.before_import ? "<div>Made before an import</div>" : ""}</div></div>`);
+      item.onclick = () => close(backup);
+      item.onkeydown = (e) => { if (e.key === "Enter") close(backup); };
+      body.firstElementChild.append(item);
+    }
+    box.append(body);
+    box.append(buildPickerFoot(null, close));
+  }, { wide: true });
 }
 
 // ---------------------------------------------------------------- Sync

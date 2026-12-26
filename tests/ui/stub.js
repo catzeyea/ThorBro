@@ -295,6 +295,9 @@
     game_status: ({ name }) => JSON.parse(JSON.stringify(H.status[name] || H.defaultStatus)),
     plan_sync: ({ name, target }) => ({ ...JSON.parse(JSON.stringify(H.plan[name] || {})), target }),
     run_sync: () => null,
+    // Restore backup (saves/restore.rs): tests fill H.backups[name].
+    list_backups: ({ name }) => JSON.parse(JSON.stringify((H.backups || {})[name] || { backups: [], running_pkg: null, blocked: null })),
+    restore_backup: () => null,
     peek: ({ path }) => ({ exists: true, files: 3, newest: now, newest_text: "x", summary: "3 files", names: [path] }),
     browse_emulator: () => JSON.parse(JSON.stringify(H.browse)),
     scan_pc_for: () => JSON.parse(JSON.stringify(H.pcCands)),

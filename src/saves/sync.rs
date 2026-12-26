@@ -243,7 +243,7 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
 }
 
 /// Does the folder exist on `side`?
-fn folder_exists(side: &str, path: &str) -> bool {
+pub(super) fn folder_exists(side: &str, path: &str) -> bool {
     if side == "pc" {
         Path::new(path).is_dir()
     } else {

@@ -58,14 +58,23 @@ pub fn backup_dir(game: &str) -> Result<(PathBuf, String), String> {
 /// so alphabetical order is chronological order. Folders with the same timestamp
 /// (`<stamp>-thor` and its `<stamp>-thor-extdata`) count as one backup and go together.
 pub fn prune_backups(dir: &Path) {
+    prune_backups_keeping(dir, None);
+}
+
+/// `prune_backups` that never deletes the backup with the timestamp `keep` (the one being
+/// restored); it still counts towards the limit, so the next oldest goes instead.
+pub fn prune_backups_keeping(dir: &Path, keep: Option<&str>) {
     let Ok(read_dir) = fs::read_dir(dir) else { return };
     let mut entries: Vec<PathBuf> = read_dir.flatten().map(|entry| entry.path()).collect();
     entries.sort();
     let stamp = |path: &PathBuf| backup_stamp(&path.file_name().unwrap_or_default().to_string_lossy());
     let mut stamps: Vec<String> = entries.iter().map(stamp).collect();
     stamps.dedup();
-    if stamps.len() > KEEP_BACKUPS {
-        let oldest = &stamps[..stamps.len() - KEEP_BACKUPS];
+    let total = stamps.len();
+    stamps.retain(|stamp| Some(stamp.as_str()) != keep);
+    let limit = KEEP_BACKUPS - (total - stamps.len());
+    if stamps.len() > limit {
+        let oldest = &stamps[..stamps.len() - limit];
         for old in entries.iter().filter(|path| oldest.contains(&stamp(path))) {
             let _ = fs::remove_dir_all(old);
         }

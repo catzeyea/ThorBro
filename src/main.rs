@@ -182,6 +182,8 @@ fn main() {
             commands::set_save_folder,
             commands::scan_pc_for,
             commands::open_backups,
+            commands::list_backups,
+            commands::restore_backup,
             commands::scan_thor_sources,
             commands::prepare_import,
             commands::check_root,
