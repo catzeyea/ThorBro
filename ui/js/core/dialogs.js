@@ -144,7 +144,7 @@ function renderPickList(list, cands, filterText, entry, pick) {
   for (const cand of shown) {
     const item = el(`<div class="pick-item"><div class="t"></div><div class="s"></div></div>`);
     item.querySelector(".t").textContent = basename(cand.path) || cand.path;
-    item.querySelector(".s").textContent = `${cand.when ? cand.when + " · " : ""}${cand.files} files ${cand.note || ""}\n${cand.path}`;
+    item.querySelector(".s").textContent = `${cand.files == null ? "" : `${cand.when ? cand.when + " · " : ""}${cand.files} files ${cand.note || ""}\n`}${cand.path}`;
     item.onclick = () => pick(cand.path);
     list.append(item);
   }

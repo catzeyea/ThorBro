@@ -174,16 +174,29 @@ async function setGamesFolder(openFolderOnly = false) {
     await loadPlaces(false);
     return false;
   }
-  const choice = await dialog({
-    title: "Use this as games folder?",
-    html: true,
-    body: `<p><b>${esc(path)}</b></p><p class="dim">It should contain one folder per system (e.g. snes, psx, Wii).
-      Not the right one? Cancel, open or select the right folder in the list and press “Set games folder” again.</p>`,
-    buttons: [["Cancel", null, ""], ["Use this folder", "ok", "primary"]],
-  });
-  if (choice !== "ok") return false;
-  await call("add_library", { path }); // → commands::add_library (stored in settings.json)
-  toast(`Games folder set: ${path}`);
+  let chosen = path;
+  for (;;) {
+    const choice = await dialog({
+      title: "Add this as a games folder?",
+      html: true,
+      body: `<p><b>${esc(chosen)}</b></p><p class="dim">It should contain one folder per system (e.g. snes, psx, Wii). Your other games folders stay; you can have several (e.g. ROMs and native games).</p>`,
+      buttons: [["Cancel", null, ""], ["Choose another folder …", "other", ""], ["Use this folder", "ok", "primary"]],
+    });
+    if (choice === "ok") break;
+    if (choice !== "other") return false;
+    // Folders next to the open one: the open folder, its parent and its sub folders.
+    const dirs = (S.shown || []).filter((item) => item.dir).map((item) => joinPath(S.cwd, item.name));
+    const parent = S.cwd.replace(/\/[^/]+$/, "");
+    const cands = [S.cwd, ...(parent && parent !== S.cwd ? [parent] : []), ...dirs].map((p) => ({ path: p, files: null, when: "", note: "" }));
+    const picked = await folderPicker("Choose the games folder", cands, { entryTitle: "Or type a Thor path" });
+    if (picked && picked.path) {
+      chosen = picked.path;
+      if (libAt(chosen)) { toast("This folder is already used as games folder"); return false; }
+    }
+  }
+  const path2 = chosen;
+  await call("add_library", { path: path2 }); // → commands::add_library (stored in settings.json)
+  toast(`Games folder added: ${path2}`);
   await loadPlaces(false);
   return true;
 }
