@@ -138,6 +138,17 @@ fn game_snapshot(side: &str, path: Option<&str>) -> Option<Snap> {
     Some(snap)
 }
 
+/// The target's snapshot as far as the check after copying may compare it with the source: if
+/// the source has no extdata folder, the target's extdata was left alone and is dropped here.
+fn comparable_after_copy(mut after: Option<Snap>, source_has_extdata: bool) -> Option<Snap> {
+    if !source_has_extdata {
+        if let Some(files) = &mut after {
+            files.retain(|rel, _| !rel.starts_with(extdata::SNAP_PREFIX));
+        }
+    }
+    after
+}
+
 /// True if the snapshot is missing or contains no files.
 fn is_missing_or_empty(snap: &Option<Snap>) -> bool {
     snap.as_ref().is_none_or(|files| files.is_empty())
@@ -225,16 +236,15 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
     }
     // 3DS extdata travels with the save, but only if the source has some: a target's extdata is
     // never removed just because the other side has none (the game may simply not use any).
-    if let (Some(src_folder), Some(dst_folder)) = (extdata_folder(source_path), extdata_folder(target_path)) {
-        if folder_exists(source_side, &src_folder) {
-            if target == "pc" {
-                copy_thor_to_pc(&src_folder, &dst_folder, &format!("{timestamp}-extdata"))?;
-            } else {
-                copy_pc_to_thor(&src_folder, &dst_folder)?;
-            }
+    let src_extdata = extdata_folder(source_path).filter(|folder| folder_exists(source_side, folder));
+    if let (Some(src_folder), Some(dst_folder)) = (&src_extdata, extdata_folder(target_path)) {
+        if target == "pc" {
+            copy_thor_to_pc(src_folder, &dst_folder, &format!("{timestamp}-extdata"))?;
+        } else {
+            copy_pc_to_thor(src_folder, &dst_folder)?;
         }
     }
-    let after = game_snapshot(target, Some(target_path));
+    let after = comparable_after_copy(game_snapshot(target, Some(target_path)), src_extdata.is_some());
     if !same(&src, &after) {
         let backup_location = backup_path.clone().unwrap_or_else(|| backup_folder.to_string_lossy().into_owned());
         return Err(format!("The files don't match after copying!\nBackup is in {backup_location}"));
@@ -281,6 +291,27 @@ fn copy_pc_to_thor(pc_path: &str, thor_path: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn snap_with(keys: &[&str]) -> Option<Snap> {
+        Some(keys.iter().map(|key| (key.to_string(), ("hash".to_string(), 0.0, 1))).collect())
+    }
+
+    #[test]
+    fn target_only_extdata_is_ignored_if_the_source_has_none() {
+        let src = snap_with(&["main"]);
+        let after = comparable_after_copy(snap_with(&["[extdata]/photo.bin", "main"]), false);
+        assert!(same(&src, &after));
+        // A missing target stays missing.
+        assert!(comparable_after_copy(None, false).is_none());
+    }
+
+    #[test]
+    fn extdata_is_still_checked_if_the_source_has_some() {
+        let src = snap_with(&["[extdata]/photo.bin", "main"]);
+        assert!(same(&src, &comparable_after_copy(src.clone(), true)));
+        let extra = snap_with(&["[extdata]/old.bin", "[extdata]/photo.bin", "main"]);
+        assert!(!same(&src, &comparable_after_copy(extra, true)));
+    }
 
     #[test]
     fn pc_snapshot_includes_the_3ds_extdata() {
