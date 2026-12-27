@@ -42,6 +42,7 @@ async function watchSaves() {
       const d = syncAllDecision(card, st); // all.js
       if (d.kind === "conflict") counts.conflict++;
       else if (d.kind === "copy") counts[d.target === "pc" ? "thor" : "pc"]++; // target = the side that gets overwritten
+      else if (d.kind === "setup") counts.thor++; // newer on the Thor, only the PC folder is still missing
     }
     WATCH.result = counts;
   } finally {

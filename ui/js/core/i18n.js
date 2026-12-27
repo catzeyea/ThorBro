@@ -112,6 +112,7 @@ const DE = {
   "Checking what will happen …": "Prüfe, was passieren wird …", "In sync": "Abgeglichen", "Only on the Thor": "Nur auf dem Thor", "Only on the PC": "Nur auf dem PC",
   "Thor save is newer": "Thor-Spielstand ist neuer", "PC save is newer": "PC-Spielstand ist neuer", "No save on either side": "Auf keiner Seite ein Spielstand",
   "Different, but the same age: decide for yourself": "Unterschiedlich, aber gleich alt: entscheide selbst",
+  "Use “Continue on PC” once to choose the PC folder": "Erst einmal „Auf dem PC weiterspielen“ nutzen, um den PC-Ordner zu wählen",
   "Back up and restore the Thor setup": "Thor-Setup sichern und wiederherstellen", "Back up": "Sichern", "Restore": "Wiederherstellen", "Create backup": "Backup erstellen",
   "Looking at the Thor …": "Schaue auf dem Thor nach …", "Tick what to include.": "Hake an, was dabei sein soll.", "No backups yet.": "Noch keine Backups.",
   "Preview restore": "Wiederherstellung ansehen", "Choose another backup file …": "Andere Backup-Datei wählen …", "Restore ticked": "Angehakte wiederherstellen",

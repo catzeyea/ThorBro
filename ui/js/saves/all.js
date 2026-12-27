@@ -7,7 +7,8 @@
 /**
  * What to do for one game from its status. `target` is the side that gets overwritten
  * ("pc" / "thor"), or null when there is nothing to do or the user has to decide.
- * `kind`: "same" | "copy" | "conflict" | "none" | "blocked".
+ * `kind`: "same" | "copy" | "conflict" | "none" | "blocked" | "setup".
+ * "setup": the Thor side should go to the PC, but no PC folder is chosen yet.
  */
 function syncAllDecision(card, status) {
   const pcFiles = status.pc.files, thorFiles = status.thor.files;
@@ -20,6 +21,8 @@ function syncAllDecision(card, status) {
   else if (status.pc.newest === status.thor.newest) return { kind: "conflict", target: null, note: "Different, but the same age: decide for yourself" };
   else if (status.thor.newest > status.pc.newest) { target = "pc"; note = "Thor save is newer"; }
   else { target = "thor"; note = "PC save is newer"; }
+  // run_sync needs both folders; the PC one is only asked for by "Continue on PC".
+  if (target === "pc" && !card.cfg.pc) return { kind: "setup", target: null, note: "Use “Continue on PC” once to choose the PC folder" };
   if (target === "thor" && card.blocked) return { kind: "blocked", target: null, note: `Can't be written to the Thor: ${card.blocked}` };
   return { kind: "copy", target, note };
 }
@@ -57,7 +60,7 @@ async function openSyncAll() {
         catch (e) { rows.push(syncAllRow(card, { kind: "error", target: null, note: `Couldn't read: ${e}` }, updateFoot, list)); continue; }
         rows.push(syncAllRow(card, syncAllDecision(card, st), updateFoot, list));
       }
-      status.textContent = rows.some((r) => r.decision.kind === "copy" || r.decision.kind === "conflict")
+      status.textContent = rows.some((r) => ["copy", "conflict", "setup"].includes(r.decision.kind))
         ? "" : "Everything is in sync.";
       updateFoot();
     })();
@@ -145,7 +148,7 @@ function syncAllRow(card, decision, onChange, list) {
   select.value = decision.kind === "copy" ? decision.target : "skip";
   select.disabled = !canChoose;
   if (decision.kind === "conflict") row.classList.add("conflict");
-  if (decision.kind === "blocked" || decision.kind === "error") row.classList.add("warn");
+  if (["blocked", "error", "setup"].includes(decision.kind)) row.classList.add("warn");
   if (decision.kind === "same") row.classList.add("same");
   select.onchange = onChange;
   list.append(row);
