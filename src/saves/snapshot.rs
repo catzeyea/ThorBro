@@ -24,6 +24,9 @@ const THOR_SNAPSHOT_SEPARATOR: &str = "===\n";
 /// Printed by the Thor snapshot script if the folder doesn't exist.
 const THOR_MISSING_MARKER: &str = "NOPE";
 
+/// Last line of the Thor snapshot script; missing if the output was cut off.
+const THOR_END_MARKER: &str = "END-OF-SNAPSHOT";
+
 /// Key of the only entry in the snapshot of a single save *file* (melonDS `.sav`, a PS2 memory
 /// card). The same on PC and Thor, so both compare even if the files are named differently.
 pub const FILE_KEY: &str = "(save file)";
@@ -64,24 +67,55 @@ pub fn pc_snapshot(path: Option<&str>) -> Option<Snap> {
 
 /// Snapshot of a folder on the Thor. `None` if `path` is `None` or the folder doesn't exist.
 ///
-/// The script prints `md5sum` lines, a separator, then `stat` lines (`mtime size name`).
-/// Private app folders are handled transparently via `run-as` (see `adb::tcmd`).
-///
 /// Note: if adb itself fails, the output is empty and the result is an *empty* snapshot,
-/// not `None`.
+/// not `None`. Use `try_thor_snapshot` wherever that difference matters.
 pub fn thor_snapshot(path: Option<&str>) -> Option<Snap> {
-    let path = path?;
-    let quoted = shell_quote(path);
-    let script = format!(
-        "if [ -f {quoted} ]; then echo FILE; md5sum {quoted}; echo ===; stat -c '%Y %s %n' {quoted}; exit 0; fi; \
-         cd {quoted} 2>/dev/null || {{ echo NOPE; exit 0; }}; find . -type f -exec md5sum {{}} + 2>/dev/null; \
-         echo ===; find . -type f -exec stat -c '%Y %s %n' {{}} + 2>/dev/null"
-    );
-    let output = sh(&tcmd(path, &script)).stdout;
+    let output = run_thor_snapshot_script(path?);
     if output.trim() == THOR_MISSING_MARKER {
         return None;
     }
     Some(parse_thor_output(&output))
+}
+
+/// Like `thor_snapshot`, but an error if the Thor couldn't be read completely.
+pub fn try_thor_snapshot(path: Option<&str>) -> Result<Option<Snap>, String> {
+    let Some(path) = path else { return Ok(None) };
+    check_thor_output(&run_thor_snapshot_script(path))
+}
+
+/// The script prints `md5sum` lines, a separator, `stat` lines (`mtime size name`) and an end
+/// marker. Private app folders are handled transparently via `run-as` (see `adb::tcmd`).
+fn run_thor_snapshot_script(path: &str) -> String {
+    let quoted = shell_quote(path);
+    let end = THOR_END_MARKER;
+    let script = format!(
+        "if [ -f {quoted} ]; then echo FILE; md5sum {quoted}; echo ===; stat -c '%Y %s %n' {quoted}; echo {end}; exit 0; fi; \
+         cd {quoted} 2>/dev/null || {{ echo NOPE; exit 0; }}; find . -type f -exec md5sum {{}} + 2>/dev/null; \
+         echo ===; find . -type f -exec stat -c '%Y %s %n' {{}} + 2>/dev/null; echo {end}"
+    );
+    sh(&tcmd(path, &script)).stdout
+}
+
+/// Parses the script output, rejecting output that is cut off (no end marker) or where not
+/// every file has both an `md5sum` and a `stat` line.
+fn check_thor_output(output: &str) -> Result<Option<Snap>, String> {
+    if output.trim() == THOR_MISSING_MARKER {
+        return Ok(None);
+    }
+    let incomplete = || "Couldn't read the save on the Thor completely. Check the connection and try again.".to_string();
+    let body = output.trim_end().strip_suffix(THOR_END_MARKER).ok_or_else(incomplete)?;
+    let (is_file, lines) = match body.strip_prefix(THOR_FILE_MARKER) {
+        Some(rest) => (true, rest),
+        None => (false, body),
+    };
+    let (md5_lines, stat_lines) = lines.split_once(THOR_SNAPSHOT_SEPARATOR).ok_or_else(incomplete)?;
+    let metadata = parse_thor_stat_lines(stat_lines);
+    let hashed = parse_thor_md5_lines(md5_lines, &metadata);
+    let complete = hashed.len() == metadata.len() && hashed.keys().all(|name| metadata.contains_key(name));
+    if !complete || (is_file && hashed.len() != 1) {
+        return Err(incomplete());
+    }
+    Ok(Some(parse_thor_output(body)))
 }
 
 /// Parses the output of the Thor snapshot script (folder or, after `FILE`, a single file).
@@ -218,6 +252,36 @@ mod tests {
         assert_eq!(snap[FILE_KEY], ("0123456789abcdef0123456789abcdef".to_string(), 1_700_000_000.0, 524_288));
         let folder = "0123456789abcdef0123456789abcdef  ./a/b.bin\n===\n5 7 ./a/b.bin\n";
         assert_eq!(parse_thor_output(folder).keys().collect::<Vec<_>>(), ["a/b.bin"]);
+    }
+
+    #[test]
+    fn complete_thor_output_is_accepted() {
+        let folder = "0123456789abcdef0123456789abcdef  ./a/b.bin\n===\n5 7 ./a/b.bin\nEND-OF-SNAPSHOT\n";
+        assert_eq!(check_thor_output(folder).unwrap().unwrap().keys().collect::<Vec<_>>(), ["a/b.bin"]);
+        let file = "FILE\n0123456789abcdef0123456789abcdef  /x/a.sav\n===\n5 7 /x/a.sav\nEND-OF-SNAPSHOT\n";
+        assert_eq!(check_thor_output(file).unwrap().unwrap().keys().collect::<Vec<_>>(), [FILE_KEY]);
+        assert!(check_thor_output("===\nEND-OF-SNAPSHOT\n").unwrap().unwrap().is_empty());
+        assert!(check_thor_output("NOPE\n").unwrap().is_none());
+    }
+
+    #[test]
+    fn cut_off_thor_output_is_an_error() {
+        let hash = "0123456789abcdef0123456789abcdef";
+        assert!(check_thor_output("").is_err());
+        assert!(check_thor_output(&format!("{hash}  ./a\n")).is_err());
+        assert!(check_thor_output(&format!("{hash}  ./a\n===\n5 7 ./a\n")).is_err());
+        assert!(check_thor_output("FILE\n").is_err());
+    }
+
+    #[test]
+    fn incomplete_thor_output_is_an_error() {
+        let hash = "0123456789abcdef0123456789abcdef";
+        // `md5sum` failed for one file.
+        assert!(check_thor_output(&format!("{hash}  ./a\n===\n5 7 ./a\n5 7 ./b\nEND-OF-SNAPSHOT\n")).is_err());
+        // `stat` line missing.
+        assert!(check_thor_output(&format!("{hash}  ./a\n===\nEND-OF-SNAPSHOT\n")).is_err());
+        // A single save file that couldn't be read at all.
+        assert!(check_thor_output("FILE\n===\nEND-OF-SNAPSHOT\n").is_err());
     }
 
     #[test]

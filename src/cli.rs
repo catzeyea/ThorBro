@@ -137,7 +137,13 @@ fn cli_status(query: &str) -> i32 {
     let Some(name) = pick_game(query) else { return 1 };
     let device = adb::device_status();
     // `unwrap()` is fine here: `pick_game` only returns names that exist in the config.
-    let status = saves::status(&saves::get_game(&name).unwrap(), device.connected);
+    let status = match saves::status(&saves::get_game(&name).unwrap(), device.connected) {
+        Ok(status) => status,
+        Err(e) => {
+            eprintln!("✗ {e}");
+            return 1;
+        }
+    };
     if !device.connected {
         println!("{name}\n  PC:   {}", status.pc.summary);
         eprintln!("✗ {}", device.message);
@@ -166,7 +172,13 @@ fn cli_sync(target: &str, query: &str) -> i32 {
     }
     let cfg = saves::get_game(&name).unwrap();
     println!("Reading both sides …");
-    let plan = saves::plan_sync(&cfg, target);
+    let plan = match saves::plan_sync(&cfg, target) {
+        Ok(plan) => plan,
+        Err(e) => {
+            eprintln!("✗ {e}");
+            return 1;
+        }
+    };
     println!(
         "{name}: {} → {}\n  Source: {}\n  Target: {}",
         plan.src_name, plan.dst_name, plan.src.summary, plan.dst.summary

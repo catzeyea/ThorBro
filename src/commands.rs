@@ -941,13 +941,13 @@ pub fn games() -> saves::Games {
 /// Save state of both sides for one game card.
 #[tauri::command]
 pub async fn game_status(name: String, connected: bool) -> CmdResult<saves::Status> {
-    run_blocking(move || Ok(saves::status(&saves::get_game(&name)?, connected))).await
+    run_blocking(move || saves::status(&saves::get_game(&name)?, connected)).await
 }
 
 /// What a sync towards `target` (`"pc"` / `"thor"`) would do.
 #[tauri::command]
 pub async fn plan_sync(name: String, target: String) -> CmdResult<saves::Plan> {
-    run_blocking(move || Ok(saves::plan_sync(&saves::get_game(&name)?, &target))).await
+    run_blocking(move || saves::plan_sync(&saves::get_game(&name)?, &target)).await
 }
 
 /// Both PS2 memory cards of entry `name` (PC and, if connected, Thor) with the games on them.

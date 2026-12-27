@@ -11,7 +11,7 @@ use super::config::{state_dir, GameCfg};
 use super::extdata::{self, extdata_folder};
 use super::ps2card;
 use super::side_label;
-use super::snapshot::{info, newest, pc_snapshot, same, thor_snapshot, Snap, SnapInfo};
+use super::snapshot::{info, newest, pc_snapshot, same, thor_snapshot, try_thor_snapshot, Snap, SnapInfo};
 use super::transfer::{backup_dir, backup_side, ensure_thor_parent, is_file_on, is_running, prune_backups, pull_dir, pull_file, push_dir, push_file, stop_thor_pkg};
 use crate::{adb, emulators, util};
 use serde::Serialize;
@@ -27,11 +27,12 @@ pub struct Status {
 }
 
 /// Compares PC and Thor. Without a connected Thor, the Thor side is reported as missing.
-pub fn status(cfg: &GameCfg, connected: bool) -> Status {
+/// An error if the Thor is connected but its save couldn't be read.
+pub fn status(cfg: &GameCfg, connected: bool) -> Result<Status, String> {
     // `as_deref()` turns `Option<String>` into `Option<&str>` (borrows the text instead of copying it).
-    let pc = game_snapshot("pc", cfg.pc.as_deref());
-    let thor = if connected { game_snapshot("thor", cfg.thor.as_deref()) } else { None };
-    Status { same: same(&pc, &thor), pc: info(&pc), thor: info(&thor) }
+    let pc = game_snapshot("pc", cfg.pc.as_deref())?;
+    let thor = if connected { game_snapshot("thor", cfg.thor.as_deref())? } else { None };
+    Ok(Status { same: same(&pc, &thor), pc: info(&pc), thor: info(&thor) })
 }
 
 /// What a sync towards `target` would do. Shown to the user before `run_sync`.
@@ -118,24 +119,24 @@ pub fn thor_write_block(cfg: &GameCfg) -> Option<String> {
 }
 
 /// Snapshots of both sides as `(source, destination)` for a sync towards `target`.
-fn snaps_for(cfg: &GameCfg, target: &str) -> (Option<Snap>, Option<Snap>) {
-    let pc = game_snapshot("pc", cfg.pc.as_deref());
-    let thor = game_snapshot("thor", cfg.thor.as_deref());
-    if target == "pc" { (thor, pc) } else { (pc, thor) }
+fn snaps_for(cfg: &GameCfg, target: &str) -> Result<(Option<Snap>, Option<Snap>), String> {
+    let pc = game_snapshot("pc", cfg.pc.as_deref())?;
+    let thor = game_snapshot("thor", cfg.thor.as_deref())?;
+    Ok(if target == "pc" { (thor, pc) } else { (pc, thor) })
 }
 
 /// Snapshot of one side's save folder, plus the files of its 3DS extdata folder (keys prefixed
 /// with `extdata::SNAP_PREFIX`), so status, plan and the check after copying cover both.
 /// `None` if the save folder doesn't exist; a missing extdata folder adds nothing.
-fn game_snapshot(side: &str, path: Option<&str>) -> Option<Snap> {
-    let snap_of = |p: Option<&str>| if side == "pc" { pc_snapshot(p) } else { thor_snapshot(p) };
-    let mut snap = snap_of(path)?;
-    if let Some(extra) = path.and_then(extdata_folder).and_then(|folder| snap_of(Some(&folder))) {
-        for (rel, fingerprint) in extra {
+fn game_snapshot(side: &str, path: Option<&str>) -> Result<Option<Snap>, String> {
+    let snap_of = |p: Option<&str>| if side == "pc" { Ok(pc_snapshot(p)) } else { try_thor_snapshot(p) };
+    let Some(mut snap) = snap_of(path)? else { return Ok(None) };
+    if let Some(folder) = path.and_then(extdata_folder) {
+        for (rel, fingerprint) in snap_of(Some(&folder))?.unwrap_or_default() {
             snap.insert(format!("{}{rel}", extdata::SNAP_PREFIX), fingerprint);
         }
     }
-    Some(snap)
+    Ok(Some(snap))
 }
 
 /// The target's snapshot as far as the check after copying may compare it with the source: if
@@ -155,10 +156,10 @@ fn is_missing_or_empty(snap: &Option<Snap>) -> bool {
 }
 
 /// Plans a sync towards `target` (`"pc"` or `"thor"`).
-pub fn plan_sync(cfg: &GameCfg, target: &str) -> Plan {
-    let (src, dst) = snaps_for(cfg, target);
+pub fn plan_sync(cfg: &GameCfg, target: &str) -> Result<Plan, String> {
+    let (src, dst) = snaps_for(cfg, target)?;
     let source_side = if target == "pc" { "thor" } else { "pc" };
-    Plan {
+    Ok(Plan {
         target: target.into(),
         src_name: side_label(source_side).into(),
         dst_name: side_label(target).into(),
@@ -170,7 +171,7 @@ pub fn plan_sync(cfg: &GameCfg, target: &str) -> Plan {
         card: if is_missing_or_empty(&src) { None } else { card_plan(cfg, target) },
         src: info(&src),
         dst: info(&dst),
-    }
+    })
 }
 
 /// Syncs towards `target`: back up the target, copy, verify.
@@ -190,7 +191,7 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
     if let Some(pkg) = stop_pkg {
         stop_thor_pkg(pkg);
     }
-    let (src, dst) = snaps_for(cfg, target);
+    let (src, dst) = snaps_for(cfg, target)?;
     if is_missing_or_empty(&src) {
         return Err("There's no save on the source side.".into());
     }
@@ -202,15 +203,21 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
         }
     }
 
+    let source_side = if target == "pc" { "thor" } else { "pc" };
+    let source_path = if target == "pc" { &thor_path } else { &pc_path };
+    let target_path = if target == "pc" { &pc_path } else { &thor_path };
+    // Both extdata folders are looked up before anything is copied, so a read error stops here.
+    let src_extdata = existing_extdata(source_side, source_path)?;
+    let dst_extdata = existing_extdata(target, target_path)?;
+
     let (backup_folder, timestamp) = backup_dir(game)?;
     let backup_path = if dst.is_some() {
         let side = if target == "pc" { "pc" } else { "thor" };
-        let target_path = if target == "pc" { &pc_path } else { &thor_path };
         let backup = backup_folder.join(format!("{timestamp}-{side}"));
         backup_side(side, target_path, &backup)?;
-        if let Some(folder) = extdata_folder(target_path).filter(|folder| folder_exists(side, folder)) {
+        if let Some(folder) = &dst_extdata {
             let name = extdata::backup_name(&format!("{timestamp}-{side}"));
-            backup_side(side, &folder, &backup_folder.join(name))?;
+            backup_side(side, folder, &backup_folder.join(name))?;
         }
         prune_backups(&backup_folder);
         Some(backup.to_string_lossy().into_owned())
@@ -218,9 +225,6 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
         None
     };
 
-    let source_side = if target == "pc" { "thor" } else { "pc" };
-    let source_path = if target == "pc" { &thor_path } else { &pc_path };
-    let target_path = if target == "pc" { &pc_path } else { &thor_path };
     // A single save file (melonDS, PS2 memory card) replaces the target file as a whole.
     if is_file_on(source_side, source_path) {
         if target == "pc" {
@@ -236,7 +240,6 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
     }
     // 3DS extdata travels with the save, but only if the source has some: a target's extdata is
     // never removed just because the other side has none (the game may simply not use any).
-    let src_extdata = extdata_folder(source_path).filter(|folder| folder_exists(source_side, folder));
     if let (Some(src_folder), Some(dst_folder)) = (&src_extdata, extdata_folder(target_path)) {
         if target == "pc" {
             copy_thor_to_pc(src_folder, &dst_folder, &format!("{timestamp}-extdata"))?;
@@ -244,12 +247,19 @@ pub fn run_sync(game: &str, cfg: &GameCfg, target: &str, stop_pkg: Option<&str>)
             copy_pc_to_thor(src_folder, &dst_folder)?;
         }
     }
-    let after = comparable_after_copy(game_snapshot(target, Some(target_path)), src_extdata.is_some());
-    if !same(&src, &after) {
-        let backup_location = backup_path.clone().unwrap_or_else(|| backup_folder.to_string_lossy().into_owned());
+    let backup_location = backup_path.clone().unwrap_or_else(|| backup_folder.to_string_lossy().into_owned());
+    let after = game_snapshot(target, Some(target_path)).map_err(|e| format!("{e}\nBackup is in {backup_location}"))?;
+    if !same(&src, &comparable_after_copy(after, src_extdata.is_some())) {
         return Err(format!("The files don't match after copying!\nBackup is in {backup_location}"));
     }
     Ok(backup_path)
+}
+
+/// The extdata folder belonging to `path`, if it exists on `side`.
+fn existing_extdata(side: &str, path: &str) -> Result<Option<String>, String> {
+    let Some(folder) = extdata_folder(path) else { return Ok(None) };
+    let exists = if side == "pc" { Path::new(&folder).is_dir() } else { try_thor_snapshot(Some(&folder))?.is_some() };
+    Ok(exists.then_some(folder))
 }
 
 /// Does the folder exist on `side`?
@@ -322,14 +332,14 @@ mod tests {
         fs::create_dir_all(&save).unwrap();
         fs::write(save.join("main"), "save").unwrap();
         let save_str = save.to_string_lossy().into_owned();
-        let without = game_snapshot("pc", Some(&save_str)).unwrap();
+        let without = game_snapshot("pc", Some(&save_str)).unwrap().unwrap();
         assert_eq!(without.keys().collect::<Vec<_>>(), ["main"]);
 
         fs::create_dir_all(&ext).unwrap();
         fs::write(ext.join("photo.bin"), "x").unwrap();
-        let with = game_snapshot("pc", Some(&save_str)).unwrap();
+        let with = game_snapshot("pc", Some(&save_str)).unwrap().unwrap();
         assert_eq!(with.keys().collect::<Vec<_>>(), ["[extdata]/photo.bin", "main"]);
         // A missing save folder stays missing, even if extdata exists.
-        assert!(game_snapshot("pc", Some(&root.join("title/00040000/000ee000/data/x").to_string_lossy())).is_none());
+        assert!(game_snapshot("pc", Some(&root.join("title/00040000/000ee000/data/x").to_string_lossy())).unwrap().is_none());
     }
 }
