@@ -1986,6 +1986,27 @@
       $("#saves-watch").checked = false; $("#saves-watch").dispatchEvent(new Event("change"));
       check("save watch: switching it off removes the badge", !document.querySelector('.tab[data-tab="saves"] .tab-badge') && !watchOn());
 
+      // Sync all: a Thor-only game without a PC folder can't be copied yet (run_sync needs both folders).
+      const thorOnly = cards["The Legend of Zelda Breath of the Wild (Peanuts)"];
+      const savedPc = thorOnly.cfg.pc, savedStatus = H.status["Breath Of The Wild"];
+      thorOnly.cfg.pc = null;
+      H.status["Breath Of The Wild"] = { pc: side(27, 100), thor: side(27, 100), same: true };
+      openSyncAll();
+      await until(() => document.querySelectorAll(".syncall-row").length === 2 && !document.querySelector(".syncall [aria-live]").textContent.startsWith("Checking"));
+      const setupRow = [...document.querySelectorAll(".syncall-row")].find((r) => r.querySelector(".syncall-title").textContent === thorOnly.title);
+      check("sync all: no PC folder yet: hint, 'Skip' locked, not reported as in sync",
+        setupRow.querySelector(".syncall-note").textContent.includes("to choose the PC folder") &&
+        setupRow.querySelector("select").value === "skip" && setupRow.querySelector("select").disabled &&
+        $("#syncall-go").disabled && !document.querySelector(".syncall [aria-live]").textContent.includes("Everything is in sync"), document.querySelector(".syncall").textContent);
+      $("#syncall-close").click();
+      await until(() => !S.modalOpen);
+      $("#saves-watch").checked = true; $("#saves-watch").dispatchEvent(new Event("change"));
+      await until(() => !WATCH.running && WATCH.result);
+      check("save watch: a game without a PC folder still counts as newer on the Thor", WATCH.result.thor === 1 && WATCH.result.pc === 0, JSON.stringify(WATCH.result));
+      $("#saves-watch").checked = false; $("#saves-watch").dispatchEvent(new Event("change"));
+      thorOnly.cfg.pc = savedPc;
+      H.status["Breath Of The Wild"] = savedStatus;
+
       // PS2 memory cards: the confirmation lists per game what the copy changes, losses first.
       const cs = (folder, title) => ({ folder, title, serial: null, modified: 1 });
       const cardText = cardDiffText({ dst_name: "Thor", card: { diff: {
