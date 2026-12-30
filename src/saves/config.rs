@@ -11,6 +11,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -88,16 +89,45 @@ fn load_games_from(file: &Path) -> Games {
 
 /// Writes `games.json` atomically: first to a `.tmp` file, then renamed over the old one,
 /// so a crash in the middle never leaves a half-written config behind.
+/// A broken `games.json` is never overwritten (see `keep_broken_games`).
 pub fn save_games(games: &Games) -> Result<(), String> {
     save_games_to(&conf_file(), games)
 }
 
 fn save_games_to(file: &Path, games: &Games) -> Result<(), String> {
+    keep_broken_games(file)?;
     fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
     let temp_file = file.with_extension("json.tmp");
     fs::write(&temp_file, serde_json::to_string_pretty(games).unwrap()).map_err(|e| e.to_string())?;
     fs::rename(&temp_file, file).map_err(|e| e.to_string())
 }
+
+/// `load_games` reads a broken `games.json` as an empty list, so writing over it would lose every
+/// entry. If `file` exists but can't be read or parsed, it is copied to `games.json.broken`
+/// (an existing copy is never replaced) and an error naming both files is returned.
+fn keep_broken_games(file: &Path) -> Result<(), String> {
+    let problem = match fs::read_to_string(file) {
+        Ok(text) => match serde_json::from_str::<Games>(&text) {
+            Ok(_) => return Ok(()),
+            Err(e) => e.to_string(),
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => e.to_string(),
+    };
+    let backup = file.with_file_name(BROKEN_BACKUP);
+    let kept = if backup.exists() {
+        format!("An older backup is already at {} and was kept.", backup.display())
+    } else {
+        match fs::copy(file, &backup) {
+            Ok(_) => format!("A copy was saved to {}.", backup.display()),
+            Err(e) => format!("Couldn't copy it to {}: {e}.", backup.display()),
+        }
+    };
+    Err(format!("{} is broken ({problem}) and was not overwritten. {kept}", file.display()))
+}
+
+/// Name of the copy of a broken games.json (next to it).
+const BROKEN_BACKUP: &str = "games.json.broken";
 
 /// Name of the copy of games.json made before the first Update 9 migration (next to it).
 pub const MIGRATION_BACKUP: &str = "games.json.before-update9";
@@ -220,6 +250,41 @@ mod tests {
         fs::write(dir.path().join(MIGRATION_BACKUP), "keep me").unwrap();
         assert_eq!(migrate_games_at(&file, &profiles).unwrap(), 0);
         assert_eq!(fs::read_to_string(dir.path().join(MIGRATION_BACKUP)).unwrap(), "keep me");
+    }
+
+    #[test]
+    fn broken_games_json_is_backed_up_and_not_overwritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("games.json");
+        let backup = dir.path().join(BROKEN_BACKUP);
+        fs::write(&file, "{ broken").unwrap();
+
+        let error = save_games_to(&file, &Games::new()).unwrap_err();
+        assert!(error.contains(file.to_str().unwrap()) && error.contains(backup.to_str().unwrap()), "{error}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "{ broken");
+        assert_eq!(fs::read_to_string(&backup).unwrap(), "{ broken");
+
+        // A second broken file doesn't replace the first backup.
+        fs::write(&file, "also broken").unwrap();
+        assert!(save_games_to(&file, &Games::new()).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "also broken");
+        assert_eq!(fs::read_to_string(&backup).unwrap(), "{ broken");
+    }
+
+    #[test]
+    fn missing_and_valid_games_json_are_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("thor-save").join("games.json");
+        let mut games = Games::new();
+        games.insert("First".into(), GameCfg::default());
+
+        save_games_to(&file, &games).unwrap();
+        assert_eq!(load_games_from(&file), games);
+
+        games.insert("Second".into(), GameCfg::default());
+        save_games_to(&file, &games).unwrap();
+        assert_eq!(load_games_from(&file), games);
+        assert!(!file.with_file_name(BROKEN_BACKUP).exists());
     }
 
     #[test]
